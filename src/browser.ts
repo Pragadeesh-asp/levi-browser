@@ -61,7 +61,7 @@ root.innerHTML = `
       <button class="go-button" type="button" aria-label="Go" title="Go (Enter)">→</button>
     </div>
     <div class="toolbar-tools">
-      <button class="icon-button" id="tab-search-button" type="button" aria-label="Search open tabs" title="Search open tabs in every Space (Ctrl+Shift+A)">⧉</button>
+      <button class="icon-button" id="tab-search-button" type="button" aria-label="Search open tabs" title="Search open tabs in every Space (Ctrl+Shift+F)">⧉</button>
       <button class="icon-button" id="library-button" type="button" aria-label="History and bookmarks" title="History and bookmarks (Ctrl+H)">☰</button>
     </div>
   </header>
@@ -89,7 +89,7 @@ root.innerHTML = `
     <p class="empty-copy">Type an address or a search above. Every tab in this Space keeps its own sign-ins and history, separate from your other Spaces.</p>
     <button type="button" class="restore-session" id="restore-session" hidden></button>
     <div class="empty-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>L</kbd><span>Focus the address bar</span></div>
-    <div class="empty-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>A</kbd><span>Find any open tab</span></div>
+    <div class="empty-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>F</kbd><span>Find any open tab</span></div>
   </main>
   <div class="loading-strip" id="loading-strip"><span></span><span></span><span></span></div>
   <div class="browser-message" id="browser-message" role="status" aria-live="polite"></div>
@@ -244,7 +244,15 @@ async function refresh() {
   } catch (error) { showMessage(`Could not refresh browser state: ${String(error)}`) }
 }
 
+/** A page is drawn above the toolbar's panels, so starting one closes them. */
+function closePanels() { setLibrary(false); setTabSearch(false); setProfileMenu(false) }
+async function newTab() {
+  closePanels()
+  try { await invoke('browser_new_tab', { profileId }) } catch (error) { showMessage(String(error)) }
+}
+
 async function navigate(value: string) {
+  closePanels()
   const tabId = activeTabId()
   if (!tabId) { showMessage('The active tab is not ready yet.'); return }
   showMessage('Navigation requested…')
@@ -266,9 +274,7 @@ for (const [id, command] of [['back', 'browser_back'], ['forward', 'browser_forw
   })
 }
 root.querySelector<HTMLButtonElement>('#home')!.addEventListener('click', () => void navigate('https://duckduckgo.com/'))
-root.querySelector<HTMLButtonElement>('#new-tab')!.addEventListener('click', async () => {
-  try { await invoke('browser_new_tab', { profileId }) } catch (error) { showMessage(String(error)) }
-})
+root.querySelector<HTMLButtonElement>('#new-tab')!.addEventListener('click', () => void newTab())
 
 function setProfileMenu(open: boolean) {
   if (profileMenu.hidden === !open) return
@@ -504,12 +510,12 @@ window.addEventListener('keydown', (event) => {
   const mod = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
   if (event.key === 'Escape' && (!libraryPanel.hidden || !tabSearch.hidden)) { event.preventDefault(); setLibrary(false); setTabSearch(false); return }
-  if (mod && event.shiftKey && key === 'a') { event.preventDefault(); setTabSearch(tabSearch.hidden !== false); return }
+  if (mod && event.shiftKey && (key === 'f' || key === 'a')) { event.preventDefault(); setTabSearch(tabSearch.hidden !== false); return }
   if (mod && !event.shiftKey && key === 'h') { event.preventDefault(); setLibrary(libraryPanel.hidden !== false, 'history'); return }
   if (mod && event.shiftKey && key === 'o') { event.preventDefault(); setLibrary(true, 'bookmarks'); return }
   if (mod && !event.shiftKey && key === 'd') { event.preventDefault(); bookmarkButton.click(); return }
   if (mod && key === 'l') { event.preventDefault(); setLibrary(false); setTabSearch(false); address.focus(); address.select() }
-  if (mod && key === 't') { event.preventDefault(); void invoke('browser_new_tab', { profileId }).catch((error) => showMessage(String(error))) }
+  if (mod && key === 't') { event.preventDefault(); void newTab() }
   if (mod && key === 'w') { event.preventDefault(); const tabId = activeTabId(); if (tabId) closeTabAnimated(tabId) }
 })
 
@@ -518,6 +524,7 @@ window.addEventListener('keydown', (event) => {
 let drainingLaunches = false
 let drainAgain = false
 async function openLaunchUrl(url: string) {
+  closePanels()
   const active = tabsState?.tabs.find((tab) => tab.id === tabsState?.activeTabId)
   const tabId = active && active.lifecycle === 'empty' && !active.currentUrl ? active.id : await invoke<string>('browser_new_tab', { profileId })
   address.value = await invoke<string>('browser_navigate', { profileId, tabId, input: url, searchTemplate: searchEngine.value })
@@ -553,7 +560,7 @@ void Promise.all([
       case 'bookmarks': setLibrary(true, 'bookmarks'); break
       case 'bookmark': bookmarkButton.click(); break
       case 'address': setLibrary(false); setTabSearch(false); address.focus(); address.select(); break
-      case 'new-tab': void invoke('browser_new_tab', { profileId }).catch((error) => showMessage(String(error))); break
+      case 'new-tab': void newTab(); break
       case 'close-tab': { const tabId = activeTabId(); if (tabId) closeTabAnimated(tabId); break }
     }
   }, { target: { kind: 'Webview', label: `chrome-${profileId}` } }),
