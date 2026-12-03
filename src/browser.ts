@@ -544,6 +544,18 @@ void Promise.all([
     updateNavigation(event.payload.state)
   }, { target: { kind: 'Webview', label: `chrome-${profileId}` } }),
   listen<TabsState>('browser:tabs-state', (event) => { renderTabs(event.payload); if (event.payload.activeTabId !== activeTabId()) { /* state refresh follows in command response */ } }, { target: { kind: 'Webview', label: `chrome-${profileId}` } }),
+  // A shortcut pressed while a website had focus, forwarded by the page view (Rust).
+  listen<string>('browser:shortcut', (event) => {
+    switch (event.payload) {
+      case 'tab-search': setTabSearch(tabSearch.hidden !== false); break
+      case 'history': setLibrary(libraryPanel.hidden !== false, 'history'); break
+      case 'bookmarks': setLibrary(true, 'bookmarks'); break
+      case 'bookmark': bookmarkButton.click(); break
+      case 'address': setLibrary(false); setTabSearch(false); address.focus(); address.select(); break
+      case 'new-tab': void invoke('browser_new_tab', { profileId }).catch((error) => showMessage(String(error))); break
+      case 'close-tab': { const tabId = activeTabId(); if (tabId) closeTabAnimated(tabId); break }
+    }
+  }, { target: { kind: 'Webview', label: `chrome-${profileId}` } }),
   // Tab search in another Space asked this Space to bring one of its tabs forward.
   listen<string>('browser:select-tab', (event) => {
     void invoke('browser_select_tab', { profileId, tabId: event.payload }).catch((error) => showMessage(String(error)))
