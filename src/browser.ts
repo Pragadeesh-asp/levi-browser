@@ -84,7 +84,7 @@ root.innerHTML = `
   <section class="profile-menu" id="profile-menu" hidden aria-label="Browser profile menu"><div class="profile-menu-current"><span class="eyebrow">CURRENT SPACE</span><strong id="profile-current-name"></strong></div><div class="profile-menu-list" id="profile-menu-list"></div><div class="profile-menu-actions"><button id="profile-add" type="button">＋ Add Space</button><button id="profile-manage" type="button">Manage Spaces</button></div></section>
   <main class="browser-empty" id="empty-state">
     <div class="empty-orbit">L<span>•</span></div>
-    <p class="overline">LEVI BROWSER · ${profileId.toUpperCase()} SPACE</p>
+    <p class="overline" id="empty-space">LEVI BROWSER</p>
     <h1>Where to?</h1>
     <p class="empty-copy">Type an address or a search above. Every tab in this Space keeps its own sign-ins and history, separate from your other Spaces.</p>
     <button type="button" class="restore-session" id="restore-session" hidden></button>
@@ -287,6 +287,7 @@ async function refreshProfiles() {
     const chip = root.querySelector<HTMLElement>('#profile-chip-label')!
     chip.textContent = `${current.avatar} · ${current.name}`
     root.querySelector<HTMLElement>('#profile-current-name')!.textContent = current.name
+    root.querySelector<HTMLElement>('#empty-space')!.textContent = `LEVI BROWSER · ${current.name.toUpperCase()} SPACE`
     root.querySelector<HTMLElement>('#profile-menu-list')!.replaceChildren()
     for (const profile of profiles.filter(profile => profile.id !== profileId)) {
       const row = document.createElement('button')
