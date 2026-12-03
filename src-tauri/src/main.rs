@@ -17,6 +17,7 @@ mod profiles;
 use profiles::{BrowserProfile, ProfileStore};
 mod ecosystem;
 mod library;
+mod limits;
 mod shortcuts;
 use library::LibraryStore;
 use ecosystem::LaunchQueue;
@@ -1543,6 +1544,43 @@ fn show_profile_manager(
 
 /// Rewrites `%LOCALAPPDATA%\LEVI\ecosystem\browser.json` with the current Spaces
 /// so Command Center can find this executable and offer "Open in Space".
+/// Asks every open claude.ai tab for a usage-limit notice (see `limits`).
+fn watch_usage_limits(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(limits::POLL);
+        let Ok(profiles) = app.state::<ProfileStore>().list() else { continue };
+        let Ok(local) = app.path().local_data_dir() else { continue };
+        let mut tabs = Vec::new();
+        if let Ok(registry) = app.state::<NavigationStore>().registry.lock() {
+            for profile in &profiles {
+                let Some(open) = registry.profile(&profile.id) else { continue };
+                for (tab_id, tab) in &open.tabs {
+                    let on_claude = registry
+                        .tab_snapshot(&profile.id, tab_id)
+                        .ok()
+                        .and_then(|snapshot| snapshot.current_url)
+                        .is_some_and(|url| limits::watched(&url));
+                    if on_claude && tab.lifecycle == tabs::TabLifecycle::Ready {
+                        tabs.push((profile.id.clone(), profile.name.clone(), tab.webview_label.clone()));
+                    }
+                }
+            }
+        }
+        for (space_id, space_name, label) in tabs {
+            let Some(content) = app.get_webview(&label) else { continue };
+            let (handle, dir) = (app.clone(), ecosystem::manifest_dir(&local));
+            let _ = content.eval_with_callback(limits::PROBE, move |answer| {
+                if let Some(message) = limits::parse_answer(&answer) {
+                    let signals = handle.state::<limits::LimitSignals>();
+                    if let Err(error) = signals.record(&dir, &space_id, &space_name, message) {
+                        log::warn!("usage-limit signal not saved: {error}");
+                    }
+                }
+            });
+        }
+    });
+}
+
 fn publish_manifest(app: &AppHandle) {
     let result = (|| -> Result<PathBuf, String> {
         let local = app
@@ -1644,6 +1682,8 @@ fn main() {
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
             app.manage(store);
             app.manage(LibraryStore::new(app.path().app_local_data_dir()?.join("library")));
+            app.manage(limits::LimitSignals::default());
+            watch_usage_limits(app.handle().clone());
             publish_manifest(app.handle());
             handle_launch(app.handle(), std::env::args().collect(), false);
             Ok(())
