@@ -56,22 +56,48 @@ pub fn watched(url: &str) -> bool {
 /// The page's answer is JSON text from an untrusted page: check it again here.
 pub fn parse_answer(json: &str) -> Option<String> {
     let text: String = serde_json::from_str(json).ok()?;
-    let text: String = text.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_owned();
+    let text: String = text
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .to_owned();
     let lower = text.to_lowercase();
     let states = ["reached", "hit", "out of", "reset", "exceeded"];
-    (!text.is_empty() && text.chars().count() <= MAX_MESSAGE && lower.contains("limit") && states.iter().any(|s| lower.contains(s)))
-        .then_some(text)
+    (!text.is_empty()
+        && text.chars().count() <= MAX_MESSAGE
+        && lower.contains("limit")
+        && states.iter().any(|s| lower.contains(s)))
+    .then_some(text)
 }
 
 impl LimitSignals {
-    pub fn record(&self, dir: &Path, space_id: &str, space_name: &str, message: String) -> Result<(), String> {
-        let mut signals = self.0.lock().map_err(|_| "Usage signals are unavailable.".to_owned())?;
-        let seen_at_unix = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    pub fn record(
+        &self,
+        dir: &Path,
+        space_id: &str,
+        space_name: &str,
+        message: String,
+    ) -> Result<(), String> {
+        let mut signals = self
+            .0
+            .lock()
+            .map_err(|_| "Usage signals are unavailable.".to_owned())?;
+        let seen_at_unix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
         signals.insert(
             space_id.to_owned(),
-            Signal { space_id: space_id.to_owned(), space_name: space_name.to_owned(), message, seen_at_unix },
+            Signal {
+                space_id: space_id.to_owned(),
+                space_name: space_name.to_owned(),
+                message,
+                seen_at_unix,
+            },
         );
-        let body = serde_json::json!({ "schema": 1, "signals": signals.values().collect::<Vec<_>>() });
+        let body =
+            serde_json::json!({ "schema": 1, "signals": signals.values().collect::<Vec<_>>() });
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let target = dir.join(SIGNALS_FILE);
         let temporary = dir.join(format!("{SIGNALS_FILE}.tmp"));
@@ -94,20 +120,37 @@ mod tests {
 
     #[test]
     fn accepts_limit_notices_and_nothing_else() {
-        assert_eq!(parse_answer("\"Usage limit reached \\u2219 Resets 3:00 PM\"").as_deref(), Some("Usage limit reached ∙ Resets 3:00 PM"));
-        for other in ["\"\"", "null", "42", "\"The speed limit is 50\"", "\"You reached the end\""] {
+        assert_eq!(
+            parse_answer("\"Usage limit reached \\u2219 Resets 3:00 PM\"").as_deref(),
+            Some("Usage limit reached ∙ Resets 3:00 PM")
+        );
+        for other in [
+            "\"\"",
+            "null",
+            "42",
+            "\"The speed limit is 50\"",
+            "\"You reached the end\"",
+        ] {
             assert_eq!(parse_answer(other), None, "{other}");
         }
-        assert_eq!(parse_answer(&format!("\"limit reached {}\"", "x".repeat(300))), None);
+        assert_eq!(
+            parse_answer(&format!("\"limit reached {}\"", "x".repeat(300))),
+            None
+        );
     }
 
     #[test]
     fn writes_one_signal_per_space() {
         let dir = std::env::temp_dir().join(format!("levi-limits-{}", std::process::id()));
         let signals = LimitSignals::default();
-        signals.record(&dir, "alpha", "Alpha", "first limit hit".into()).unwrap();
-        signals.record(&dir, "alpha", "Alpha", "limit reached".into()).unwrap();
-        let saved: serde_json::Value = serde_json::from_str(&fs::read_to_string(dir.join(SIGNALS_FILE)).unwrap()).unwrap();
+        signals
+            .record(&dir, "alpha", "Alpha", "first limit hit".into())
+            .unwrap();
+        signals
+            .record(&dir, "alpha", "Alpha", "limit reached".into())
+            .unwrap();
+        let saved: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(SIGNALS_FILE)).unwrap()).unwrap();
         assert_eq!(saved["signals"].as_array().unwrap().len(), 1);
         assert_eq!(saved["signals"][0]["message"], "limit reached");
         let _ = fs::remove_dir_all(dir);

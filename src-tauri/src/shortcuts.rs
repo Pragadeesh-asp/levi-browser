@@ -37,7 +37,8 @@ pub fn install(app: &tauri::AppHandle, content: &tauri::Webview, chrome_label: S
     use tauri::{Emitter, Manager};
     use webview2_com::AcceleratorKeyPressedEventHandler;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
+        COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+        COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 
@@ -52,18 +53,26 @@ pub fn install(app: &tauri::AppHandle, content: &tauri::Webview, chrome_label: S
                 args.KeyEventKind(&mut kind)?;
                 args.VirtualKey(&mut key)?;
             }
-            if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {
+            if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN
+            {
                 return Ok(());
             }
             let down = |vk: u16| unsafe { GetKeyState(vk as i32) } < 0;
-            let Some(name) = shortcut_for(key, down(VK_CONTROL.0), down(VK_SHIFT.0), down(VK_MENU.0)) else {
+            let Some(name) =
+                shortcut_for(key, down(VK_CONTROL.0), down(VK_SHIFT.0), down(VK_MENU.0))
+            else {
                 return Ok(());
             };
             unsafe { args.SetHandled(true)? };
             if let Some(chrome) = app.get_webview(&chrome_label) {
                 let _ = chrome.set_focus();
             }
-            let _ = app.emit_to(tauri::EventTarget::webview(chrome_label.clone()), "browser:shortcut", name);
+            let _ = app.emit_to(
+                tauri::EventTarget::webview(chrome_label.clone()),
+                "browser:shortcut",
+                name,
+            );
             Ok(())
         }));
         let mut token = 0i64;
@@ -96,10 +105,30 @@ mod tests {
 
     #[test]
     fn leaves_everything_else_to_the_page() {
-        assert_eq!(shortcut_for(0x41, true, false, false), None, "Ctrl+A selects all in the page");
-        assert_eq!(shortcut_for(0x48, false, false, false), None, "plain H types");
-        assert_eq!(shortcut_for(0x44, true, false, true), None, "Ctrl+Alt combos are the page's (AltGr)");
-        assert_eq!(shortcut_for(0x43, true, false, false), None, "Ctrl+C copies");
-        assert_eq!(shortcut_for(0x56, true, false, false), None, "Ctrl+V pastes");
+        assert_eq!(
+            shortcut_for(0x41, true, false, false),
+            None,
+            "Ctrl+A selects all in the page"
+        );
+        assert_eq!(
+            shortcut_for(0x48, false, false, false),
+            None,
+            "plain H types"
+        );
+        assert_eq!(
+            shortcut_for(0x44, true, false, true),
+            None,
+            "Ctrl+Alt combos are the page's (AltGr)"
+        );
+        assert_eq!(
+            shortcut_for(0x43, true, false, false),
+            None,
+            "Ctrl+C copies"
+        );
+        assert_eq!(
+            shortcut_for(0x56, true, false, false),
+            None,
+            "Ctrl+V pastes"
+        );
     }
 }

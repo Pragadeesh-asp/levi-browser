@@ -19,8 +19,8 @@ mod ecosystem;
 mod library;
 mod limits;
 mod shortcuts;
-use library::LibraryStore;
 use ecosystem::LaunchQueue;
+use library::LibraryStore;
 
 /// Tab strip (40px) plus address row (50px); must match levi-carbon.css.
 const CHROME_HEIGHT: f64 = 90.0;
@@ -292,7 +292,11 @@ fn emit_tabs_state(app: &AppHandle, profile_id: &str) {
         .ok()
         .and_then(|registry| registry.profile_tabs_snapshot(profile_id).ok());
     if let Some(snapshot) = snapshot {
-        let open_pages: Vec<String> = snapshot.tabs.iter().filter_map(|tab| tab.current_url.clone()).collect();
+        let open_pages: Vec<String> = snapshot
+            .tabs
+            .iter()
+            .filter_map(|tab| tab.current_url.clone())
+            .collect();
         if let Some(library) = app.try_state::<LibraryStore>() {
             let _ = library.set_session(profile_id, &open_pages);
         }
@@ -802,7 +806,10 @@ fn ensure_content_webview(
                         generation_load,
                         &target,
                     );
-                    if let Err(error) = app_load.state::<LibraryStore>().record_visit(&profile_load, target.as_str()) {
+                    if let Err(error) = app_load
+                        .state::<LibraryStore>()
+                        .record_visit(&profile_load, target.as_str())
+                    {
                         log::warn!("history not recorded: {error}");
                     }
                 }
@@ -833,7 +840,11 @@ fn ensure_content_webview(
                     .and_then(|registry| registry.tab_snapshot(&profile_title, &tab_title).ok())
                     .and_then(|tab| tab.current_url);
                 if let Some(url) = url {
-                    let _ = app_title.state::<LibraryStore>().set_title(&profile_title, &url, &history_title);
+                    let _ = app_title.state::<LibraryStore>().set_title(
+                        &profile_title,
+                        &url,
+                        &history_title,
+                    );
                 }
             }
         });
@@ -1548,12 +1559,18 @@ fn show_profile_manager(
 fn watch_usage_limits(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(limits::POLL);
-        let Ok(profiles) = app.state::<ProfileStore>().list() else { continue };
-        let Ok(local) = app.path().local_data_dir() else { continue };
+        let Ok(profiles) = app.state::<ProfileStore>().list() else {
+            continue;
+        };
+        let Ok(local) = app.path().local_data_dir() else {
+            continue;
+        };
         let mut tabs = Vec::new();
         if let Ok(registry) = app.state::<NavigationStore>().registry.lock() {
             for profile in &profiles {
-                let Some(open) = registry.profile(&profile.id) else { continue };
+                let Some(open) = registry.profile(&profile.id) else {
+                    continue;
+                };
                 for (tab_id, tab) in &open.tabs {
                     let on_claude = registry
                         .tab_snapshot(&profile.id, tab_id)
@@ -1561,13 +1578,19 @@ fn watch_usage_limits(app: AppHandle) {
                         .and_then(|snapshot| snapshot.current_url)
                         .is_some_and(|url| limits::watched(&url));
                     if on_claude && tab.lifecycle == tabs::TabLifecycle::Ready {
-                        tabs.push((profile.id.clone(), profile.name.clone(), tab.webview_label.clone()));
+                        tabs.push((
+                            profile.id.clone(),
+                            profile.name.clone(),
+                            tab.webview_label.clone(),
+                        ));
                     }
                 }
             }
         }
         for (space_id, space_name, label) in tabs {
-            let Some(content) = app.get_webview(&label) else { continue };
+            let Some(content) = app.get_webview(&label) else {
+                continue;
+            };
             let (handle, dir) = (app.clone(), ecosystem::manifest_dir(&local));
             let _ = content.eval_with_callback(limits::PROBE, move |answer| {
                 if let Some(message) = limits::parse_answer(&answer) {
@@ -1681,7 +1704,9 @@ fn main() {
             let store = ProfileStore::load(catalog)
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
             app.manage(store);
-            app.manage(LibraryStore::new(app.path().app_local_data_dir()?.join("library")));
+            app.manage(LibraryStore::new(
+                app.path().app_local_data_dir()?.join("library"),
+            ));
             app.manage(limits::LimitSignals::default());
             watch_usage_limits(app.handle().clone());
             publish_manifest(app.handle());
@@ -1724,37 +1749,67 @@ fn main() {
 /* ---------- Library: history, bookmarks, last session ---------- */
 
 #[tauri::command]
-fn browser_history(app: AppHandle, webview: Webview, profile_id: String, query: Option<String>) -> Result<Vec<library::HistoryEntry>, String> {
+fn browser_history(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+    query: Option<String>,
+) -> Result<Vec<library::HistoryEntry>, String> {
     require_profile_chrome(&webview, &profile_id)?;
-    app.state::<LibraryStore>().history(&profile_id, query.as_deref().unwrap_or(""), 300)
+    app.state::<LibraryStore>()
+        .history(&profile_id, query.as_deref().unwrap_or(""), 300)
 }
 
 #[tauri::command]
-fn browser_clear_history(app: AppHandle, webview: Webview, profile_id: String) -> Result<(), String> {
+fn browser_clear_history(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+) -> Result<(), String> {
     require_profile_chrome(&webview, &profile_id)?;
     app.state::<LibraryStore>().clear_history(&profile_id)
 }
 
 #[tauri::command]
-fn browser_bookmarks(app: AppHandle, webview: Webview, profile_id: String) -> Result<Vec<library::Bookmark>, String> {
+fn browser_bookmarks(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+) -> Result<Vec<library::Bookmark>, String> {
     require_profile_chrome(&webview, &profile_id)?;
     app.state::<LibraryStore>().bookmarks(&profile_id)
 }
 
 #[tauri::command]
-fn browser_toggle_bookmark(app: AppHandle, webview: Webview, profile_id: String, url: String, title: String) -> Result<bool, String> {
+fn browser_toggle_bookmark(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+    url: String,
+    title: String,
+) -> Result<bool, String> {
     require_profile_chrome(&webview, &profile_id)?;
-    app.state::<LibraryStore>().toggle_bookmark(&profile_id, &url, &title)
+    app.state::<LibraryStore>()
+        .toggle_bookmark(&profile_id, &url, &title)
 }
 
 #[tauri::command]
-fn browser_is_bookmarked(app: AppHandle, webview: Webview, profile_id: String, url: String) -> Result<bool, String> {
+fn browser_is_bookmarked(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+    url: String,
+) -> Result<bool, String> {
     require_profile_chrome(&webview, &profile_id)?;
     app.state::<LibraryStore>().is_bookmarked(&profile_id, &url)
 }
 
 #[tauri::command]
-fn browser_last_session(app: AppHandle, webview: Webview, profile_id: String) -> Result<Vec<String>, String> {
+fn browser_last_session(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+) -> Result<Vec<String>, String> {
     require_profile_chrome(&webview, &profile_id)?;
     app.state::<LibraryStore>().session(&profile_id)
 }
@@ -1762,11 +1817,19 @@ fn browser_last_session(app: AppHandle, webview: Webview, profile_id: String) ->
 /// Hides the active page while a full-height panel (Library, tab search, Space menu) is open
 /// in the toolbar, and shows it again afterwards. Pages are native views drawn above the toolbar.
 #[tauri::command]
-fn browser_set_overlay(app: AppHandle, webview: Webview, profile_id: String, open: bool) -> Result<(), String> {
+fn browser_set_overlay(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+    open: bool,
+) -> Result<(), String> {
     require_profile_chrome(&webview, &profile_id)?;
     let label = {
         let store = app.state::<NavigationStore>();
-        let registry = store.registry.lock().map_err(|_| "Browser tab registry is unavailable.".to_owned())?;
+        let registry = store
+            .registry
+            .lock()
+            .map_err(|_| "Browser tab registry is unavailable.".to_owned())?;
         registry.profile(&profile_id).and_then(|profile| {
             profile
                 .tabs
@@ -1776,7 +1839,8 @@ fn browser_set_overlay(app: AppHandle, webview: Webview, profile_id: String, ope
         })
     };
     if let Some(content) = label.and_then(|label| app.get_webview(&label)) {
-        if open { content.hide() } else { content.show() }.map_err(|_| "Could not change the page view.".to_owned())?;
+        if open { content.hide() } else { content.show() }
+            .map_err(|_| "Could not change the page view.".to_owned())?;
     }
     Ok(())
 }
@@ -1795,11 +1859,18 @@ struct OpenTab {
 
 /// Every open tab in every open Space, for tab search.
 #[tauri::command]
-fn browser_all_tabs(app: AppHandle, webview: Webview, profile_id: String) -> Result<Vec<OpenTab>, String> {
+fn browser_all_tabs(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+) -> Result<Vec<OpenTab>, String> {
     require_profile_chrome(&webview, &profile_id)?;
     let profiles = app.state::<ProfileStore>().list()?;
     let store = app.state::<NavigationStore>();
-    let registry = store.registry.lock().map_err(|_| "Browser tab registry is unavailable.".to_owned())?;
+    let registry = store
+        .registry
+        .lock()
+        .map_err(|_| "Browser tab registry is unavailable.".to_owned())?;
     let mut found = Vec::new();
     for profile in profiles {
         if let Ok(snapshot) = registry.profile_tabs_snapshot(&profile.id) {
@@ -1822,17 +1893,28 @@ fn browser_all_tabs(app: AppHandle, webview: Webview, profile_id: String) -> Res
 /// Brings another Space's window forward and asks its toolbar to select the tab;
 /// each Space still selects its own tabs through its own guarded command.
 #[tauri::command]
-fn browser_focus_tab(app: AppHandle, webview: Webview, profile_id: String, target_profile_id: String, tab_id: String) -> Result<(), String> {
+fn browser_focus_tab(
+    app: AppHandle,
+    webview: Webview,
+    profile_id: String,
+    target_profile_id: String,
+    tab_id: String,
+) -> Result<(), String> {
     require_profile_chrome(&webview, &profile_id)?;
     let (window_label, chrome_label, _) = browser_labels(&target_profile_id)?;
     if let Some(window) = app.get_window(&window_label) {
         let _ = window.unminimize();
-        window.set_focus().map_err(|_| "Could not bring that Space forward.".to_owned())?;
+        window
+            .set_focus()
+            .map_err(|_| "Could not bring that Space forward.".to_owned())?;
     }
-    app.emit_to(tauri::EventTarget::webview(chrome_label), "browser:select-tab", tab_id)
-        .map_err(|_| "Could not reach that Space.".to_owned())
+    app.emit_to(
+        tauri::EventTarget::webview(chrome_label),
+        "browser:select-tab",
+        tab_id,
+    )
+    .map_err(|_| "Could not reach that Space.".to_owned())
 }
-
 
 #[cfg(test)]
 mod tests {
