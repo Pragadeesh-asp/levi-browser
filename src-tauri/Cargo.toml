@@ -17,3 +17,8 @@ url = "2"
 tauri-plugin-log = "2"
 log = "0.4"
 tauri-plugin-single-instance = "2"
+
+# Native accelerator keys on page views (shortcuts while a website has focus).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_UI_Input_KeyboardAndMouse"] }
