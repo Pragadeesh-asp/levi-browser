@@ -17,6 +17,7 @@ mod profiles;
 use profiles::{BrowserProfile, ProfileStore};
 mod ecosystem;
 mod library;
+mod shortcuts;
 use library::LibraryStore;
 use ecosystem::LaunchQueue;
 
@@ -863,6 +864,9 @@ fn ensure_content_webview(
             .map(|mut registry| registry.complete_creation(profile_id, &reservation, false));
         return Err("The native tab was not registered after creation. Retry navigation.".into());
     };
+    if let Ok((_, chrome_label, _)) = browser_labels(profile_id) {
+        shortcuts::install(app, &content, chrome_label);
+    }
     let active_id = app
         .state::<NavigationStore>()
         .registry
