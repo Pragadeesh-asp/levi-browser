@@ -812,6 +812,22 @@ fn ensure_content_webview(
                     {
                         log::warn!("history not recorded: {error}");
                     }
+                    // The title usually changes before the load finishes, when there was no
+                    // visit to name yet; name it now.
+                    let title = app_load
+                        .state::<NavigationStore>()
+                        .registry
+                        .lock()
+                        .ok()
+                        .and_then(|registry| registry.tab_snapshot(&profile_load, &tab_load).ok())
+                        .and_then(|tab| tab.title);
+                    if let Some(title) = title {
+                        let _ = app_load.state::<LibraryStore>().set_title(
+                            &profile_load,
+                            target.as_str(),
+                            &title,
+                        );
+                    }
                 }
             }
         })

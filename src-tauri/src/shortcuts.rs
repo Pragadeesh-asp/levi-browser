@@ -9,6 +9,7 @@
 /// Virtual-key codes (Win32) for the letters used below.
 const VK_A: u32 = 0x41;
 const VK_D: u32 = 0x44;
+const VK_F: u32 = 0x46;
 const VK_H: u32 = 0x48;
 const VK_L: u32 = 0x4C;
 const VK_O: u32 = 0x4F;
@@ -21,7 +22,8 @@ pub fn shortcut_for(virtual_key: u32, ctrl: bool, shift: bool, alt: bool) -> Opt
         return None;
     }
     match (virtual_key, shift) {
-        (VK_A, true) => Some("tab-search"),
+        // Microsoft PC Manager can own Ctrl+Shift+A for all of Windows, so F is advertised.
+        (VK_A | VK_F, true) => Some("tab-search"),
         (VK_O, true) => Some("bookmarks"),
         (VK_H, false) => Some("history"),
         (VK_D, false) => Some("bookmark"),
@@ -105,6 +107,8 @@ mod tests {
 
     #[test]
     fn leaves_everything_else_to_the_page() {
+        assert_eq!(shortcut_for(0x46, true, true, false), Some("tab-search"));
+        assert_eq!(shortcut_for(0x46, true, false, false), None);
         assert_eq!(
             shortcut_for(0x41, true, false, false),
             None,
