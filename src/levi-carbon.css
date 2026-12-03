@@ -131,3 +131,14 @@ h1, h2 { text-transform: uppercase; letter-spacing: .03em; font-weight: 600; }
   .tab-item.tab-enter, .tab-item.tab-leaving, .overlay-panel, .bookmark-button.pop { animation: none; }
   .tab-item.is-loading::after { animation-duration: 3s; }
 }
+
+/* ---------- Tidy-ups after looking at it ---------- */
+.profile-menu { left: 10px; right: auto; top: 42px; }
+.loading-strip, .tab-status { display: none; } /* the bar on the tab shows loading */
+.tabs { flex: 0 1 auto; }
+.tab-item { flex: 0 1 200px; }
+.tabs { min-width: 0; }
+.tab-item { min-width: 72px; }
+.new-tab { flex: none; }
+#browser { grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; }
+.tab-strip, .browser-toolbar { min-width: 0; max-width: 100vw; }
