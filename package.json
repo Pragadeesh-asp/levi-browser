@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
-    "build": "tsc -p . && vite build",
+    "build": "tsc -p . && vite build && node scripts/check-css-order.mjs",
     "typecheck": "tsc -p .",
     "lint": "oxlint",
     "tauri": "tauri"
