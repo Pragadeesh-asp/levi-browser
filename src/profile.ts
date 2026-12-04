@@ -1,6 +1,4 @@
-import './profile.css'
-import './levi-theme.css'
-import './levi-carbon.css'
+import './page-profile.css'
 
 const profileId = location.pathname.endsWith('profile-alpha.html')
   ? 'alpha'

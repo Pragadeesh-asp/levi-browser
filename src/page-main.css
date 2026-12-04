@@ -1,0 +1,8 @@
+/* One file per page, so the production build keeps this order. Separate imports in the script
+   let the bundler load the shared design first and the page's old base styles after it. */
+@import "./style.css";
+@import "./levi-theme.css";
+@import "./levi-carbon.css";
+
+/* Keep the heading row and its button clear of the cards below. */
+.profile-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
