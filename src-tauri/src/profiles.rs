@@ -167,14 +167,14 @@ fn default_profiles() -> Vec<BrowserProfile> {
             id: "alpha".into(),
             name: "Profile Alpha".into(),
             avatar: "A".into(),
-            accent: "#C7F000".into(),
+            accent: "#8CC4FF".into(),
             created_at: "legacy".into(),
         },
         BrowserProfile {
             id: "beta".into(),
             name: "Profile Beta".into(),
             avatar: "B".into(),
-            accent: "#F4F4F0".into(),
+            accent: "#7FE0C2".into(),
             created_at: "legacy".into(),
         },
     ]
@@ -249,10 +249,10 @@ fn validate_avatar(input: &str) -> Result<String, String> {
 
 fn validate_accent(input: &str) -> Result<(), String> {
     let Some(hex) = input.strip_prefix('#') else {
-        return Err("Accent must be a six-digit hex color such as #C7F000.".into());
+        return Err("Accent must be a six-digit hex color such as #8CC4FF.".into());
     };
     if hex.len() != 6 || !hex.chars().all(|character| character.is_ascii_hexdigit()) {
-        return Err("Accent must be a six-digit hex color such as #C7F000.".into());
+        return Err("Accent must be a six-digit hex color such as #8CC4FF.".into());
     }
     Ok(())
 }
