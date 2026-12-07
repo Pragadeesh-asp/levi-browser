@@ -2,6 +2,16 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "browser-chrome",
   "description": "Tauri core APIs for every profile's local address bar webview (labels chrome-<profile-id>). Website content webviews are labeled content-<tab-id> and never match.",
-  "webviews": ["chrome-*"],
-  "permissions": ["core:default"]
+  "webviews": [
+    "chrome-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
 }

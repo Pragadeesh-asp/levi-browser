@@ -14,6 +14,10 @@
     "@tauri-apps/api": "^2.10.1"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/unbounded": "^5.3.1",
     "@tauri-apps/cli": "^2.9.1",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",

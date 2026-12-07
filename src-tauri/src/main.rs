@@ -4,9 +4,7 @@ use serde::Serialize;
 use std::{collections::HashSet, fs, path::PathBuf, sync::Mutex};
 use tauri::webview::NewWindowResponse;
 use tauri::{
-    menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder},
-    webview::WebviewBuilder,
-    AppHandle, Emitter, Manager, Webview, WebviewUrl, WindowBuilder,
+    webview::WebviewBuilder, AppHandle, Emitter, Manager, Webview, WebviewUrl, WindowBuilder,
 };
 use url::Url;
 
@@ -23,7 +21,23 @@ use ecosystem::LaunchQueue;
 use library::LibraryStore;
 
 /// Tab strip (40px) plus address row (50px); must match levi-carbon.css.
-const CHROME_HEIGHT: f64 = 90.0;
+/// Tab strip (46) + toolbar (56) drawn by the chrome webview; pages start below it.
+/// Must match `src/neo/chrome.css`.
+const CHROME_HEIGHT: f64 = 102.0;
+/// Pages are inset this far from the sides and bottom of a window that is not maximised,
+/// so the Space-coloured frame shows and the window's resize edges stay clear of the page.
+const FRAME: f64 = 4.0;
+
+/// Where a page sits inside a window of the given logical size: (x, y, width, height).
+fn content_bounds(width: f64, height: f64, maximized: bool) -> (f64, f64, f64, f64) {
+    let frame = if maximized { 0.0 } else { FRAME };
+    (
+        frame,
+        CHROME_HEIGHT,
+        (width - 2.0 * frame).max(100.0),
+        (height - CHROME_HEIGHT - frame).max(100.0),
+    )
+}
 const INITIAL_WIDTH: f64 = 1120.0;
 const INITIAL_HEIGHT: f64 = 760.0;
 
@@ -450,35 +464,17 @@ fn browser_window_on_main_thread(
         });
     }
 
-    let focus_menu_id = format!("focus-address-{profile_id}");
-    let focus_item = MenuItemBuilder::new("Focus Address Bar")
-        .id(&focus_menu_id)
-        .accelerator("Ctrl+L")
-        .build(&app)
-        .map_err(|_| "Could not create the address-bar keyboard shortcut.".to_owned())?;
-    let browser_menu = SubmenuBuilder::new(&app, "Browser")
-        .item(&focus_item)
-        .build()
-        .map_err(|_| "Could not create the browser keyboard menu.".to_owned())?;
-    let menu = MenuBuilder::new(&app)
-        .item(&browser_menu)
-        .build()
-        .map_err(|_| "Could not create the browser window menu.".to_owned())?;
-    let menu_chrome_label = chrome_label.clone();
-    let menu_id = focus_menu_id.clone();
-    let menu = menu.clone();
+    // No Windows title bar: the tab strip carries the window controls and the Space colour.
+    // Ctrl+L is handled by the toolbar itself and by the page shortcut hook.
     let window = WindowBuilder::new(&app, &window_label)
-        .title(format!("LEVI BROWSER — Profile {}", profile_id.to_uppercase()))
+        .title(format!(
+            "LEVI BROWSER — Profile {}",
+            profile_id.to_uppercase()
+        ))
         .inner_size(INITIAL_WIDTH, INITIAL_HEIGHT)
         .min_inner_size(840.0, 560.0)
-        .menu(menu)
-        .on_menu_event(move |window, event| {
-            if event.id() == menu_id {
-                if let Some(chrome) = window.app_handle().get_webview(&menu_chrome_label) {
-                    let _ = chrome.eval("document.getElementById('address').focus(); document.getElementById('address').select();");
-                }
-            }
-        })
+        .decorations(false)
+        .shadow(true)
         .build()
         .map_err(|_| "Could not create the native browser window.".to_owned())?;
 
@@ -640,6 +636,11 @@ fn register_resize_handler(app: &AppHandle, profile_id: &str) -> Result<(), Stri
         if let Some(chrome) = resize_app.get_webview(&chrome_label) {
             let _ = chrome.set_size(tauri::LogicalSize::new(width, height));
         }
+        let maximized = resize_app
+            .get_window(&window_label)
+            .and_then(|win| win.is_maximized().ok())
+            .unwrap_or(false);
+        let (x, y, page_width, page_height) = content_bounds(width, height, maximized);
         let labels = resize_app
             .state::<NavigationStore>()
             .registry
@@ -657,11 +658,8 @@ fn register_resize_handler(app: &AppHandle, profile_id: &str) -> Result<(), Stri
         for (label, ready) in labels {
             if ready {
                 if let Some(content) = resize_app.get_webview(&label) {
-                    let _ = content.set_position(tauri::LogicalPosition::new(0.0, CHROME_HEIGHT));
-                    let _ = content.set_size(tauri::LogicalSize::new(
-                        width,
-                        (height - CHROME_HEIGHT).max(100.0),
-                    ));
+                    let _ = content.set_position(tauri::LogicalPosition::new(x, y));
+                    let _ = content.set_size(tauri::LogicalSize::new(page_width, page_height));
                 }
             }
         }
@@ -690,6 +688,8 @@ fn ensure_content_webview(
         .map_err(|_| "Could not read browser window scaling.".to_owned())?;
     let width = size.width as f64 / scale;
     let height = size.height as f64 / scale;
+    let (page_x, page_y, page_width, page_height) =
+        content_bounds(width, height, window.is_maximized().unwrap_or(false));
     let reservation = app
         .state::<NavigationStore>()
         .registry
@@ -866,8 +866,8 @@ fn ensure_content_webview(
         });
     if let Err(error) = window.add_child(
         builder,
-        tauri::LogicalPosition::new(0.0, CHROME_HEIGHT),
-        tauri::LogicalSize::new(width, (height - CHROME_HEIGHT).max(100.0)),
+        tauri::LogicalPosition::new(page_x, page_y),
+        tauri::LogicalSize::new(page_width, page_height),
     ) {
         let _ = app
             .state::<NavigationStore>()
@@ -1934,7 +1934,23 @@ fn browser_focus_tab(
 
 #[cfg(test)]
 mod tests {
-    use super::{browser_labels, resolve_address, NavigationState, NavigationStore};
+    use super::{
+        browser_labels, content_bounds, resolve_address, NavigationState, NavigationStore,
+        CHROME_HEIGHT, FRAME,
+    };
+
+    #[test]
+    fn pages_sit_below_the_toolbar_and_inside_the_frame() {
+        assert_eq!(
+            content_bounds(1120.0, 760.0, false),
+            (FRAME, CHROME_HEIGHT, 1112.0, 654.0)
+        );
+        assert_eq!(
+            content_bounds(1120.0, 760.0, true),
+            (0.0, CHROME_HEIGHT, 1120.0, 658.0)
+        );
+        assert_eq!(content_bounds(50.0, 50.0, false).2, 100.0);
+    }
 
     #[test]
     fn chrome_capability_covers_created_profiles_but_never_website_content() {
