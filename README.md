@@ -1,18 +1,33 @@
-# LEVI BROWSER — Foundation
+# LEVI Browser
 
-Standalone Tauri 2 + WebView2 profile-isolation proof. This workspace is separate from LEVI COMMAND CENTER.
+LEVI is a standalone desktop browser built with Electron and bundled Chromium. It keeps browsing storage in LEVI-owned profiles and does not use Chrome, Edge, Firefox, or Edge WebView2 as its page engine.
 
-## Run on Windows
+## Features
 
-Requirements: Node/npm, Rust stable MSVC toolchain, Visual Studio C++ Build Tools, and WebView2 Runtime.
+- Multiple tabs with address and search, back, forward, reload, stop, and keyboard shortcuts.
+- Separate persistent Spaces with independent cookies, history, bookmarks, and site permissions.
+- Temporary private windows with non-persistent sessions.
+- Bookmarks, history, session restore, download manager, and a configurable download folder.
+- A local Privacy Center for tracker filtering and request inspection, third-party cookie blocking, site exceptions, cookie removal, website permissions, pop-ups, JavaScript, and selective data clearing.
+- Frosted Brutal, Sticker Lab, and Night Glass themes.
 
-```powershell
-npm install
-npm run tauri -- dev --config src-tauri/tauri.dev.conf.json
-```
+## Install
 
-The app opens a local test shell. Open Profile Alpha and Profile Beta separately. Each native window uses a different persistent UDF and shows profile-specific `localStorage` and cookie values. Close a profile window from the shell and reopen it to confirm its data persists. To verify restart persistence, close both profile windows, close LEVI BROWSER, relaunch it, then reopen both.
+Windows builds are written to `release/`:
 
-The test UDFs are stored beneath `%LOCALAPPDATA%\com.levi.browser.foundation\profile-isolation-lab`. The application has no cleanup/delete control. Remove test data only after closing the app and after reviewing exact contents; no personal browser profile is used.
+- `LEVI-0.1.0-win-x64.exe` — per-user NSIS installer.
+- `LEVI-0.1.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
 
-This is an isolation proof, not a functional browser. See [architecture](docs/ARCHITECTURE.md) and [verification status](docs/VERIFICATION.md).
+See [installation instructions](docs/INSTALLATION.md) for Windows and Linux. Neither Windows package requires Edge WebView2 or another browser installation. The unsigned Windows installer may receive a Microsoft Defender SmartScreen reputation warning; see the installation guide.
+
+## Develop and build
+
+Requires Node.js 24 and npm. Run `npm ci`, then `npm run dev:electron` to open LEVI with the local Vite renderer. Run `npm test`, `npm run lint`, and `npm run build:win` for local verification and Windows packages. On Linux, `npm run build:linux` produces AppImage, DEB, and RPM packages. GitHub Actions builds both platforms on their native runners; see [build instructions](docs/BUILDING.md).
+
+## Data and privacy
+
+LEVI stores its profiles, cookies, history, bookmarks, site permissions, filter updates, and download metadata in its own application directory: `%LOCALAPPDATA%\LEVI Browser Electron` on Windows and Electron's app-data directory on Linux. It never reads or modifies Chrome, Edge, or Firefox profile directories. LEVI does not include analytics or send browsing history to LEVI servers. Privacy behavior and its limits are described in [the privacy guide](docs/PRIVACY.md).
+
+## Current limitations
+
+LEVI is an early browser release. It does not include browser extensions, account sync, a built-in password manager, or automatic updates. Tracker lists are built in and update only when requested. Windows builds are x64. The Linux x64 AppImage built under WSL but was not launch-tested; DEB and RPM packaging is configured in CI and still needs a successful CI run. See [known issues](KNOWN_ISSUES.md).

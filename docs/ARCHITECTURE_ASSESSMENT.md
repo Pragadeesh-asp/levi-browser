@@ -1,5 +1,7 @@
 # LEVI Standalone Browser — Architecture Assessment
 
+> Historical assessment. Its Tauri/WebView2 recommendation preceded the user's approval to migrate to Electron. LEVI has since migrated to Electron with bundled Chromium. Current product details are in [the architecture guide](ARCHITECTURE.md), [installation guide](INSTALLATION.md), and [privacy guide](PRIVACY.md); the earlier recommendation and status statements below are no longer current.
+
 **Assessment date:** 2026-12-07
 **Status:** assessment only; no browser-engine migration or privacy feature implementation is included.
 **Scope:** tracked application source, native and frontend dependencies, build configuration, CI, and project documentation. Generated `dist/` and `target/`, installed `node_modules/`, and local visual-QA artifacts were not treated as source code. This is an architecture and product-gap review, not a formal security audit or a new runtime test pass.

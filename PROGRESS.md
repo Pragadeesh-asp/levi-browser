@@ -1,10 +1,24 @@
 # LEVI BROWSER Progress
 
+## Electron migration and Windows release verification (2026-12-08)
+
+- Replaced the active Tauri/Wry/WebView2 runtime with Electron and its bundled Chromium engine. Alpha, Beta, and user-created Spaces each use a separate persistent Chromium partition; private windows use temporary partitions.
+- Implemented the browser chrome, tab navigation and session restore, history, bookmarks, downloads panel and folder selection, Privacy Center, tracker filtering, cookie controls, website permissions, and private browsing. Security boundaries include a sandboxed preload bridge, context isolation, disabled Node integration, navigation allowlisting, and denied popups/permissions by default.
+- Built and installed the per-user Windows x64 NSIS installer, then launch-tested the installed app. A packaged-only blank-window bug was traced to root-relative Vite asset URLs under `file://`; the build now emits relative URLs and the corrected release renders.
+- Manually verified in the installed package: launcher; Alpha and Beta windows; `example.com` and `example.org` in separate tabs; tab switching; Alpha bookmark and History entries; Privacy Center controls; PRIVATE marker and temporary-session notice; Beta's separate directory and initially empty bookmarks; and a download destination under the disposable test profile.
+- A downloaded file was not verified: loopback and public attachment attempts failed from the restricted app/network environment. The folder chooser and persisted test destination did work.
+- Automated checks passed: `npm run typecheck`, `npm run lint`, `npm test` (3/3), and `npm run build`. `npm audit --omit=dev` reports no production advisories; the full tree has 8 moderate and 0 high/critical advisories, all in build tooling.
+- Release artifacts: `release/LEVI-0.1.0-win-x64.exe` (122,735,747 bytes) and `release/LEVI-0.1.0-win-x64.zip` (156,093,466 bytes). They are unsigned; no SmartScreen reputation or publisher signature is established.
+- Built `release/linux/LEVI-0.1.0-linux-x86_64.AppImage` (128,688,942 bytes) under Ubuntu 26.04 WSL; file inspection confirms an x86-64 Linux ELF, but it was not launched. The DEB stage failed with a WSL network `RequestError`/`AggregateError` after FPM downloaded, so DEB and RPM artifacts were not produced. Native Ubuntu CI now installs RPM tools before building all three formats and still needs to run.
+- Test data stayed under the ignored `.local-test-data-packaged` directory. No Chrome/Edge/Firefox profile or default-browser setting was modified.
+
+Entries below this release record document earlier Tauri-era milestones and manual checks; they are retained as project history.
+
 ## Standalone-browser architecture assessment (2026-12-07)
 
 - Completed the initial repository and dependency audit requested in the standalone, cross-platform, privacy-first browser brief. Findings, the current architecture diagram, engine comparison, recommendation, platform requirements, privacy design, release estimates, risks, and approval-gated roadmap are in [the architecture assessment](docs/ARCHITECTURE_ASSESSMENT.md).
-- Recommendation: do not ship Tauri 2/Wry as the bundled-engine browser. Evaluate Electron as the current production baseline and keep Tauri 3/CEF as a lower-migration candidate only after its alpha APIs stabilize and Windows Chromium sandboxing is available.
-- Assessment only. No engine migration or privacy feature implementation was started.
+- Historical recommendation at assessment time: evaluate Electron as the current production baseline and keep Tauri 3/CEF as a lower-migration candidate only after its alpha APIs stabilize and Windows Chromium sandboxing is available. The implementation has since migrated to Electron.
+- The assessment was advisory only; subsequent implementation and verification are recorded above.
 
 ## Redesign: neo-brutalism with glass (2026-12-07)
 
@@ -134,9 +148,9 @@ Phase 1 review update (2026-11-16): added shared semantic aliases for background
 
 ## Architecture
 
-Tauri 2 + Wry + WebView2 Runtime. Each profile owns one native browser window/chrome WebView and a set of native website child WebViews. Every tab in a profile uses that profile's existing persistent WebView2 User Data Folder; Alpha and Beta use different folders. Website content is a separate child WebView without app capabilities. See [architecture](docs/ARCHITECTURE.md).
+Electron + bundled Chromium. Each Space uses its own persistent Chromium session partition, with browser chrome in a sandboxed renderer and website pages in separate `WebContentsView` tabs. Temporary private windows use non-persistent partitions. See [architecture](docs/ARCHITECTURE.md).
 
-## Verified results
+## Historical verified results — Tauri foundation
 
 - Mission 001 Windows proof: Alpha and Beta rendered in native WebView2 windows with separate `localStorage` and cookie markers (`ALPHA-LOCAL-7C2A` and `BETA-LOCAL-91DF`). No cross-profile leakage was observed on the local probe origin, and values persisted across close/reopen and app restart.
 - Mission 002A frontend production build passed, including separate Alpha and Beta browser chrome pages.

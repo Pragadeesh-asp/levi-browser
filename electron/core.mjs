@@ -1,0 +1,64 @@
+import { getDomain } from 'tldts'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
+
+export function validProfileId(id) { return typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id) }
+
+export function resolveAddress(input, searchTemplate = 'https://duckduckgo.com/?q={query}') {
+  const raw = String(input ?? '').trim()
+  if (!raw || raw.length > 8192 || [...raw].some(char => {
+    const code = char.codePointAt(0) ?? 0
+    return code <= 31 || code === 127
+  })) throw new Error('Enter a valid web address or search.')
+  let template
+  try {
+    template = new URL(searchTemplate.replace('{query}', 'levi'))
+    if (template.protocol !== 'https:' || !searchTemplate.includes('{query}') || template.username || template.password) throw new Error()
+  } catch { throw new Error('The selected search engine is not a safe HTTPS search URL.') }
+
+  const explicitScheme = /^[a-z][a-z\d+.-]*:/i.test(raw)
+  const hostAndPort = /^[^/?#\s]+:\d{1,5}(?:[/?#]|$)/.test(raw)
+  const candidate = explicitScheme && !hostAndPort ? raw : `https://${raw}`
+  try {
+    const url = new URL(candidate)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || !url.hostname) throw new Error()
+    return url.href
+  } catch {
+    if (explicitScheme && !hostAndPort) throw new Error('Only HTTP and HTTPS website addresses are allowed.')
+    const search = new URL(searchTemplate.replace('{query}', encodeURIComponent(raw)))
+    return search.href
+  }
+}
+
+export function safeHttpUrl(raw) {
+  try {
+    const url = new URL(String(raw))
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null
+  } catch { return null }
+}
+
+export function hostnameOf(raw) {
+  try { return new URL(raw).hostname.toLowerCase() } catch { return '' }
+}
+
+export function sameSite(source, target) {
+  const a = hostnameOf(source), b = hostnameOf(target)
+  if (!a || !b) return false
+  return (getDomain(a) || a) === (getDomain(b) || b)
+}
+
+export async function readJson(file, fallback) {
+  try { return JSON.parse(await readFile(file, 'utf8')) } catch { return fallback }
+}
+
+export async function writeJsonAtomic(file, value) {
+  await mkdir(dirname(file), { recursive: true })
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+  await rename(temp, file)
+}
+
+export function inDirectory(file, directory) {
+  const target = resolve(file), root = resolve(directory)
+  return target === root || target.startsWith(`${root}/`) || target.startsWith(`${root}\\`)
+}

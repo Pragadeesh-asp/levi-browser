@@ -1,6 +1,6 @@
-import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { invoke, listen } from './runtime'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
+import { installBrowserTools } from './browser-panels'
 import { applySpaceColour, backdrop, edgeResize, reducedMotion as motionReduced, spaceFill, swatchPicker, themeSettings, toaster, windowControls } from './appearance'
 import './page-browser.css'
 
@@ -27,16 +27,17 @@ type NavigationEvent = { profileId: string; state: NavigationState }
 
 const profileId = document.documentElement.dataset.profile || new URLSearchParams(location.search).get('profile') || ''
 if (!/^[a-z0-9-]{1,80}$/.test(profileId)) throw new Error('Invalid browser profile identifier.')
+const privateMode = new URLSearchParams(location.search).get('private') === '1'
 const searchKey = 'levi-browser-search-template'
 const defaultSearch = 'https://duckduckgo.com/?q={query}'
 const root = document.querySelector<HTMLDivElement>('#browser')!
 
 root.innerHTML = `
-  <nav class="tab-strip" aria-label="Browser tabs" data-tauri-drag-region>
+  <nav class="tab-strip" aria-label="Browser tabs" data-drag-region>
     <button class="space-chip lift" id="profile-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" title="Spaces and Space colour"><span class="av" id="space-avatar" aria-hidden="true">L</span><span class="label" id="profile-chip-label">Space</span><span class="caret" aria-hidden="true">▾</span></button>
-    <div id="tabs" class="tabs" data-tauri-drag-region></div>
+    <div id="tabs" class="tabs" data-drag-region></div>
     <button id="new-tab" class="new-tab lift" type="button" title="New tab (Ctrl+T)" aria-label="New tab">+</button>
-    <div class="drag-space" data-tauri-drag-region></div>
+    <div class="drag-space" data-drag-region></div>
   </nav>
   <header class="browser-toolbar">
     <div class="nav-controls" aria-label="Navigation controls">
@@ -128,7 +129,13 @@ const profileMenu = root.querySelector<HTMLElement>('#profile-menu')!
 const profileMenuButton = root.querySelector<HTMLButtonElement>('#profile-menu-button')!
 let tabsState: TabsState | null = null
 let renderedTabIds: Set<string> | null = null
+let browserTools: ReturnType<typeof installBrowserTools> | null = null
 const restoreButton = root.querySelector<HTMLButtonElement>('#restore-session')!
+if (privateMode) {
+  root.classList.add('private-window')
+  root.querySelector('.tab-strip')!.insertAdjacentHTML('beforeend', '<span class="private-badge" title="This window uses a temporary, isolated session">Private</span>')
+  root.querySelector<HTMLElement>('.empty-copy')!.textContent = 'This private window uses a temporary session. Pages, cookies and history are discarded when it closes.'
+}
 
 /* ---------- Panels drawn over the page ----------
  * Pages are native views above this toolbar, so while any panel is open the
@@ -154,6 +161,11 @@ searchEngine.value = localStorage.getItem(searchKey) ?? defaultSearch
 searchEngine.addEventListener('change', () => localStorage.setItem(searchKey, searchEngine.value))
 
 const showMessage = toaster()
+browserTools = installBrowserTools(
+  root, profileId, setOverlay, showMessage,
+  () => tabsState?.tabs.find(tab => tab.id === tabsState?.activeTabId)?.currentUrl ?? null,
+  () => { setLibrary(false); setTabSearch(false); setProfileMenu(false); setThemePanel(false) },
+)
 
 /* ---------- Load bar in the Space colour ----------
  * WebView2 reports only "loading" and "done", so the bar creeps towards 90% while a page
@@ -299,7 +311,7 @@ async function refresh() {
 }
 
 /** A page is drawn above the toolbar's panels, so starting one closes them. */
-function closePanels() { setLibrary(false); setTabSearch(false); setProfileMenu(false); setThemePanel(false) }
+function closePanels() { setLibrary(false); setTabSearch(false); setProfileMenu(false); setThemePanel(false); browserTools?.closeAll() }
 async function newTab() {
   closePanels()
   try { await invoke('browser_new_tab', { profileId }) } catch (error) { showMessage(String(error)) }
@@ -331,7 +343,7 @@ root.querySelector<HTMLButtonElement>('#new-tab')!.addEventListener('click', () 
 
 function setProfileMenu(open: boolean) {
   if (profileMenu.hidden === !open) return
-  if (open) { setThemePanel(false); colourPicker.refresh() }
+  if (open) { setThemePanel(false); browserTools?.closeAll(); colourPicker.refresh() }
   profileMenu.hidden = !open
   profileMenuButton.setAttribute('aria-expanded', String(open))
   setOverlay('profile-menu', open)
@@ -397,7 +409,7 @@ const themePanel = root.querySelector<HTMLElement>('#theme-panel')!
 const themeButton = root.querySelector<HTMLButtonElement>('#theme-button')!
 function setThemePanel(open: boolean) {
   if (themePanel.hidden === !open) return
-  if (open) { setLibrary(false); setTabSearch(false); setProfileMenu(false) }
+  if (open) { setLibrary(false); setTabSearch(false); setProfileMenu(false); browserTools?.closeAll() }
   themePanel.hidden = !open
   themeButton.setAttribute('aria-expanded', String(open))
   setOverlay('theme', open)
@@ -547,7 +559,7 @@ async function loadLibrary() {
 
 function setLibrary(open: boolean, view?: typeof libraryView) {
   if (view) libraryView = view
-  if (open) { setTabSearch(false); setProfileMenu(false); setThemePanel(false) }
+  if (open) { setTabSearch(false); setProfileMenu(false); setThemePanel(false); browserTools?.closeAll() }
   if (libraryPanel.hidden === !open) { if (open) void loadLibrary(); return }
   libraryPanel.hidden = !open
   setOverlay('library', open)
@@ -617,7 +629,7 @@ async function goToTab(tab: OpenTab) {
 }
 
 function setTabSearch(open: boolean) {
-  if (open) { setLibrary(false); setProfileMenu(false); setThemePanel(false) }
+  if (open) { setLibrary(false); setProfileMenu(false); setThemePanel(false); browserTools?.closeAll() }
   if (tabSearch.hidden === !open) return
   tabSearch.hidden = !open
   setOverlay('tab-search', open)
@@ -663,6 +675,8 @@ window.addEventListener('keydown', (event) => {
   if (mod && !event.shiftKey && key === 'h') { event.preventDefault(); setLibrary(libraryPanel.hidden !== false, 'history'); return }
   if (mod && event.shiftKey && key === 'o') { event.preventDefault(); setLibrary(true, 'bookmarks'); return }
   if (mod && !event.shiftKey && key === 'd') { event.preventDefault(); bookmarkButton.click(); return }
+  if (mod && !event.shiftKey && key === 'r') { event.preventDefault(); const tabId = activeTabId(); if (tabId) void invoke('browser_reload', { profileId, tabId }); return }
+  if (mod && !event.shiftKey && key === 'j') { event.preventDefault(); root.querySelector<HTMLButtonElement>('#downloads-button')?.click(); return }
   if (mod && key === 'l') { event.preventDefault(); setLibrary(false); setTabSearch(false); address.focus(); address.select() }
   if (mod && key === 't') { event.preventDefault(); void newTab() }
   if (mod && key === 'w') { event.preventDefault(); const tabId = activeTabId(); if (tabId) closeTabAnimated(tabId) }
@@ -711,6 +725,10 @@ void Promise.all([
       case 'address': setLibrary(false); setTabSearch(false); address.focus(); address.select(); break
       case 'new-tab': void newTab(); break
       case 'close-tab': { const tabId = activeTabId(); if (tabId) closeTabAnimated(tabId); break }
+      case 'reload': { const tabId = activeTabId(); if (tabId) void invoke('browser_reload', { profileId, tabId }); break }
+      case 'downloads': root.querySelector<HTMLButtonElement>('#downloads-button')?.click(); break
+      case 'back': { const tabId = activeTabId(); if (tabId) void invoke('browser_back', { profileId, tabId }); break }
+      case 'forward': { const tabId = activeTabId(); if (tabId) void invoke('browser_forward', { profileId, tabId }); break }
     }
   }, { target: { kind: 'Webview', label: `chrome-${profileId}` } }),
   // Tab search in another Space asked this Space to bring one of its tabs forward.

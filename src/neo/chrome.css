@@ -100,6 +100,36 @@ html, body, #browser { width: 100%; height: 100%; overflow: hidden; }
 .subtle-button.armed { background: var(--danger); color: #FFFFFF; }
 .overlay-list { flex: 1; min-height: 0; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
 .overlay-list li { display: flex; align-items: center; gap: 6px; }
+
+.tools-panel { width: min(820px, calc(100vw - 32px)); }
+.tools-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: var(--line) solid var(--edge); }
+.tools-head h2 { margin: 3px 0 0; font: 750 20px/1.1 var(--font-display); }
+.tools-host { margin-left: auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 600 12px/1 var(--font-mono); }
+.tools-scroll { min-height: 0; overflow: auto; padding: 8px 14px 16px; }
+.privacy-section { padding: 12px 2px; border-bottom: 1px solid var(--edge); }
+.privacy-section:last-child { border-bottom: 0; }
+.privacy-section h3 { margin: 0 0 7px; font: 750 14px/1.2 var(--font-display); }
+.privacy-section p { margin: 0 0 9px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.privacy-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; font-size: 13px; }
+.privacy-toggle input, .privacy-check input { width: 17px; height: 17px; accent-color: var(--space); }
+.privacy-check { display: inline-flex; align-items: center; gap: 6px; margin: 5px 12px 8px 0; font-size: 12px; }
+.tools-empty { padding: 8px 0; }
+.tracker-row, .permission-row, .download-row { display: flex; align-items: center; gap: 7px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--edge) 55%, transparent); }
+.tracker-info, .download-info { display: grid; gap: 4px; min-width: 110px; flex: 1; }
+.tracker-info strong, .permission-row span, .download-info strong { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tracker-info small, .download-info small { color: var(--muted); font-size: 11px; }
+.tracker-row .neo-btn, .permission-row .neo-btn, .download-row .neo-btn { flex: none; padding: 6px 9px; font-size: 11px; }
+.download-location { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--edge); }
+.download-location code { flex: 1; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font: 11px/1.4 var(--font-mono); }
+.download-progress { display: block; height: 4px; max-width: 100%; border-radius: 99px; background: var(--space); }
+.private-badge { flex: none; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 999px; background: var(--solid); color: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.private-window .tab-strip { box-shadow: inset 0 3px var(--space); }
+
+@media (max-width: 900px) {
+  .tracker-row, .permission-row, .download-row { flex-wrap: wrap; }
+  .tracker-info, .download-info { flex-basis: 100%; }
+  .tools-host { display: none; }
+}
 .overlay-row { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 9px 12px; border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--ink); text-align: left; }
 .overlay-row:hover, .overlay-row.is-active { border-color: var(--edge); background: var(--solid); }
 .overlay-row.is-active { box-shadow: 3px 3px 0 var(--shadow-c); }

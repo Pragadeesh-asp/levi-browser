@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './runtime'
 import { applySpaceColour, spacePalette, swatchPicker } from './appearance'
 
 export interface BrowserProfile { id: string; name: string; avatar: string; accent: string; createdAt: string }

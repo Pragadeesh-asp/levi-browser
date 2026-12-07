@@ -1,10 +1,12 @@
-# LEVI BROWSER: known issues
+# Known issues and limitations
 
-Updated 2026-12-07, after the neo-brutalism and glass redesign.
-
-- **Glass can't blur a website.** Pages are native WebView2 views drawn above the toolbar's surface. Glass only blurs the toolbar's own colour backdrop. Panels and the Space dialog hide the page while open, so they never sit over a website.
-- **The load bar is estimated.** WebView2 reports only "loading" and "done". The bar creeps towards 90% and runs to the end when the page finishes.
-- **A force-killed app can lose a theme change made in its last few seconds.** WebView2 writes localStorage lazily. A normal close keeps it; this was tested.
-- **Window edges:** resizing from the left edge was tested over a loaded page. The other edges and corners use the same code but were not dragged in a test. Windows Snap Layouts (hovering maximise) is not offered, because the maximise button is drawn by the page.
-- **Old stylesheets remain** (`levi-theme.css`, `levi-carbon.css`, `browser.css`, `style.css`, `levi-effects.css`). The probe pages (`profile-*.html`) still load them. They can be removed when the probe pages are retired.
-- **Older clippy warnings:** `std::io::Error::other` and one function with 8 arguments.
+- **Unsigned Windows binaries:** the installer has no publisher signature or download reputation yet, so Microsoft Defender SmartScreen may warn on first launch. Signing and a public distribution channel are not configured.
+- **Linux packaging and runtime verification:** the x64 AppImage built under Ubuntu WSL but was not launched. The DEB/RPM build stopped at the DEB step with a WSL network `RequestError` after FPM downloaded. Native Ubuntu CI installs RPM tooling and is configured to build all three formats, but has not yet been run.
+- **x64 only:** current package targets are Windows x64 and Linux x64. ARM builds are not configured.
+- **No automatic updates:** Electron and its bundled Chromium must be updated by rebuilding and distributing a new LEVI release. LEVI does not yet offer an in-app updater.
+- **Filter coverage:** built-in tracker rules are a small offline baseline. Optional EasyList/EasyPrivacy updates are user-initiated; lists can miss trackers or block useful requests. There is no cross-device sync for rules.
+- **Third-party cookie classification:** request initiators and redirects do not always provide complete first-party context. The current header-based policy can miss some cases or break sign-in flows.
+- **Private downloads:** browsing state and download metadata are temporary, but files intentionally saved by the user are kept in the download folder.
+- **Browser features not included:** extensions, password storage, synchronization, bookmark import/export, and advanced site isolation controls are not implemented.
+- **Profile scope:** Spaces separate persistent browser storage. They are not separate operating-system accounts and do not protect files from other processes running as the same user.
+- **Performance:** no controlled resource benchmark has been run against representative websites and many active tabs on this release.

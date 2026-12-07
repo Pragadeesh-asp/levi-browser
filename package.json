@@ -1,26 +1,59 @@
 {
-  "name": "levi-browser-foundation",
+  "name": "levi-browser",
   "private": true,
   "version": "0.1.0",
+  "description": "LEVI standalone desktop browser",
+  "homepage": "https://github.com/Pragadeesh-asp/levi-browser",
+  "desktopName": "com.levi.browser",
+  "author": "LEVI Browser Team",
+  "main": "electron/entry.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
+    "dev:electron": "node scripts/dev-electron.mjs",
     "build": "tsc -p . && vite build && node scripts/check-css-order.mjs",
     "typecheck": "tsc -p .",
     "lint": "oxlint",
-    "tauri": "tauri"
+    "test": "node --test tests/*.test.mjs",
+    "build:win": "npm run build && node scripts/create-icons.mjs && electron-builder --win nsis zip --x64",
+    "build:linux": "npm run build && node scripts/create-icons.mjs && electron-builder --linux AppImage deb rpm --x64"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.10.1"
+    "@ghostery/adblocker": "^2.20.3",
+    "tldts": "^7.6.6"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
-    "@tauri-apps/cli": "^2.9.1",
+    "electron": "^45.6.1",
+    "electron-builder": "26.18.1",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.8"
+  },
+  "overrides": {
+    "@electron/asar": "4.3.2",
+    "@electron/universal": "3.0.4",
+    "minimatch": "11.0.11",
+    "tar": "8.1.5"
+  },
+  "build": {
+    "appId": "com.levi.browser",
+    "productName": "LEVI Browser",
+    "asar": true,
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "artifactName": "LEVI-${version}-${os}-${arch}.${ext}",
+    "win": { "target": ["nsis", "zip"], "icon": "build/icons/icon.ico" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
+    "linux": {
+      "target": ["AppImage", "deb", "rpm"],
+      "category": "Network",
+      "icon": "build/icons",
+      "maintainer": "LEVI Browser Maintainers",
+      "syncDesktopName": true
+    }
   }
 }
