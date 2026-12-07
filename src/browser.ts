@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
+import { applySpaceColour, backdrop, edgeResize, reducedMotion as motionReduced, spaceFill, swatchPicker, themeSettings, toaster, windowControls } from './appearance'
 import './page-browser.css'
 
 type NavigationState = {
@@ -31,21 +32,22 @@ const defaultSearch = 'https://duckduckgo.com/?q={query}'
 const root = document.querySelector<HTMLDivElement>('#browser')!
 
 root.innerHTML = `
-  <nav class="tab-strip" aria-label="Browser tabs">
-    <button class="profile-chip" id="profile-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" title="Switch Space"><i></i><span id="profile-chip-label">Profile</span><span class="chip-caret" aria-hidden="true">▾</span></button>
-    <div id="tabs" class="tabs"></div>
-    <button id="new-tab" class="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">+</button>
+  <nav class="tab-strip" aria-label="Browser tabs" data-tauri-drag-region>
+    <button class="space-chip lift" id="profile-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" title="Spaces and Space colour"><span class="av" id="space-avatar" aria-hidden="true">L</span><span class="label" id="profile-chip-label">Space</span><span class="caret" aria-hidden="true">▾</span></button>
+    <div id="tabs" class="tabs" data-tauri-drag-region></div>
+    <button id="new-tab" class="new-tab lift" type="button" title="New tab (Ctrl+T)" aria-label="New tab">+</button>
+    <div class="drag-space" data-tauri-drag-region></div>
   </nav>
   <header class="browser-toolbar">
     <div class="nav-controls" aria-label="Navigation controls">
-      <button class="icon-button" id="back" aria-label="Back" title="Back" disabled>‹</button>
-      <button class="icon-button" id="forward" aria-label="Forward" title="Forward" disabled>›</button>
-      <button class="icon-button" id="reload" aria-label="Reload" title="Reload" disabled>↻</button>
-      <button class="icon-button stop-button" id="stop" aria-label="Stop loading" title="Stop loading" hidden>×</button>
-      <button class="icon-button" id="home" aria-label="Home" title="Home">⌂</button>
+      <button class="icon-button lift" id="back" aria-label="Back" title="Back" disabled>‹</button>
+      <button class="icon-button lift" id="forward" aria-label="Forward" title="Forward" disabled>›</button>
+      <button class="icon-button lift" id="reload" aria-label="Reload" title="Reload" disabled>↻</button>
+      <button class="icon-button lift stop-button" id="stop" aria-label="Stop loading" title="Stop loading" hidden>×</button>
+      <button class="icon-button lift" id="home" aria-label="Home" title="Home">⌂</button>
     </div>
     <div class="address-form" id="address-form">
-      <span class="secure-mark" aria-hidden="true">⌕</span>
+      <span class="site-pill" id="site-pill" aria-hidden="true">⌕ Search</span>
       <input id="address" type="text" autocomplete="off" spellcheck="false" placeholder="Search or enter a website address" aria-label="Search or enter a website address" />
       <label class="search-setting" title="Search engine for typed searches">
         <select id="search-engine" aria-label="Search engine">
@@ -55,13 +57,16 @@ root.innerHTML = `
         </select>
       </label>
       <button class="bookmark-button" id="bookmark" type="button" aria-label="Bookmark this page" aria-pressed="false" title="Bookmark this page" disabled>☆</button>
-      <button class="go-button" type="button" aria-label="Go" title="Go (Enter)">→</button>
+      <button class="go-button lift" type="button" aria-label="Go" title="Go (Enter)">Go →</button>
     </div>
     <div class="toolbar-tools">
-      <button class="icon-button" id="tab-search-button" type="button" aria-label="Search open tabs" title="Search open tabs in every Space (Ctrl+Shift+F)">⧉</button>
-      <button class="icon-button" id="library-button" type="button" aria-label="History and bookmarks" title="History and bookmarks (Ctrl+H)">☰</button>
+      <button class="icon-button lift" id="tab-search-button" type="button" aria-label="Search open tabs" title="Search open tabs in every Space (Ctrl+Shift+F)">⧉</button>
+      <button class="icon-button lift" id="library-button" type="button" aria-label="History and bookmarks" title="History and bookmarks (Ctrl+H)">☰</button>
+      <button class="icon-button lift theme-button" id="theme-button" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-panel" title="Theme and motion">◐</button>
     </div>
   </header>
+  <div class="load-bar" id="load-bar" aria-hidden="true"><i></i></div>
+  <div class="space-frame" aria-hidden="true"></div>
   <section class="overlay-panel library-panel" id="library-panel" hidden aria-label="History and bookmarks">
     <header class="overlay-head">
       <div class="library-tabs" role="tablist">
@@ -69,8 +74,8 @@ root.innerHTML = `
         <button type="button" role="tab" id="library-tab-bookmarks" aria-selected="false">Bookmarks</button>
       </div>
       <input id="library-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by title or address" aria-label="Filter" />
-      <button type="button" class="subtle-button" id="library-clear">Clear history</button>
-      <button type="button" class="icon-button" id="library-close" aria-label="Close">×</button>
+      <button type="button" class="neo-btn danger lift subtle-button" id="library-clear">Clear history</button>
+      <button type="button" class="icon-button lift" id="library-close" aria-label="Close">×</button>
     </header>
     <ul class="overlay-list" id="library-list"></ul>
   </section>
@@ -78,24 +83,45 @@ root.innerHTML = `
     <header class="overlay-head"><span class="overlay-mark" aria-hidden="true">⌕</span><input id="tab-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Find an open tab in any Space" aria-label="Find an open tab" aria-controls="tab-search-list" /><kbd>Esc</kbd></header>
     <ul class="overlay-list" id="tab-search-list" role="listbox"></ul>
   </section>
-  <section class="profile-menu" id="profile-menu" hidden aria-label="Browser profile menu"><div class="profile-menu-current"><span class="eyebrow">CURRENT SPACE</span><strong id="profile-current-name"></strong></div><div class="profile-menu-list" id="profile-menu-list"></div><div class="profile-menu-actions"><button id="profile-add" type="button">＋ Add Space</button><button id="profile-manage" type="button">Manage Spaces</button></div></section>
+  <section class="pop-panel profile-menu" id="profile-menu" hidden aria-label="Spaces">
+    <h3>Spaces</h3>
+    <div id="profile-menu-list"></div>
+    <h3 style="margin-top:14px">Colour for <span id="profile-current-name"></span></h3>
+    <div id="space-colour"></div>
+    <div class="menu-actions"><button id="profile-add" type="button" class="neo-btn yellow lift">＋ Add Space</button><button id="profile-manage" type="button" class="neo-btn lift">Manage Spaces</button></div>
+  </section>
+  <section class="pop-panel theme-panel" id="theme-panel" hidden aria-label="Theme">
+    <h3>Theme</h3>
+  </section>
   <main class="browser-empty" id="empty-state">
-    <div class="empty-orbit">L<span>•</span></div>
-    <p class="overline" id="empty-space">LEVI BROWSER</p>
-    <h1>Where to?</h1>
-    <p class="empty-copy">Type an address or a search above. Every tab in this Space keeps its own sign-ins and history, separate from your other Spaces.</p>
-    <button type="button" class="restore-session" id="restore-session" hidden></button>
-    <div class="empty-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>L</kbd><span>Focus the address bar</span></div>
-    <div class="empty-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>F</kbd><span>Find any open tab</span></div>
+    <div class="nt-main">
+      <section class="glass sheen nt-hero">
+        <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span id="empty-space">Space · signed in separately</span></span>
+        <h1>Where to,<br /><em id="hero-name">friend</em>?</h1>
+        <p class="empty-copy">Every tab in this Space keeps its own sign-ins, cookies and history, apart from your other Spaces.</p>
+        <form class="big-search" id="big-search"><span aria-hidden="true">⌕</span><input id="big-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search or type an address" aria-label="Search or type an address" /><button class="neo-btn primary lift" type="submit">Search</button></form>
+      </section>
+      <div class="tiles" id="tiles" aria-label="Bookmarks in this Space"></div>
+    </div>
+    <aside class="nt-side">
+      <section class="glass nt-card"><h2>Open Spaces <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>live</span></h2><div id="running"></div></section>
+      <section class="glass nt-card"><h2>Pick up</h2>
+        <button type="button" class="neo-btn teal lift restore-session" id="restore-session" hidden></button>
+        <div class="empty-shortcut"><kbd>Ctrl</kbd><kbd>L</kbd><span>Address bar</span></div>
+        <div class="empty-shortcut"><kbd>Ctrl</kbd><kbd>T</kbd><span>New tab</span></div>
+        <div class="empty-shortcut"><kbd>Ctrl</kbd><kbd>⇧</kbd><kbd>F</kbd><span>Find any open tab</span></div>
+        <div class="empty-shortcut"><kbd>Ctrl</kbd><kbd>H</kbd><span>History</span></div>
+      </section>
+    </aside>
   </main>
-  <div class="loading-strip" id="loading-strip"><span></span><span></span><span></span></div>
-  <div class="browser-message" id="browser-message" role="status" aria-live="polite"></div>
 `
+root.before(backdrop())
+root.querySelector('.tab-strip')!.append(windowControls())
+root.querySelector('#theme-panel')!.append(themeSettings())
+edgeResize()
 
 const address = root.querySelector<HTMLInputElement>('#address')!
 const searchEngine = root.querySelector<HTMLSelectElement>('#search-engine')!
-const message = root.querySelector<HTMLDivElement>('#browser-message')!
-const loadingStrip = root.querySelector<HTMLDivElement>('#loading-strip')!
 const emptyState = root.querySelector<HTMLElement>('#empty-state')!
 const tabsElement = root.querySelector<HTMLDivElement>('#tabs')!
 const profileMenu = root.querySelector<HTMLElement>('#profile-menu')!
@@ -103,7 +129,6 @@ const profileMenuButton = root.querySelector<HTMLButtonElement>('#profile-menu-b
 let tabsState: TabsState | null = null
 let renderedTabIds: Set<string> | null = null
 const restoreButton = root.querySelector<HTMLButtonElement>('#restore-session')!
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 /* ---------- Panels drawn over the page ----------
  * Pages are native views above this toolbar, so while any panel is open the
@@ -120,7 +145,7 @@ function setOverlay(name: string, open: boolean) {
 function closeTabAnimated(tabId: string) {
   const run = () => void invoke('browser_close_tab', { profileId, tabId }).catch((error) => showMessage(String(error)))
   const item = tabsElement.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tabId)}"]`)
-  if (!item || reducedMotion.matches) { run(); return }
+  if (!item || motionReduced()) { run(); return }
   item.classList.add('tab-leaving')
   window.setTimeout(run, 150)
 }
@@ -128,18 +153,51 @@ function closeTabAnimated(tabId: string) {
 searchEngine.value = localStorage.getItem(searchKey) ?? defaultSearch
 searchEngine.addEventListener('change', () => localStorage.setItem(searchKey, searchEngine.value))
 
-function showMessage(text: string) {
-  message.textContent = text
-  message.classList.add('visible')
-  window.setTimeout(() => message.classList.remove('visible'), 4500)
+const showMessage = toaster()
+
+/* ---------- Load bar in the Space colour ----------
+ * WebView2 reports only "loading" and "done", so the bar creeps towards 90% while a page
+ * loads and runs to the end when it finishes. */
+const loadBar = root.querySelector<HTMLDivElement>('#load-bar')!
+const loadFill = loadBar.querySelector('i')!
+let loadTimer = 0
+let loadWidth = 0
+function setLoading(loading: boolean) {
+  if (loading) {
+    if (loadBar.classList.contains('active')) return
+    loadBar.classList.add('active'); loadWidth = 6; loadFill.style.width = `${loadWidth}%`
+    window.clearInterval(loadTimer)
+    loadTimer = window.setInterval(() => { loadWidth += (90 - loadWidth) * 0.08; loadFill.style.width = `${loadWidth}%` }, 160)
+  } else if (loadBar.classList.contains('active')) {
+    window.clearInterval(loadTimer)
+    loadFill.style.width = '100%'
+    window.setTimeout(() => { loadBar.classList.remove('active'); loadFill.style.width = '0' }, 320)
+  }
 }
+
+/* ---------- Site pill: where the address bar points ---------- */
+const sitePill = root.querySelector<HTMLSpanElement>('#site-pill')!
+function paintSitePill(url: string | null) {
+  let text = '⌕ Search', insecure = false
+  if (url && /^https?:\/\//.test(url)) {
+    try { const parsed = new URL(url); insecure = parsed.protocol === 'http:'; text = `${insecure ? '⚠' : '🔒'} ${parsed.hostname.replace(/^www\./, '')}` } catch { /* keep Search */ }
+  }
+  sitePill.textContent = text
+  sitePill.classList.toggle('insecure', insecure)
+  sitePill.title = insecure ? 'Not secure: this page is not encrypted' : ''
+}
+
+function initial(text: string) { return (text.trim().replace(/^www\./i, '')[0] ?? '·').toUpperCase() }
 
 function activeTabId() { return tabsState?.activeTabId ?? '' }
 
 function updateNavigation(state: NavigationState) {
   address.value = state.currentUrl && state.currentUrl !== 'about:blank' ? state.currentUrl : ''
+  const wasEmpty = !emptyState.hidden
   emptyState.hidden = Boolean(state.currentUrl)
-  loadingStrip.classList.toggle('active', state.isLoading)
+  if (!emptyState.hidden && !wasEmpty) void paintNewTab()
+  setLoading(state.isLoading)
+  paintSitePill(state.currentUrl)
   root.querySelector<HTMLButtonElement>('#back')!.disabled = state.index === null || state.index <= 0
   root.querySelector<HTMLButtonElement>('#forward')!.disabled = state.index === null || state.index + 1 >= state.entries.length
   root.querySelector<HTMLButtonElement>('#reload')!.disabled = !state.currentUrl
@@ -205,9 +263,6 @@ function renderTabs(state: TabsState) {
     select.type = 'button'
     select.textContent = tab.title?.trim() || (tab.currentUrl ? new URL(tab.currentUrl).hostname : 'New tab')
     select.addEventListener('click', () => void invoke('browser_select_tab', { profileId, tabId: tab.id }).catch((error) => showMessage(String(error))))
-    const status = document.createElement('span')
-    status.className = `tab-status ${tab.loading || tab.lifecycle === 'creating' ? 'loading' : ''}`
-    status.setAttribute('aria-hidden', 'true')
     const close = document.createElement('button')
     close.className = 'tab-close'
     close.type = 'button'
@@ -224,11 +279,13 @@ function renderTabs(state: TabsState) {
       const image = document.createElement('img')
       image.src = tab.faviconUri
       image.alt = ''
+      image.addEventListener('error', () => { image.remove(); favicon.classList.remove('has-image'); favicon.textContent = initial(select.textContent ?? '') })
+      favicon.classList.add('has-image')
       favicon.append(image)
     } else {
-      favicon.textContent = '◈'
+      favicon.textContent = tab.currentUrl ? initial(select.textContent ?? '') : '+'
     }
-    item.append(status, favicon, select, close)
+    item.append(favicon, select, close)
     tabsElement.append(item)
   }
   activeItem?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -242,7 +299,7 @@ async function refresh() {
 }
 
 /** A page is drawn above the toolbar's panels, so starting one closes them. */
-function closePanels() { setLibrary(false); setTabSearch(false); setProfileMenu(false) }
+function closePanels() { setLibrary(false); setTabSearch(false); setProfileMenu(false); setThemePanel(false) }
 async function newTab() {
   closePanels()
   try { await invoke('browser_new_tab', { profileId }) } catch (error) { showMessage(String(error)) }
@@ -252,11 +309,10 @@ async function navigate(value: string) {
   closePanels()
   const tabId = activeTabId()
   if (!tabId) { showMessage('The active tab is not ready yet.'); return }
-  showMessage('Navigation requested…')
   try {
     const target = await invoke<string>('browser_navigate', { profileId, tabId, input: value, searchTemplate: searchEngine.value })
     address.value = target
-    loadingStrip.classList.add('active')
+    setLoading(true)
   } catch (error) { showMessage(String(error)) }
 }
 
@@ -275,47 +331,143 @@ root.querySelector<HTMLButtonElement>('#new-tab')!.addEventListener('click', () 
 
 function setProfileMenu(open: boolean) {
   if (profileMenu.hidden === !open) return
+  if (open) { setThemePanel(false); colourPicker.refresh() }
   profileMenu.hidden = !open
   profileMenuButton.setAttribute('aria-expanded', String(open))
   setOverlay('profile-menu', open)
 }
 
+let profilesCache: BrowserProfile[] = []
+let currentProfile: BrowserProfile | null = null
+const colourPicker = swatchPicker(() => currentProfile?.accent ?? '#8CC4FF', accent => void recolourSpace(accent))
+root.querySelector('#space-colour')!.append(colourPicker.element)
+
+/** Saves a new colour for this Space; every open window repaints from the change event. */
+async function recolourSpace(accent: string) {
+  if (!currentProfile) return
+  applySpaceColour(accent)
+  try {
+    await invoke('update_profile', { currentProfileId: profileId, profileId, name: currentProfile.name, avatar: currentProfile.avatar, accent })
+    currentProfile = { ...currentProfile, accent }
+    window.dispatchEvent(new CustomEvent('levi:profiles-changed'))
+  } catch (error) { showMessage(`Could not save the colour: ${String(error)}`); applySpaceColour(currentProfile.accent) }
+}
+
 async function refreshProfiles() {
   try {
     const profiles = await invoke<BrowserProfile[]>('list_profiles', { currentProfileId: profileId })
+    profilesCache = profiles
     const current = profiles.find(profile => profile.id === profileId)
-    if (!current) { showMessage('This profile is no longer present in the local catalog.'); return }
-    // Space-colored chrome: the Space's accent runs along the toolbar, the active tab and the chip.
-    if (/^#[0-9a-f]{3,8}$/i.test(current.accent)) document.documentElement.style.setProperty('--space-accent', current.accent)
-    const chip = root.querySelector<HTMLElement>('#profile-chip-label')!
-    chip.textContent = `${current.avatar} · ${current.name}`
+    if (!current) { showMessage('This Space is no longer in the saved list.'); return }
+    currentProfile = current
+    // The Space's colour runs through the chip, active tab, load bar, frame and backdrop.
+    applySpaceColour(current.accent)
+    document.title = `${current.name} · LEVI Browser`
+    root.querySelector<HTMLElement>('#profile-chip-label')!.textContent = current.name
+    root.querySelector<HTMLElement>('#space-avatar')!.textContent = current.avatar
     root.querySelector<HTMLElement>('#profile-current-name')!.textContent = current.name
-    root.querySelector<HTMLElement>('#empty-space')!.textContent = `LEVI BROWSER · ${current.name.toUpperCase()} SPACE`
-    root.querySelector<HTMLElement>('#profile-menu-list')!.replaceChildren()
-    for (const profile of profiles.filter(profile => profile.id !== profileId)) {
+    root.querySelector<HTMLElement>('#empty-space')!.textContent = `${current.name} Space · signed in separately`
+    root.querySelector<HTMLElement>('#hero-name')!.textContent = current.name
+    colourPicker.refresh()
+    const list = root.querySelector<HTMLElement>('#profile-menu-list')!
+    list.replaceChildren()
+    for (const profile of [current, ...profiles.filter(profile => profile.id !== profileId)]) {
+      const here = profile.id === profileId
       const row = document.createElement('button')
-      row.type = 'button'; row.className = 'profile-menu-item'; row.style.setProperty('--profile-accent', profile.accent)
-      const avatar = document.createElement('span'); avatar.className = 'profile-menu-avatar'; avatar.textContent = profile.avatar
-      const name = document.createElement('span'); name.textContent = profile.name
-      const action = document.createElement('small'); action.textContent = 'Open in window'
-      row.append(avatar, name, action)
-      row.addEventListener('click', async () => {
+      row.type = 'button'; row.className = 'space-row'; row.setAttribute('aria-current', String(here))
+      const avatar = document.createElement('span'); avatar.className = 'av'; avatar.textContent = profile.avatar; avatar.style.background = spaceFill(profile.accent)
+      const copy = document.createElement('span'); copy.textContent = profile.name
+      const detail = document.createElement('small'); detail.textContent = here ? 'This window' : 'Open in its own window'
+      copy.append(detail)
+      row.append(avatar, copy)
+      if (here) { const tag = document.createElement('span'); tag.className = 'here'; tag.textContent = 'Here'; row.append(tag) }
+      else row.addEventListener('click', async () => {
         setProfileMenu(false)
         try { await invoke('open_profile', { profileId: profile.id, currentProfileId: profileId }) }
         catch (error) { showMessage(`Could not open ${profile.name}: ${String(error)}`) }
       })
-      root.querySelector<HTMLElement>('#profile-menu-list')!.append(row)
+      list.append(row)
     }
-  } catch (error) { showMessage(`Could not load profiles: ${String(error)}`) }
+    if (!emptyState.hidden) void paintNewTab()
+  } catch (error) { showMessage(`Could not load Spaces: ${String(error)}`) }
 }
+
+/* ---------- Theme panel ---------- */
+const themePanel = root.querySelector<HTMLElement>('#theme-panel')!
+const themeButton = root.querySelector<HTMLButtonElement>('#theme-button')!
+function setThemePanel(open: boolean) {
+  if (themePanel.hidden === !open) return
+  if (open) { setLibrary(false); setTabSearch(false); setProfileMenu(false) }
+  themePanel.hidden = !open
+  themeButton.setAttribute('aria-expanded', String(open))
+  setOverlay('theme', open)
+}
+themeButton.addEventListener('click', () => setThemePanel(themePanel.hidden !== false))
+document.addEventListener('pointerdown', event => { if (!themePanel.contains(event.target as Node) && !themeButton.contains(event.target as Node)) setThemePanel(false) })
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !themePanel.hidden) { setThemePanel(false); themeButton.focus() } })
+
+/* ---------- New-tab page: bookmarks as tiles, open Spaces, last session ---------- */
+const tileColours = ['var(--c1)', 'var(--c3)', 'var(--c2)', 'var(--c4)', 'var(--c6)', 'var(--c5)']
+const tilesElement = root.querySelector<HTMLElement>('#tiles')!
+const runningElement = root.querySelector<HTMLElement>('#running')!
+const lastCounts = new Map<string, number>()
+let newTabTimer = 0
+async function paintNewTab() {
+  window.clearTimeout(newTabTimer)
+  if (emptyState.hidden) return
+  try {
+    const marks = (await invoke<{ url: string; title: string }[]>('browser_bookmarks', { profileId })).slice(0, 6)
+    const tiles = marks.map((mark, i) => {
+      const tile = document.createElement('button')
+      tile.type = 'button'; tile.className = 'tile lift'; tile.title = mark.url
+      const icon = document.createElement('span'); icon.className = 'ic'; icon.style.background = tileColours[i % tileColours.length]
+      const label = document.createElement('span'); label.textContent = mark.title || hostOf(mark.url)
+      icon.textContent = initial(label.textContent)
+      tile.append(icon, label)
+      tile.addEventListener('click', () => void navigate(mark.url))
+      return tile
+    })
+    if (!tiles.length) {
+      const hint = document.createElement('p'); hint.className = 'tiles-hint'
+      hint.textContent = 'Bookmarks you make in this Space with ☆ appear here as tiles.'
+      tilesElement.replaceChildren(hint)
+    } else tilesElement.replaceChildren(...tiles)
+  } catch { tilesElement.replaceChildren() }
+  try {
+    const open = await invoke<{ profileId: string }[]>('browser_all_tabs', { profileId })
+    const counts = new Map<string, number>()
+    for (const tab of open) counts.set(tab.profileId, (counts.get(tab.profileId) ?? 0) + 1)
+    const lines = profilesCache.map(profile => {
+      const count = counts.get(profile.id) ?? 0
+      const line = document.createElement('button')
+      line.type = 'button'; line.className = 'space-line'
+      if (lastCounts.has(profile.id) && lastCounts.get(profile.id) !== count && !motionReduced()) line.classList.add('count-bump')
+      lastCounts.set(profile.id, count)
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = count ? spaceFill(profile.accent) : 'transparent'
+      const name = document.createElement('span'); name.textContent = profile.id === profileId ? `${profile.name} (here)` : profile.name
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = count ? `${count} tab${count === 1 ? '' : 's'}` : 'closed'
+      line.append(dot, name, n)
+      line.title = profile.id === profileId ? 'This Space' : count ? `Bring ${profile.name} forward` : `Open ${profile.name}`
+      line.addEventListener('click', () => { if (profile.id !== profileId) void invoke('open_profile', { profileId: profile.id, currentProfileId: profileId }).catch(error => showMessage(String(error))) })
+      return line
+    })
+    runningElement.replaceChildren(...lines)
+  } catch { /* the list refreshes on the next tick */ }
+  newTabTimer = window.setTimeout(() => void paintNewTab(), 5000)
+}
+root.querySelector<HTMLFormElement>('#big-search')!.addEventListener('submit', event => {
+  event.preventDefault()
+  const input = root.querySelector<HTMLInputElement>('#big-search-input')!
+  if (input.value.trim()) { void navigate(input.value); input.value = '' }
+})
 
 const profileDialog = createProfileDialog(profileId, async newProfileId => {
   try { await invoke('open_profile', { profileId: newProfileId, currentProfileId: profileId }) }
-  catch (error) { showMessage(`Profile was saved, but its window could not open: ${String(error)}`) }
-})
+  catch (error) { showMessage(`The Space was saved, but its window could not open: ${String(error)}`) }
+}, open => setOverlay('dialog', open))
 // `hidden` can also be the string "until-found"; any hidden state means "open it".
 profileMenuButton.addEventListener('click', () => setProfileMenu(profileMenu.hidden !== false))
-root.querySelector<HTMLButtonElement>('#profile-add')!.addEventListener('click', () => { setProfileMenu(false); profileDialog.open() })
+root.querySelector<HTMLButtonElement>('#profile-add')!.addEventListener('click', () => { setProfileMenu(false); profileDialog.open(undefined, profilesCache.map(profile => profile.accent)) })
 root.querySelector<HTMLButtonElement>('#profile-manage')!.addEventListener('click', () => {
   setProfileMenu(false)
   void invoke('show_profile_manager', { currentProfileId: profileId }).catch(error => showMessage(`Could not open profile manager: ${String(error)}`))
@@ -395,7 +547,7 @@ async function loadLibrary() {
 
 function setLibrary(open: boolean, view?: typeof libraryView) {
   if (view) libraryView = view
-  if (open) { setTabSearch(false); setProfileMenu(false) }
+  if (open) { setTabSearch(false); setProfileMenu(false); setThemePanel(false) }
   if (libraryPanel.hidden === !open) { if (open) void loadLibrary(); return }
   libraryPanel.hidden = !open
   setOverlay('library', open)
@@ -465,7 +617,7 @@ async function goToTab(tab: OpenTab) {
 }
 
 function setTabSearch(open: boolean) {
-  if (open) { setLibrary(false); setProfileMenu(false) }
+  if (open) { setLibrary(false); setProfileMenu(false); setThemePanel(false) }
   if (tabSearch.hidden === !open) return
   tabSearch.hidden = !open
   setOverlay('tab-search', open)
@@ -493,7 +645,7 @@ async function offerRestore() {
   try {
     const pages = await invoke<string[]>('browser_last_session', { profileId })
     if (!pages.length || tabsState?.tabs.some(tab => tab.currentUrl)) return
-    restoreButton.textContent = `↺  Restore ${pages.length} tab${pages.length === 1 ? '' : 's'} from last time`
+    restoreButton.textContent = `↺ Restore ${pages.length} tab${pages.length === 1 ? '' : 's'} from last time`
     restoreButton.title = pages.map(hostOf).join(', ')
     restoreButton.hidden = false
     restoreButton.onclick = async () => {
@@ -565,4 +717,4 @@ void Promise.all([
   listen<string>('browser:select-tab', (event) => {
     void invoke('browser_select_tab', { profileId, tabId: event.payload }).catch((error) => showMessage(String(error)))
   }, { target: { kind: 'Webview', label: `chrome-${profileId}` } }),
-]).then(async () => { await refresh(); await drainLaunchQueue(); await offerRestore() }).catch((error: unknown) => showMessage(`Could not listen for browser updates: ${String(error)}`))
+]).then(async () => { await refresh(); await drainLaunchQueue(); await offerRestore(); void paintNewTab() }).catch((error: unknown) => showMessage(`Could not listen for browser updates: ${String(error)}`))

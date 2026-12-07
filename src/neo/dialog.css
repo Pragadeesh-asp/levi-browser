@@ -1,0 +1,23 @@
+/* Add / edit Space dialog, used by the launcher and every Space toolbar. */
+.profile-dialog { width: min(460px, calc(100vw - 32px)); max-width: none; padding: 0; border: var(--line) solid var(--edge); border-radius: 22px; background: var(--panel-bg); backdrop-filter: blur(26px) saturate(1.5); color: var(--ink); box-shadow: 8px 8px 0 var(--shadow-c), var(--highlight); }
+.profile-dialog[open] { animation: neo-dialog-in .24s var(--ease-pop); }
+@keyframes neo-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+.profile-dialog::backdrop { background: rgba(18, 18, 18, .35); backdrop-filter: blur(4px); }
+.profile-dialog-card { display: grid; gap: 14px; margin: 0; padding: 22px; }
+.profile-dialog-card header, .profile-dialog-card footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.profile-dialog-card footer { justify-content: flex-end; }
+.profile-dialog-card h2 { margin: 4px 0 0; font: 800 24px/1.1 var(--font-display); }
+.profile-dialog .eyebrow { font: 700 13px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dialog-close { width: 36px; height: 36px; padding: 0; border: var(--line) solid var(--edge); border-radius: 10px; background: var(--solid); color: var(--ink); font-size: 18px; box-shadow: 2px 2px 0 var(--shadow-c); }
+.space-preview { display: flex; align-items: center; gap: 12px; padding: 12px; border: var(--line) solid var(--edge); border-radius: 16px; background: var(--space-fill); color: #121212; box-shadow: 3px 3px 0 var(--edge); transition: background .3s; }
+.space-preview-av { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: var(--line) solid #121212; border-radius: 14px; background: #FFFFFF; font: 800 19px/1 var(--font-display); }
+.space-preview strong { display: block; font: 800 17px/1.2 var(--font-display); }
+.space-preview small { font-size: 13px; }
+.profile-dialog label { display: grid; gap: 6px; font: 700 13px/1.2 var(--font-body); }
+.profile-dialog input:not([type="color"]) { height: 40px; padding: 0 14px; border: var(--line) solid var(--edge); border-radius: 12px; background: var(--solid); color: var(--ink); font: 500 15px/1 var(--font-body); outline: 0; }
+.profile-dialog input:not([type="color"]):focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--space-fill) 70%, transparent); }
+.profile-dialog fieldset { margin: 0; padding: 0; border: 0; }
+.profile-dialog legend { margin-bottom: 8px; padding: 0; font: 700 13px/1.2 var(--font-body); }
+.profile-dialog-error { min-height: 0; margin: 0; color: var(--danger); font-size: 13px; font-weight: 700; }
+[data-theme="c"] .profile-dialog-error { color: #FF9A9E; }
+.profile-dialog-error:empty { display: none; }

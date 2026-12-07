@@ -1,5 +1,52 @@
 # LEVI BROWSER Progress
 
+## Redesign: neo-brutalism with glass (2026-12-07)
+
+Branch `wip/week1-stabilize`. Not committed.
+
+- **Direction chosen by the user:** B · Frosted Brutal, with a custom title bar. The three mockups are in `artifacts/redesign/browser-mockups.html` with screenshots `option-*.png`. Final app screenshots are `artifacts/redesign/final-*.png`.
+- **Three themes, switchable at runtime and saved:** Frosted Brutal (default), Sticker Lab and Night Glass. Switch them with the ◐ button in each Space toolbar or in the launcher's Theme card. A *Motion effects* switch turns the animations off; the system's reduced-motion setting does the same. Theme and motion are saved in localStorage (`levi-theme`, `levi-motion`). The launcher and every Space window share one WebView2 profile, so a change in one window repaints the others at once.
+- **A colour for each Space** runs through:
+  - the Space chip and active tab;
+  - the site pill, load bar and Search button;
+  - a 4px frame round the page;
+  - the moving colour backdrop;
+  - Night Glass shadows;
+  - the launcher card.
+
+  Change it from the Space menu (chip ▾), from the swatches on each launcher card, or in the Add/Edit Space dialog. All three offer 8 swatches plus any colour. It is stored as the Space's existing `accent`. `--space-fill` lightens the chosen hue until black text on it reaches 7.5:1, so any colour stays readable. The launcher now also listens for `browser:profiles-changed` (it didn't before), so a recolour from a Space window shows there too.
+- **Custom title bar.** Space windows and the launcher have no Windows title bar. Minimise, maximise/restore and close sit at the right of the tab strip, and the empty strip drags the window. The old Space-window menu, whose only job was Ctrl+L, was removed; the toolbar and the page shortcut hook already handle Ctrl+L. `CHROME_HEIGHT` is now 102 (46 tab strip + 56 toolbar). A non-maximised page is inset by `FRAME` = 4px on the sides and bottom (`content_bounds` in main.rs).
+- **Window edges.** Tauri attaches its borderless-resize helper only to a window's main webview, and Space windows are built from child webviews, so `edgeResize()` in `appearance.ts` starts the native resize from the toolbar surface's edges.
+- **New-tab page:**
+  - a glass hero with a big search;
+  - this Space's bookmarks as tiles;
+  - the *Open Spaces* list (tab counts, refreshed every 5 s; click to open a Space);
+  - Restore last session;
+  - shortcuts.
+- **Alive:**
+  - buttons lift on hover and press flat on click;
+  - tabs pop in and fold away;
+  - the favicon becomes a spinner and a bar sweeps along a loading tab;
+  - a load bar in the Space colour runs along the toolbar;
+  - a glass sheen, a pulsing live dot, the star pop, a tab-count bump and toasts.
+- **Other fixes found on the way:**
+  - The Add/Edit Space dialog now hides the page while it is open. A loaded website used to cover it.
+  - The danger red is darker (#A11B1B), so *Clear history* is legible.
+- **Fonts:** Bricolage Grotesque, Instrument Sans, Unbounded and JetBrains Mono (OFL), bundled from `@fontsource-variable/*`, so the CSP needs no change. New styles are in `src/neo/` (tokens, chrome, launcher, dialog) and `src/appearance.ts`. The old `levi-theme.css`, `levi-carbon.css`, `browser.css` and `style.css` are no longer loaded by the launcher or the Space windows. Only the probe pages still use them.
+- **Checks passed:**
+  - `npm run build` (tsc, vite, one stylesheet per page);
+  - `npm run lint`;
+  - `cargo fmt --check`;
+  - 36 Rust tests, including the new `pages_sit_below_the_toolbar_and_inside_the_frame`;
+  - clippy (the same 2 older warnings).
+- **Self-test copy** (`com.levi.browser.selftest`, separate data folder, driven over CDP):
+  - launcher, Space window, two pages, a new tab, Space menu, recolour, Library, tab search and the theme panel all work;
+  - a theme picked in the launcher repainted the Space window;
+  - the theme was still set after closing with the new ✕ buttons and reopening;
+  - dragging the left edge over a loaded page resized the window (1120 → 1040).
+- **Contrast audit:** every visible text node, in every theme, in both windows, measured against the page colour and each backdrop colour. Minimum 7.6:1 (10.2:1 on the new-tab page). No text under 13px.
+- The real Alpha/Beta data and `com.levi.browser.foundation` were not touched. `%LOCALAPPDATA%\LEVI\ecosystem` was backed up before testing and restored afterwards; the hashes match.
+
 ## Ecosystem bridge v1 (2026-11-22)
 
 Same branch, `wip/week1-stabilize`, commit `d9f75da`.
