@@ -23,6 +23,9 @@
   --ease-pop: cubic-bezier(.3, 1.45, .5, 1);
 }
 
+[data-drag-region] { -webkit-app-region: drag; }
+button, input, select, textarea, a, .window-controls { -webkit-app-region: no-drag; }
+
 :root, [data-theme="b"] {
   --page: #EFEAF8; --ink: #121212; --muted: #2A2733; --focus: #2B59FF;
   --font-body: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;

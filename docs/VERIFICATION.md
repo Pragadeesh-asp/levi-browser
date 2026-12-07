@@ -1,63 +1,39 @@
-# LEVI BROWSER Foundation Verification
+# Verification
 
-Verification updated: 2026-11-15
+Verification status: 2026-12-08.
 
-## Environment
+## Automated checks
 
-- Windows 11 desktop environment.
-- Rust/Cargo target: Windows MSVC (same machine used for the native LEVI Command Center).
-- Node `v24.21.0`; npm `11.19.0`.
-- Microsoft Edge and WebView2 Runtime `157.0.4341.46`.
-- Proof data is isolated under LEVI BROWSER's own Tauri app-local-data directory. It does not use or change LEVI COMMAND CENTER browser profiles.
+Run from the repository root:
 
-## Results
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-### Passed — native Windows proof
+The test suite covers URL resolution and scheme safety, profile ID validation, site comparison, and tracker request matching. `npm run typecheck`, `npm run lint`, `npm test` (3 tests), and `npm run build` pass. Production dependencies report no npm audit advisories; the full development dependency tree reports 8 moderate advisories and no high or critical advisories, all in build tooling.
 
-- `npm run build` passed with Vite 8.3.8.
-- `cargo test --manifest-path src-tauri/Cargo.toml` passed; the crate currently defines **0 automated tests**, so this only verifies the Rust test harness/build.
-- `cargo fmt --manifest-path src-tauri/Cargo.toml --check` passed.
-- `cargo build --manifest-path src-tauri/Cargo.toml` passed.
-- Launched the actual Tauri desktop application in development mode using the fixed Vite URL `http://127.0.0.1:4173`; Vite strict-port mode reported that exact URL and did not silently select another port.
-- The native isolation shell rendered correctly. Profile windows were created as native windows and their local probe pages rendered visibly.
-- With both sessions open during the earlier live run, Alpha displayed `ALPHA-LOCAL-7C2A` in both localStorage and its test cookie; Beta displayed `BETA-LOCAL-91DF` in both. The values were distinct, demonstrating no observed cross-profile leakage for these stores on the local test origin.
-- Closed and reopened Alpha within the app; its marker and cookie persisted.
-- Closed the app and restarted it. Reopened Alpha and Beta separately. Alpha again displayed `ALPHA-LOCAL-7C2A` in localStorage and its cookie; Beta again displayed `BETA-LOCAL-91DF` in both. This verifies persistence across a complete app restart for both profiles.
-- Screenshots were captured through the desktop UI automation session for the shell and profile inspector. The visible evidence showed the profile heading, localStorage marker, cookie value, and local URL.
-- The installed WebView2 Runtime version was reported as `157.0.4341.46`.
+## Windows runtime checks
 
-### Resource snapshot — indicative only
+The per-user NSIS installer was installed and launched on Windows 11. The packaged launcher and Alpha/Beta windows render from the installed `app.asar` with Chromium bundled; the app does not use Edge WebView2. A packaged-only asset-path issue was fixed by making Vite emit relative asset URLs, then the installer was rebuilt and reinstalled.
 
-Read-only process-tree working-set snapshots on this machine:
+Observed in the installed build:
 
-| State observed | Processes in LEVI process tree | Total working set |
-| --- | ---: | ---: |
-| Shell only | 7 | 318.4 MiB |
-| Shell plus one profile | 13 | 613.7–662.9 MiB across separate samples |
+- `https://example.com/` and `https://example.org/` render in separate tabs, and switching tabs restores the selected page and address.
+- A bookmark appears in Alpha's Library and on Alpha's new-tab page. The History list records both visited example domains.
+- The Privacy Center opens with tracker, cookie, popup, JavaScript, permissions, cookie-list, and selective-clear controls.
+- A private window displays the PRIVATE marker and temporary-session notice.
+- Alpha and Beta use separate data directories. Beta's bookmarks start empty after saving an Alpha-only bookmark.
+- The download-folder chooser saves a destination inside the disposable verification profile. A completed file transfer could not be verified: both a loopback fixture server and a public attachment endpoint failed from this restricted app/network environment.
 
-The samples varied materially between runs, are short-lived working-set observations, and are not a controlled benchmark. A simultaneous-two-profile resource comparison was not reliably captured. These figures must not be treated as expected per-profile costs or a production capacity estimate. CPU, startup latency, background-idle behavior, and representative remote-site workloads remain unmeasured.
+The verification instance used `LEVI_DATA_DIR` under the repository's ignored `.local-test-data-packaged` directory. The ordinary `%LOCALAPPDATA%\LEVI Browser Electron` data directory was absent before the test run. No other browser profiles or default-browser settings were changed.
 
-### Checks not available or not run
+Windows outputs are `release/LEVI-0.1.0-win-x64.exe` (per-user installer, 122,735,747 bytes) and `release/LEVI-0.1.0-win-x64.zip` (portable folder archive, 156,093,466 bytes). Both are unsigned because no publisher certificate is configured.
 
-- `npm run lint` is not configured in this standalone proof-of-concept `package.json`; no lint command was run.
-- There is no Git repository in the standalone proof-of-concept directory, so `git diff --check` is not applicable there. The LEVI COMMAND CENTER repository was inspected separately and remained clean.
-- No release-mode packaged application was launched; native verification used the real Tauri development application. Vite production asset build and native debug build both passed.
-- Automated isolation regression tests are absent. Current proof is a manual, visible native test with distinct synthetic markers.
+## Linux packaging
 
-## Evidence and retained data
+The x64 AppImage built in Ubuntu 26.04 under WSL and was copied to `release/linux/LEVI-0.1.0-linux-x86_64.AppImage` (128,688,942 bytes). `file` identifies it as an x86-64 Linux ELF executable. It was not launched, so Linux runtime behavior is unverified.
 
-The profile data was not modified or cleaned up:
-
-- `%LOCALAPPDATA%\com.levi.browser.foundation\profile-isolation-lab\alpha`
-- `%LOCALAPPDATA%\com.levi.browser.foundation\profile-isolation-lab\beta`
-- Both Alpha and Beta directories were confirmed to exist after the Git setup.
-- `%LOCALAPPDATA%\com.levi.browser.foundation\browser-shell` was absent at the final check.
-- `%LOCALAPPDATA%\com.levi.browser.foundation\EBWebView` exists and was left untouched; its contents were not recursively inspected for this Git task.
-
-No personal profiles, credentials, authentication data, Command Center records, or remote website data were used. No test UDF was deleted.
-
-## Scope not covered by this proof
-
-No general browsing/address bar, remote navigation, account sign-in, multi-tab controls, download manager, history/bookmarks, permissions UI, project workspaces, crash recovery, Command Center bridge, or deletion workflow is implemented. Do not describe these as working features.
-
-The UI reports that it created a session and requested navigation; the command result alone is not proof that a document finished loading. In this proof the local pages were separately observed rendering in native windows. Production launch telemetry should distinguish creation, navigation start, page load, and load failure.
+The combined Linux build stopped while starting the DEB target: electron-builder reported a `RequestError`/`AggregateError` after downloading its FPM helper. The DEB and RPM were not produced. The native Ubuntu CI job is configured to install the RPM build tools before requesting AppImage, DEB, and RPM, but that workflow has not run in this verification record.

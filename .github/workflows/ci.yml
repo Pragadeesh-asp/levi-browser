@@ -1,7 +1,8 @@
-name: CI
+name: CI and desktop builds
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -13,43 +14,49 @@ concurrency:
 
 jobs:
   windows:
-    name: Build, lint and test (Windows)
+    name: Windows x64 installer and portable ZIP
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:win
+      - uses: actions/upload-artifact@v4
         with:
-          components: rustfmt, clippy
+          name: levi-windows-x64
+          path: |
+            release/*.exe
+            release/*.zip
+          if-no-files-found: error
 
-      - uses: Swatinem/rust-cache@v2
+  linux:
+    name: Linux x64 AppImage, DEB, and RPM
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          workspaces: src-tauri
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      # tsc, then vite build. tauri::generate_context! needs dist/ to exist.
-      - name: Type-check and build frontend
-        run: npm run build
-
-      - name: Lint frontend
-        run: npm run lint
-
-      - name: Check Rust formatting
-        working-directory: src-tauri
-        run: cargo fmt --check
-
-      - name: Clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets
-
-      - name: Rust tests
-        working-directory: src-tauri
-        run: cargo test
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: sudo apt-get update && sudo apt-get install --yes rpm
+      - run: npm run build:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: levi-linux-x64
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+          if-no-files-found: error

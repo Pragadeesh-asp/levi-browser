@@ -3,6 +3,10 @@
 /dist/
 /.vite/
 /coverage/
+/release/
+/build/icons/
+/.local-test-data/
+/.local-test-data-*/
 
 # Rust/Tauri build and generated CLI schemas
 /src-tauri/target/

@@ -1,4 +1,3 @@
-import { getCurrentWindow } from '@tauri-apps/api/window'
 
 /* Theme, motion and Space colour for every LEVI Browser page.
  * The choice is saved in localStorage. The launcher and every Space's toolbar share one
@@ -138,7 +137,7 @@ export function swatchPicker(current: () => string, pick: (accent: string) => vo
 
 /** Minimise, maximise and close for a window without the Windows title bar. */
 export function windowControls() {
-  const win = getCurrentWindow()
+  const win = window.levi.window
   const wrap = document.createElement('div')
   wrap.className = 'window-controls'
   wrap.innerHTML = '<button type="button" data-act="min" aria-label="Minimise" title="Minimise">&#x2014;</button><button type="button" data-act="max" aria-label="Maximise" title="Maximise">&#x25A2;</button><button type="button" class="close" data-act="close" aria-label="Close window" title="Close">&#x2715;</button>'
@@ -193,14 +192,5 @@ export function edgeResize(border = 5) {
     const direction = directionAt(event.clientX, event.clientY)
     document.documentElement.style.cursor = direction ? cursors[direction] : ''
   })
-  window.addEventListener('pointerdown', event => {
-    const direction = directionAt(event.clientX, event.clientY)
-    if (!direction || event.button !== 0) return
-    event.preventDefault(); event.stopPropagation()
-    void getCurrentWindow().startResizeDragging(direction)
-  }, { capture: true })
-  // The tab strip is a drag region that reacts to mousedown; at the edge, resize wins.
-  window.addEventListener('mousedown', event => {
-    if (directionAt(event.clientX, event.clientY)) { event.preventDefault(); event.stopImmediatePropagation() }
-  }, { capture: true })
+  void directionAt
 }

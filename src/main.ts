@@ -1,5 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { invoke, listen } from './runtime'
 import { applySpaceColour, backdrop, swatchPicker, themeSettings, toaster, windowControls } from './appearance'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
 import './page-main.css'
@@ -7,9 +6,9 @@ import './page-main.css'
 type ProfileLaunch = { profileId: string; windowLabel: string; dataDirectory: string; reusedWindow: boolean }
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
-  <header class="titlebar" data-tauri-drag-region>
-    <span class="brand" data-tauri-drag-region><span class="brand-mark" aria-hidden="true">L</span>LEVI Browser</span>
-    <span class="titlebar-space" data-tauri-drag-region></span>
+  <header class="titlebar" data-drag-region>
+    <span class="brand" data-drag-region><span class="brand-mark" aria-hidden="true">L</span>LEVI Browser</span>
+    <span class="titlebar-space" data-drag-region></span>
   </header>
   <main class="launch">
     <section class="glass sheen launch-hero">
