@@ -30,7 +30,7 @@ Observed in the installed build:
 
 The verification instance used `LEVI_DATA_DIR` under the repository's ignored `.local-test-data-packaged` directory. The ordinary `%LOCALAPPDATA%\LEVI Browser Electron` data directory was absent before the test run. No other browser profiles or default-browser settings were changed.
 
-Windows outputs are `release/LEVI-0.1.0-win-x64.exe` (per-user installer, 122,735,747 bytes) and `release/LEVI-0.1.0-win-x64.zip` (portable folder archive, 156,093,466 bytes). Both are unsigned because no publisher certificate is configured.
+Windows outputs are `release/LEVI-0.1.0-win-x64.exe` (per-user installer, 122,736,012 bytes) and `release/LEVI-0.1.0-win-x64.zip` (portable folder archive, 156,093,510 bytes). The ZIP archive listing check passed. Both packages are unsigned because no publisher certificate is configured.
 
 ## Linux packaging
 
