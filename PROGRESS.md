@@ -1,5 +1,11 @@
 # LEVI BROWSER Progress
 
+## Standalone-browser architecture assessment (2026-12-07)
+
+- Completed the initial repository and dependency audit requested in the standalone, cross-platform, privacy-first browser brief. Findings, the current architecture diagram, engine comparison, recommendation, platform requirements, privacy design, release estimates, risks, and approval-gated roadmap are in [the architecture assessment](docs/ARCHITECTURE_ASSESSMENT.md).
+- Recommendation: do not ship Tauri 2/Wry as the bundled-engine browser. Evaluate Electron as the current production baseline and keep Tauri 3/CEF as a lower-migration candidate only after its alpha APIs stabilize and Windows Chromium sandboxing is available.
+- Assessment only. No engine migration or privacy feature implementation was started.
+
 ## Redesign: neo-brutalism with glass (2026-12-07)
 
 Branch `wip/week1-stabilize`. Not committed.
