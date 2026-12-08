@@ -46,8 +46,19 @@
     "directories": { "output": "release" },
     "files": ["dist/**/*", "electron/**/*", "package.json"],
     "artifactName": "LEVI-${version}-${os}-${arch}.${ext}",
-    "win": { "target": ["nsis", "zip"], "icon": "build/icons/icon.ico" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
+    "win": {
+      "target": ["nsis", "zip"],
+      "icon": "build/icons/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "selectPerMachineByDefault": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LEVI-${version}-Windows-${arch}-Setup.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
     "linux": {
       "target": ["AppImage", "deb", "rpm"],
       "category": "Network",
