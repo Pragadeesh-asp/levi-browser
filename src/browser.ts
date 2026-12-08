@@ -6,6 +6,7 @@ import './page-browser.css'
 
 type NavigationState = {
   currentUrl: string | null
+  failedUrl: string | null
   entries: string[]
   index: number | null
   isLoading: boolean
@@ -29,7 +30,7 @@ const profileId = document.documentElement.dataset.profile || new URLSearchParam
 if (!/^[a-z0-9-]{1,80}$/.test(profileId)) throw new Error('Invalid browser profile identifier.')
 const privateMode = new URLSearchParams(location.search).get('private') === '1'
 const searchKey = 'levi-browser-search-template'
-const defaultSearch = 'https://duckduckgo.com/?q={query}'
+const defaultSearch = 'https://www.google.com/search?q={query}'
 const root = document.querySelector<HTMLDivElement>('#browser')!
 
 root.innerHTML = `
@@ -115,6 +116,15 @@ root.innerHTML = `
       </section>
     </aside>
   </main>
+  <section class="navigation-error" id="navigation-error" aria-live="polite" aria-labelledby="navigation-error-title" hidden>
+    <article class="navigation-error-card">
+      <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Navigation problem</span>
+      <h1 id="navigation-error-title">This page couldn’t load</h1>
+      <p id="navigation-error-message"></p>
+      <code id="navigation-error-url"></code>
+      <button class="neo-btn primary lift" id="navigation-error-retry" type="button">Try again</button>
+    </article>
+  </section>
 `
 root.before(backdrop())
 root.querySelector('.tab-strip')!.append(windowControls())
@@ -124,6 +134,9 @@ edgeResize()
 const address = root.querySelector<HTMLInputElement>('#address')!
 const searchEngine = root.querySelector<HTMLSelectElement>('#search-engine')!
 const emptyState = root.querySelector<HTMLElement>('#empty-state')!
+const navigationError = root.querySelector<HTMLElement>('#navigation-error')!
+const navigationErrorMessage = root.querySelector<HTMLParagraphElement>('#navigation-error-message')!
+const navigationErrorUrl = root.querySelector<HTMLElement>('#navigation-error-url')!
 const tabsElement = root.querySelector<HTMLDivElement>('#tabs')!
 const profileMenu = root.querySelector<HTMLElement>('#profile-menu')!
 const profileMenuButton = root.querySelector<HTMLButtonElement>('#profile-menu-button')!
@@ -204,20 +217,32 @@ function initial(text: string) { return (text.trim().replace(/^www\./i, '')[0] ?
 function activeTabId() { return tabsState?.activeTabId ?? '' }
 
 function updateNavigation(state: NavigationState) {
-  address.value = state.currentUrl && state.currentUrl !== 'about:blank' ? state.currentUrl : ''
+  const currentUrl = state.currentUrl && state.currentUrl !== 'about:blank' ? state.currentUrl : null
+  const failedUrl = state.failedUrl ?? (state.error ? currentUrl : null)
+  address.value = currentUrl ?? ''
+  navigationError.hidden = !(state.error && failedUrl)
+  navigationErrorMessage.textContent = state.error ?? ''
+  navigationErrorUrl.textContent = failedUrl ?? ''
   const wasEmpty = !emptyState.hidden
-  emptyState.hidden = Boolean(state.currentUrl)
+  emptyState.hidden = Boolean(currentUrl)
   if (!emptyState.hidden && !wasEmpty) void paintNewTab()
   setLoading(state.isLoading)
-  paintSitePill(state.currentUrl)
+  paintSitePill(currentUrl)
+  sitePill.classList.toggle('failed', Boolean(state.error))
+  if (state.error) sitePill.title = state.error
   root.querySelector<HTMLButtonElement>('#back')!.disabled = state.index === null || state.index <= 0
   root.querySelector<HTMLButtonElement>('#forward')!.disabled = state.index === null || state.index + 1 >= state.entries.length
-  root.querySelector<HTMLButtonElement>('#reload')!.disabled = !state.currentUrl
+  root.querySelector<HTMLButtonElement>('#reload')!.disabled = !currentUrl
   root.querySelector<HTMLButtonElement>('#stop')!.hidden = !state.isLoading
-  if (state.error) showMessage(state.error)
-  if (state.currentUrl) restoreButton.hidden = true
-  void refreshBookmark(state.currentUrl)
+  if (state.error && !failedUrl) showMessage(state.error)
+  if (currentUrl) restoreButton.hidden = true
+  void refreshBookmark(state.error ? null : currentUrl)
 }
+
+root.querySelector<HTMLButtonElement>('#navigation-error-retry')!.addEventListener('click', () => {
+  const failedUrl = navigationErrorUrl.textContent?.trim()
+  if (failedUrl) void navigate(failedUrl)
+})
 
 /* ---------- Bookmark star ---------- */
 const bookmarkButton = root.querySelector<HTMLButtonElement>('#bookmark')!
@@ -324,7 +349,6 @@ async function navigate(value: string) {
   try {
     const target = await invoke<string>('browser_navigate', { profileId, tabId, input: value, searchTemplate: searchEngine.value })
     address.value = target
-    setLoading(true)
   } catch (error) { showMessage(String(error)) }
 }
 

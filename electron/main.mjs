@@ -8,7 +8,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, basename, extname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  inDirectory, readJson, resolveAddress, safeHttpUrl, sameSite, validProfileId, writeJsonAtomic,
+  describeNavigationError, inDirectory, readJson, resolveAddress, safeHttpUrl, sameSite, validProfileId, writeJsonAtomic,
 } from './core.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -119,11 +119,12 @@ function chromeCsp() {
 }
 
 function activeTab(ctx) { return ctx?.tabs.find(tab => tab.id === ctx.activeTabId) ?? null }
+function tabAddress(tab) { return tab?.failedUrl ?? tab?.currentUrl ?? null }
 function navState(tab) {
   return tab ? {
-    currentUrl: tab.currentUrl, entries: [...tab.entries], index: tab.index,
+    currentUrl: tabAddress(tab), failedUrl: tab.failedUrl, entries: [...tab.entries], index: tab.index,
     isLoading: tab.loading, error: tab.error,
-  } : { currentUrl: null, entries: [], index: null, isLoading: false, error: null }
+  } : { currentUrl: null, failedUrl: null, entries: [], index: null, isLoading: false, error: null }
 }
 function sendEvent(ctx, name, payload) {
   if (!ctx?.win || ctx.win.isDestroyed() || ctx.win.webContents.isDestroyed()) return
@@ -133,7 +134,7 @@ function emitTabs(ctx) {
   sendEvent(ctx, 'browser:tabs-state', {
     profileId: ctx.profileId, activeTabId: ctx.activeTabId,
     tabs: ctx.tabs.map(tab => ({
-      id: tab.id, title: tab.title, faviconUri: null, currentUrl: tab.currentUrl,
+      id: tab.id, title: tab.title, faviconUri: null, currentUrl: tabAddress(tab),
       lifecycle: tab.loading ? 'creating' : 'ready', loading: tab.loading, error: tab.error,
     })),
   })
@@ -145,7 +146,7 @@ function updatePageBounds(ctx) {
   const { width, height } = ctx.win.getContentBounds()
   for (const tab of ctx.tabs) {
     tab.view.setBounds({ x: frame, y: chromeHeight, width: Math.max(1, width - frame * 2), height: Math.max(1, height - chromeHeight - frame * 2) })
-    tab.view.setVisible(tab.id === ctx.activeTabId && !ctx.overlay && Boolean(tab.currentUrl || tab.loading))
+    tab.view.setVisible(tab.id === ctx.activeTabId && !ctx.overlay && !tab.error && Boolean(tab.currentUrl || tab.loading))
   }
 }
 
@@ -162,6 +163,65 @@ function logRequest(ctx, item) {
   list.unshift(item)
   if (list.length > maxRequestLog) list.length = maxRequestLog
   requestLogs.set(key, list)
+}
+
+function recordNavigationFailure(ctx, tab, errorCode, description, rawUrl) {
+  const failedUrl = safeHttpUrl(rawUrl)
+    ?? safeHttpUrl(tab.pendingNavigationUrl)
+    ?? safeHttpUrl(tab.pendingTarget)
+    ?? safeHttpUrl(tab.view.webContents.getURL())
+  if (!failedUrl) return
+
+  if (tab.pendingIndex !== null) {
+    tab.index = tab.pendingIndex
+    if (tab.index >= 0 && tab.index < tab.entries.length) tab.entries[tab.index] = failedUrl
+  } else if (tab.pendingNavigationUrl || tab.pendingTarget) {
+    tab.entries = tab.index === null ? [] : tab.entries.slice(0, tab.index + 1)
+    if (tab.entries.at(-1) !== failedUrl) tab.entries.push(failedUrl)
+    tab.index = tab.entries.length - 1
+  }
+
+  const url = new URL(failedUrl)
+  const host = url.hostname.toLowerCase()
+  const codeName = String(description ?? '').match(/ERR_[A-Z0-9_]+/)?.[0] ?? `net error ${errorCode}`
+  tab.failedUrl = failedUrl
+  tab.error = describeNavigationError(errorCode, description, failedUrl)
+  tab.title = null
+  tab.loading = false
+  tab.pendingTarget = null
+  tab.pendingIndex = null
+  tab.pendingNavigationUrl = null
+
+  logRequest(ctx, {
+    id: `navigation-${Date.now()}`, url: `${url.origin}/`, host, sourceHost: '',
+    type: 'main_frame', tracker: false, blocked: false, rule: `Navigation failed: ${codeName}`, at: Date.now(),
+  })
+  console.error(`[LEVI_NAV] ${host} ${errorCode} ${codeName}`)
+  updatePageBounds(ctx)
+  emitTabs(ctx)
+}
+
+function isDownloadNavigation(tab, rawUrl) {
+  if (tab.downloadStartedNavigationId !== tab.navigationId || !tab.downloadStartedUrl) return false
+  const failedUrl = safeHttpUrl(rawUrl)
+  return !failedUrl || failedUrl === tab.downloadStartedUrl || sameSite(failedUrl, tab.downloadStartedUrl)
+}
+
+function restoreTabAfterDownload(ctx, tab) {
+  if (tab.failedUrl && tab.pendingHistorySnapshot) {
+    tab.entries = tab.pendingHistorySnapshot.entries
+    tab.index = tab.pendingHistorySnapshot.index
+    tab.title = tab.pendingHistorySnapshot.title
+  }
+  tab.failedUrl = null
+  tab.error = null
+  tab.loading = false
+  tab.pendingTarget = null
+  tab.pendingIndex = null
+  tab.pendingNavigationUrl = null
+  tab.pendingHistorySnapshot = null
+  updatePageBounds(ctx)
+  emitTabs(ctx)
 }
 
 function buildRequest(details) {
@@ -200,6 +260,13 @@ function registerDownloadHandling(ctx) {
     for (let suffix = 1; existsSync(target); suffix++) target = resolve(appSettings.downloadDirectory, `${stem} (${suffix})${extension}`)
     if (!inDirectory(target, appSettings.downloadDirectory)) { event.preventDefault(); return }
     item.setSavePath(target)
+    const tab = owner.ctx.tabs?.find(candidate => candidate.view?.webContents.id === webContents.id)
+    const downloadUrl = safeHttpUrl(item.getURL())
+    if (tab && (tab.pendingNavigationUrl || (tab.failedUrl && downloadUrl && sameSite(tab.failedUrl, downloadUrl)))) {
+      tab.downloadStartedNavigationId = tab.navigationId
+      tab.downloadStartedUrl = downloadUrl ?? tab.pendingNavigationUrl ?? tab.failedUrl
+      restoreTabAfterDownload(owner.ctx, tab)
+    }
     const entry = {
       id: downloadId, profileId: owner.ctx.profileId, filename, path: target, url: item.getURL(),
       state: 'progressing', receivedBytes: 0, totalBytes: item.getTotalBytes(), startedAt: epochSeconds(),
@@ -319,6 +386,19 @@ function configureSession(ctx) {
       })
       callback(shouldBlock ? { cancel: true } : {})
     } catch { callback({}) }
+  })
+
+  ses.webRequest.onErrorOccurred({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, details => {
+    const owner = contentOwners.get(details.webContentsId ?? -1)
+    const url = safeHttpUrl(details.url)
+    if (!owner || owner.ctx.session !== ses || !url || /ERR_ABORTED/.test(details.error ?? '')) return
+    const parsed = new URL(url)
+    logRequest(owner.ctx, {
+      id: String(details.id), url: `${parsed.origin}/`, host: parsed.hostname.toLowerCase(),
+      sourceHost: hostKey(details.initiatorOrigin || details.referrer || ''),
+      type: details.resourceType || 'other', tracker: false, blocked: false,
+      rule: `Network request failed: ${String(details.error || 'unknown error').slice(0, 100)}`, at: Date.now(),
+    })
   })
 
   ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
@@ -490,8 +570,32 @@ function installPageSecurity(ctx, tab) {
     if (!safeHttpUrl(event.url) && !(event.url === 'about:blank' && !event.isMainFrame)) event.preventDefault()
   })
   wc.on('will-redirect', (event, url) => { if (!safeHttpUrl(url)) event.preventDefault() })
-  wc.on('did-start-loading', () => { tab.loading = true; tab.error = null; emitTabs(ctx) })
-  wc.on('did-stop-loading', () => { tab.loading = false; emitTabs(ctx) })
+  wc.on('did-start-navigation', (_event, url, isInPlace, isMainFrame) => {
+    const target = isMainFrame && !isInPlace ? safeHttpUrl(url) : null
+    if (!target) return
+    tab.pendingHistorySnapshot = { entries: [...tab.entries], index: tab.index, title: tab.title }
+    tab.downloadStartedNavigationId = null
+    tab.downloadStartedUrl = null
+    tab.pendingNavigationUrl = target
+    tab.failedUrl = null
+    tab.error = null
+  })
+  wc.on('did-start-loading', () => { tab.loading = true; emitTabs(ctx) })
+  wc.on('did-stop-loading', () => {
+    tab.loading = false
+    if (tab.pendingNavigationUrl && !tab.error) {
+      // Chromium also ends a load without committing when a response becomes a download
+      // or navigation is canceled. did-fail-load reports concrete network failures.
+      const host = hostKey(tab.pendingNavigationUrl)
+      console.info(`[LEVI_NAV] ${host} ERR_ABORTED (navigation stopped without a commit)`)
+      tab.pendingNavigationUrl = null
+      tab.pendingTarget = null
+    }
+    // A history traversal can produce more than one main-frame commit during redirects.
+    // Keep its target index until loading stops so later commits update the same entry.
+    tab.pendingIndex = null
+    emitTabs(ctx)
+  })
   wc.on('did-navigate', (_event, url) => updateNavigation(ctx, tab, url, false))
   wc.on('did-navigate-in-page', (_event, url, isMainFrame) => { if (isMainFrame) updateNavigation(ctx, tab, url, true) })
   wc.on('page-title-updated', (_event, title) => {
@@ -499,8 +603,12 @@ function installPageSecurity(ctx, tab) {
     if (tab.currentUrl && !ctx.private) void updateHistoryTitle(ctx.profileId, tab.currentUrl, tab.title)
     emitTabs(ctx)
   })
-  wc.on('did-fail-load', (_event, errorCode, errorDescription, _validatedUrl, isMainFrame) => {
-    if (isMainFrame && errorCode !== -3) { tab.loading = false; tab.error = `Page could not be loaded (${errorCode}): ${String(errorDescription).slice(0, 120)}`; emitTabs(ctx) }
+  wc.on('did-fail-load', (_event, errorCode, errorDescription, validatedUrl, isMainFrame) => {
+    // Chromium uses ERR_ABORTED for redirects, canceled loads, and attachment downloads.
+    // Concrete network failures continue through recordNavigationFailure.
+    if (isMainFrame && errorCode !== -3 && !isDownloadNavigation(tab, validatedUrl)) {
+      recordNavigationFailure(ctx, tab, errorCode, errorDescription, validatedUrl)
+    }
   })
   wc.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || !(input.control || input.meta)) return
@@ -526,7 +634,9 @@ async function createTab(ctx, initialUrl = null) {
   const id = randomUUID()
   const tab = {
     id, title: null, currentUrl: null, entries: [], index: null, loading: false, error: null,
-    pendingTarget: null, pendingIndex: null, view: null, javascriptEnabled: effectiveJavascript(ctx, initialUrl),
+    failedUrl: null, pendingTarget: null, pendingIndex: null, pendingNavigationUrl: null,
+    pendingHistorySnapshot: null, downloadStartedNavigationId: null, downloadStartedUrl: null,
+    navigationId: 0, view: null, javascriptEnabled: effectiveJavascript(ctx, initialUrl),
   }
   tab.view = new WebContentsView({ webPreferences: {
     session: ctx.session, contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -546,7 +656,7 @@ function updateNavigation(ctx, tab, rawUrl, inPage) {
   const url = safeHttpUrl(rawUrl)
   if (!url) return
   if (tab.pendingIndex !== null) {
-    tab.index = tab.pendingIndex; tab.pendingIndex = null
+    tab.index = tab.pendingIndex
     if (tab.entries[tab.index] !== url) tab.entries[tab.index] = url
   } else if (tab.pendingTarget) {
     tab.entries = tab.index === null ? [] : tab.entries.slice(0, tab.index + 1)
@@ -558,7 +668,8 @@ function updateNavigation(ctx, tab, rawUrl, inPage) {
       tab.entries.push(url); tab.index = tab.entries.length - 1
     }
   }
-  tab.currentUrl = url; tab.error = null
+  tab.currentUrl = url; tab.failedUrl = null; tab.error = null
+  tab.pendingTarget = null; tab.pendingNavigationUrl = null; tab.pendingHistorySnapshot = null
   if (!ctx.private) void recordVisit(ctx.profileId, url, tab.title ?? '')
   emitTabs(ctx)
 }
@@ -578,16 +689,46 @@ async function replaceTabView(ctx, tab, javascriptEnabled) {
   installPageSecurity(ctx, tab); updatePageBounds(ctx)
 }
 
-async function navigateTab(ctx, tab, rawUrl) {
+async function navigateTab(ctx, tab, rawUrl, pendingIndex = null) {
   if (tab.view.webContents.isDestroyed()) throw new Error('The active tab is closed.')
   const target = safeHttpUrl(rawUrl)
   if (!target) throw new Error('Only valid HTTP and HTTPS addresses can be opened.')
   const javascriptEnabled = effectiveJavascript(ctx, target)
   if (tab.javascriptEnabled !== javascriptEnabled) await replaceTabView(ctx, tab, javascriptEnabled)
-  tab.pendingTarget = target; tab.pendingIndex = null; tab.loading = true; tab.error = null
+  const navigationId = ++tab.navigationId
+  tab.pendingHistorySnapshot = { entries: [...tab.entries], index: tab.index, title: tab.title }
+  tab.downloadStartedNavigationId = null; tab.downloadStartedUrl = null
+  tab.pendingTarget = pendingIndex === null ? target : null
+  tab.pendingIndex = pendingIndex
+  tab.pendingNavigationUrl = target
+  tab.failedUrl = null; tab.loading = true; tab.error = null
   updatePageBounds(ctx); emitTabs(ctx)
   try { await tab.view.webContents.loadURL(target); return target }
-  catch (error) { tab.loading = false; tab.pendingTarget = null; tab.error = String(error?.message || 'Navigation failed').slice(0, 180); emitTabs(ctx); throw new Error(tab.error) }
+  catch (error) {
+    if (navigationId !== tab.navigationId) return target
+    const message = String(error?.message || 'Navigation failed')
+    const webContents = tab.view.webContents
+    if (isDownloadNavigation(tab, target)) {
+      restoreTabAfterDownload(ctx, tab)
+      return target
+    }
+    const aborted = /ERR_ABORTED|\(-3\)/.test(message)
+    if (aborted) {
+      if (!webContents.isLoading() && tab.pendingNavigationUrl === target) {
+        tab.pendingNavigationUrl = null
+        tab.pendingTarget = null
+        tab.pendingIndex = null
+        tab.loading = false
+        emitTabs(ctx)
+      }
+      return target
+    }
+    if (!tab.error) {
+      const numericCode = Number(message.match(/\((-?\d+)\)/)?.[1] ?? -2)
+      recordNavigationFailure(ctx, tab, numericCode, message, target)
+    }
+    return target
+  }
 }
 
 function pickContext(ctx, profileId) {
@@ -598,7 +739,7 @@ function pickContext(ctx, profileId) {
 
 async function saveLastSession(ctx) {
   if (ctx.private || !ctx.profileId) return
-  const urls = ctx.tabs.map(tab => tab.currentUrl).filter(Boolean).slice(0, 100)
+  const urls = ctx.tabs.map(tabAddress).filter(Boolean).slice(0, 100)
   if (urls.length) await writeJsonAtomic(sessionFile(ctx.profileId), urls)
 }
 
@@ -683,10 +824,7 @@ async function moveHistory(ctx, profileId, tabId, direction) {
   if (!tab) throw new Error('The tab is closed.')
   const targetIndex = tab.index + direction
   if (targetIndex < 0 || targetIndex >= tab.entries.length) return
-  const target = tab.entries[targetIndex]
-  tab.pendingIndex = targetIndex; tab.pendingTarget = null; tab.loading = true; emitTabs(owner)
-  try { await tab.view.webContents.loadURL(target) }
-  catch (error) { tab.pendingIndex = null; tab.loading = false; tab.error = String(error?.message || 'Navigation failed').slice(0, 180); emitTabs(owner) }
+  await navigateTab(owner, tab, tab.entries[targetIndex], targetIndex)
 }
 
 async function setJavascriptForContext(ctx, tab) {
@@ -695,15 +833,14 @@ async function setJavascriptForContext(ctx, tab) {
   const current = tab.currentUrl
   await replaceTabView(ctx, tab, enabled)
   if (current) {
-    tab.pendingTarget = current; tab.pendingIndex = null
-    try { await tab.view.webContents.loadURL(current) } catch { /* State remains on the browser chrome. */ }
+    await navigateTab(ctx, tab, current)
   }
 }
 
 async function saveProfiles() { await writeJsonAtomic(profilesFile, profiles); broadcast('browser:profiles-changed', profiles) }
 
 function ensureArray(value) { return Array.isArray(value) ? value : [] }
-function currentUrl(ctx) { return activeTab(ctx)?.currentUrl ?? null }
+function currentUrl(ctx) { return tabAddress(activeTab(ctx)) }
 function getRequestLog(ctx) { return requestLogs.get(ctx.private ? ctx.id : ctx.profileId) ?? [] }
 
 async function privacySnapshot(ctx, args) {
@@ -866,7 +1003,7 @@ function registerIpc() {
       }
       case 'browser_tabs_state': return (needProfile(ctx, args.profileId), {
         profileId: ctx.profileId, activeTabId: ctx.activeTabId,
-        tabs: ctx.tabs.map(tab => ({ id: tab.id, title: tab.title, faviconUri: null, currentUrl: tab.currentUrl, lifecycle: 'ready', loading: tab.loading, error: tab.error })),
+        tabs: ctx.tabs.map(tab => ({ id: tab.id, title: tab.title, faviconUri: null, currentUrl: tabAddress(tab), lifecycle: 'ready', loading: tab.loading, error: tab.error })),
       })
       case 'browser_state': return navState(activeTab(needProfile(ctx, args.profileId)))
       case 'browser_new_tab': return await createTab(needProfile(ctx, args.profileId))
@@ -878,13 +1015,16 @@ function registerIpc() {
       case 'browser_reload': {
         const owner = needProfile(ctx, args.profileId), tab = owner.tabs.find(item => item.id === args.tabId)
         if (!tab) throw new Error('The tab is closed.')
-        if (tab.currentUrl) { tab.loading = true; emitTabs(owner); tab.view.webContents.reload() }
+        if (tab.failedUrl) await navigateTab(owner, tab, tab.failedUrl)
+        else if (tab.currentUrl) { tab.loading = true; emitTabs(owner); tab.view.webContents.reload() }
         return null
       }
       case 'browser_stop': {
         const owner = needProfile(ctx, args.profileId), tab = owner.tabs.find(item => item.id === args.tabId)
         if (!tab) throw new Error('The tab is closed.')
-        tab.view.webContents.stop(); tab.loading = false; tab.pendingTarget = null; tab.pendingIndex = null; emitTabs(owner)
+        tab.navigationId += 1
+        tab.view.webContents.stop(); tab.loading = false; tab.pendingTarget = null; tab.pendingIndex = null; tab.pendingNavigationUrl = null
+        emitTabs(owner)
         return null
       }
       case 'browser_set_overlay': {
@@ -927,7 +1067,7 @@ function registerIpc() {
         return visible.flatMap(item => item.tabs.map(tab => ({
           profileId: item.profileId, profileName: profileById(item.profileId)?.name ?? item.profileId,
           accent: profileById(item.profileId)?.accent ?? '#8CC4FF', tabId: tab.id,
-          title: tab.title ?? '', url: tab.currentUrl ?? '', active: tab.id === item.activeTabId,
+          title: tab.title ?? '', url: tabAddress(tab) ?? '', active: tab.id === item.activeTabId,
         })))
       }
       case 'browser_focus_tab': {
