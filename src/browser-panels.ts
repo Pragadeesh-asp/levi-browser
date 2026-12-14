@@ -1,15 +1,28 @@
 import { invoke, listen } from './runtime'
+import { icon } from './icons'
 
 type Snapshot = {
   host: string
   settings: Record<string, boolean>
-  site: { javascriptEnabled?: boolean; popups?: boolean; thirdPartyCookies?: boolean } | null
+  site: { javascriptEnabled?: boolean; popups?: boolean; thirdPartyCookies?: boolean; neverSleep?: boolean; answerBanners?: boolean; ads?: boolean } | null
   trackers: { host: string; blocked: boolean; url: string; rule: string }[]
   requests: { host: string; blocked: boolean; type: string; url: string }[]
   sites: { host: string; permissions: Record<string, string>; trackerAllow: string[]; trackerBlock: string[] }[]
   filterUpdatedAt: string | null
   filterEngineReady: boolean
   downloadDirectory: string
+  siteName: string
+  clearsOnClose: boolean
+  sleepMinutes: number
+  floatOnSwitch: boolean
+  tidyHours: number
+  autoGroup: boolean
+  verticalTabs: boolean
+  blockScams: boolean
+  blockAdult: boolean
+  adultSites: number
+  scamUpdatedAt: string | null
+  scamSites: number
 }
 type Download = { id: string; filename: string; state: string; receivedBytes: number; totalBytes: number; startedAt: number }
 
@@ -53,9 +66,10 @@ export function installBrowserTools(
 ) {
   const tools = root.querySelector<HTMLElement>('.toolbar-tools')!
   tools.insertAdjacentHTML('beforeend', `
-    <button class="icon-button lift" id="downloads-button" type="button" aria-label="Downloads" title="Downloads">⇩</button>
-    <button class="icon-button lift" id="privacy-button" type="button" aria-label="Privacy controls" title="Privacy controls">◇</button>
-    <button class="icon-button lift" id="private-button" type="button" aria-label="Open private window" title="Open private window">◉</button>
+    <button class="icon-button lift" id="downloads-button" type="button" aria-label="Downloads" title="Downloads (Ctrl+J)">${icon('download')}<span class="download-badge" id="download-badge" hidden></span></button>
+    <button class="icon-button lift" id="passwords-button" type="button" aria-label="Passwords" title="Passwords">${icon('key')}</button>
+    <button class="icon-button lift" id="privacy-button" type="button" aria-label="Privacy controls" title="Privacy controls">${icon('privacy')}</button>
+    <button class="icon-button lift" id="private-button" type="button" aria-label="Open private window" title="Open private window">${icon('private')}</button>
   `)
   root.insertAdjacentHTML('beforeend', `
     <section class="overlay-panel tools-panel" id="privacy-panel" hidden aria-label="Privacy controls">
@@ -107,13 +121,13 @@ export function installBrowserTools(
   function paintPrivacy() {
     if (!snapshot) return
     const content = document.createDocumentFragment()
-    const status = section('Filter lists', snapshot.filterUpdatedAt ? `Updated ${new Date(snapshot.filterUpdatedAt).toLocaleString()}` : 'Built-in offline tracker rules are active. Filter updates only contact the list hosts after you choose Update.')
-    status.append(button('Update EasyList + EasyPrivacy', async () => {
+    const status = section('Ads and trackers', snapshot.filterUpdatedAt ? `LEVI uses the lists of uBlock Origin and EasyList, also for video ads. Last checked ${new Date(snapshot.filterUpdatedAt).toLocaleString()}; LEVI looks for new ones every six hours.` : 'The full ad lists are being fetched. Until then a small built-in list is in use.')
+    status.append(button('Update the lists now', async () => {
       const update = root.querySelector<HTMLButtonElement>('#privacy-update')
       if (update) update.disabled = true
       try {
         const result = await command<{ filterUpdatedAt: string }>('privacy_update_lists', profileId)
-        showMessage(`Privacy lists updated ${new Date(result.filterUpdatedAt).toLocaleString()}.`)
+        showMessage(`Ad lists updated ${new Date(result.filterUpdatedAt).toLocaleString()}. Reload open pages to use them.`)
         await refreshPrivacy()
       } catch (error) { showMessage(`Filter update failed: ${String(error)}`) }
       finally { if (update) update.disabled = false }
@@ -123,9 +137,10 @@ export function installBrowserTools(
 
     const global = section('Global protections')
     const globalRows: [string, string][] = [
-      ['blockTrackers', 'Block known ads and trackers'],
+      ['blockTrackers', 'Block ads and trackers'],
       ['blockThirdPartyCookies', 'Block third-party cookies'],
       ['blockPopups', 'Block pop-up windows'],
+      ['answerBanners', 'Decline cookie banners for me'],
       ['javascriptEnabled', 'Allow JavaScript by default'],
     ]
     for (const [key, label] of globalRows) global.append(settingRow(label, snapshot.settings[key] !== false, async value => {
@@ -134,20 +149,114 @@ export function installBrowserTools(
     }))
     content.append(global)
 
+    const scams = section('Scam sites', snapshot.scamSites
+      ? `${snapshot.scamSites.toLocaleString()} known fake and harmful sites. List updated ${snapshot.scamUpdatedAt ? new Date(snapshot.scamUpdatedAt).toLocaleString() : 'earlier'}. Addresses are compared on this PC and never sent away.`
+      : 'The list of known scam sites has not been downloaded yet. Addresses that imitate well-known sites are already caught.')
+    scams.append(settingRow('Warn me before scam sites open', snapshot.blockScams, async value => {
+      try { await command('browser_set_preference', profileId, { key: 'blockScams', value }); await refreshPrivacy() }
+      catch (error) { showMessage(`Could not change setting: ${String(error)}`) }
+    }))
+    const updateScams = button('Update the list now', async () => {
+      updateScams.disabled = true
+      try { await command('privacy_update_scams', profileId); showMessage('Scam list updated.'); await refreshPrivacy() }
+      catch (error) { showMessage(`Scam list update failed: ${String(error)}`) }
+      finally { updateScams.disabled = false }
+    })
+    scams.append(updateScams)
+    content.append(scams)
+
+    const adult = section('Adult sites', `Pornography and other adult sites don’t open, in any Space or private window, and Google, Bing, DuckDuckGo, Brave and Yahoo searches leave adult results out. ${snapshot.adultSites ? `${snapshot.adultSites.toLocaleString()} known sites, compared on this PC.` : 'The full list has not been downloaded yet; well-known sites are already blocked.'}`)
+    adult.append(settingRow('Block adult sites', snapshot.blockAdult, async value => {
+      try { await command('browser_set_preference', profileId, { key: 'blockAdult', value }) }
+      catch (error) { showMessage(`Could not change setting: ${String(error)}`) }
+      await refreshPrivacy()
+    }))
+    if (snapshot.blockAdult) adult.append(textLine('LEVI asks for Windows Hello before this can be turned off, if it is set up on this PC.'))
+    content.append(adult)
+
     const site = section('This website', snapshot.host ? `Site-specific choices apply to ${snapshot.host}.` : 'Open a website to manage its permissions and cookies.')
     const host = snapshot.host
     if (host) {
       const currentSite = snapshot.site ?? {}
       for (const [kind, label, value] of [
+        ['ads', 'Block ads and trackers on this site', currentSite.ads !== false && snapshot.settings.blockTrackers !== false],
         ['javascript', 'Allow JavaScript on this site', currentSite.javascriptEnabled ?? snapshot.settings.javascriptEnabled !== false],
         ['popups', 'Allow pop-ups on this site', currentSite.popups ?? snapshot.settings.blockPopups === false],
+        ['answerBanners', 'Decline cookie banners on this site', currentSite.answerBanners ?? snapshot.settings.answerBanners !== false],
         ['thirdPartyCookies', 'Allow third-party cookies on this site', currentSite.thirdPartyCookies ?? snapshot.settings.blockThirdPartyCookies === false],
       ] as [string, string, boolean][]) site.append(settingRow(label, value, async next => {
         try { await command('privacy_set_site_rule', profileId, { host, kind, value: next }); await refreshPrivacy() }
         catch (error) { showMessage(`Could not change the site rule: ${String(error)}`) }
       }))
     }
+    if (host) {
+      const { siteName } = snapshot
+      site.append(settingRow('Never put this site to sleep', Boolean(snapshot.site?.neverSleep), async value => {
+        try { await command('privacy_set_site_rule', profileId, { host, kind: 'neverSleep', value }); await refreshPrivacy() }
+        catch (error) { showMessage(`Could not change the site rule: ${String(error)}`) }
+      }), settingRow(`Clear ${siteName}’s data when I close its last tab`, snapshot.clearsOnClose, async value => {
+        try { await command('privacy_set_site_rule', profileId, { host: siteName, kind: 'clearOnClose', value }); await refreshPrivacy() }
+        catch (error) { showMessage(`Could not change the site rule: ${String(error)}`) }
+      }))
+      // Two clicks instead of a system dialog, as for clearing the history.
+      const label = `Clear ${siteName}’s data now`
+      let armed = 0
+      const clearSite = button(label, async () => {
+        if (!armed) {
+          clearSite.textContent = 'This signs you out of it. Click again to clear'
+          armed = window.setTimeout(() => { armed = 0; clearSite.textContent = label }, 4000)
+          return
+        }
+        window.clearTimeout(armed); armed = 0; clearSite.disabled = true
+        try {
+          await command('privacy_clear_site', profileId, { host })
+          closePrivacy(); showMessage(`Cleared everything ${siteName} saved in this Space.`)
+        } catch (error) { showMessage(`Could not clear the site: ${String(error)}`) }
+        finally { clearSite.disabled = false; clearSite.textContent = label }
+      }, 'neo-btn danger lift')
+      clearSite.id = 'clear-site'
+      site.append(clearSite)
+    }
     content.append(site)
+
+    const tabs = section('Sleeping tabs', 'A tab you have not looked at for this long stops using memory, and loads again when you click it. Tabs that play sound, hold text you typed or may send you notifications stay awake.')
+    const choices = document.createElement('div')
+    choices.className = 'choice-row'; choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Put tabs to sleep after')
+    for (const [value, label] of [[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [120, '2 hours'], [0, 'Never']] as [number, string][]) {
+      const choice = button(label, async () => {
+        try { await command('browser_set_preference', profileId, { key: 'sleepMinutes', value }) }
+        catch (error) { showMessage(`Could not change setting: ${String(error)}`) }
+      })
+      choice.setAttribute('aria-pressed', String(snapshot.sleepMinutes === value))
+      choices.append(choice)
+    }
+    tabs.append(choices)
+    content.append(tabs)
+
+    const order = section('Tabs', 'A tab you have not looked at for this long closes by itself and moves to the library, under Tidied. Pinned tabs, split tabs, tabs that play sound and tabs with text you typed stay.')
+    const ages = document.createElement('div')
+    ages.className = 'choice-row'; ages.setAttribute('role', 'group'); ages.setAttribute('aria-label', 'Tidy old tabs away after')
+    for (const [value, label] of [[12, '12 hours'], [24, '1 day'], [72, '3 days'], [168, '1 week'], [0, 'Never']] as [number, string][]) {
+      const choice = button(label, async () => {
+        try { await command('browser_set_preference', profileId, { key: 'tidyHours', value }) }
+        catch (error) { showMessage(`Could not change setting: ${String(error)}`) }
+      })
+      choice.setAttribute('aria-pressed', String(snapshot.tidyHours === value))
+      ages.append(choice)
+    }
+    order.append(ages)
+    for (const [key, label, value] of [['autoGroup', 'Group tabs opened from the same page', snapshot.autoGroup], ['verticalTabs', 'Show tabs down the side', snapshot.verticalTabs]] as [string, string, boolean][]) order.append(settingRow(label, value, async next => {
+      try { await command('browser_set_preference', profileId, { key, value: next }) }
+      catch (error) { showMessage(`Could not change setting: ${String(error)}`) }
+    }))
+    content.append(order)
+
+    const video = section('Floating video')
+    video.append(settingRow('Float a playing video when I switch tabs', snapshot.floatOnSwitch, async value => {
+      try { await command('browser_set_preference', profileId, { key: 'floatOnSwitch', value }) }
+      catch (error) { showMessage(`Could not change setting: ${String(error)}`) }
+    }))
+    content.append(video)
 
     const trackers = section('Detected requests', 'Requests are kept in memory for this session. Blocking a request applies to future requests; Block & reload restarts the active page to stop its current load.')
     if (!snapshot.trackers.length) trackers.append(textLine('No filter-matched trackers have been seen for this website yet.', 'tools-empty'))
@@ -235,8 +344,8 @@ export function installBrowserTools(
     content.append(cookies)
 
     const clear = section('Clear browsing data', 'Choose the categories LEVI should remove from this Space.')
-    const choices: [string, string][] = [['cookies', 'Cookies'], ['cache', 'Cached files'], ['siteData', 'Website storage'], ['history', 'History'], ['downloads', 'Download list']]
-    for (const [value, label] of choices) {
+    const categoryChoices: [string, string][] = [['cookies', 'Cookies'], ['cache', 'Cached files'], ['siteData', 'Website storage'], ['history', 'History'], ['downloads', 'Download list'], ['aiChats', 'AI chats']]
+    for (const [value, label] of categoryChoices) {
       const row = document.createElement('label'); row.className = 'privacy-check'
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = value; input.checked = value === 'cookies' || value === 'cache' || value === 'siteData'
       const text = document.createElement('span'); text.textContent = label; row.append(input, text); clear.append(row)
@@ -276,13 +385,16 @@ export function installBrowserTools(
         const name = document.createElement('strong'); name.textContent = item.filename
         const status = document.createElement('small')
         const progress = item.totalBytes > 0 ? Math.min(100, Math.round(item.receivedBytes / item.totalBytes * 100)) : null
-        status.textContent = item.state === 'progressing' ? `${progress === null ? 'Downloading' : `${progress}%`} · ${formatBytes(item.receivedBytes)}` : item.state
+        status.textContent = item.state === 'progressing' ? `${progress === null ? 'Downloading' : `${progress}%`} · ${formatBytes(item.receivedBytes)}` : ({ completed: `Done · ${formatBytes(item.receivedBytes)}`, paused: `Paused · ${formatBytes(item.receivedBytes)}`, interrupted: 'Connection lost. Resume to continue.', cancelled: 'Cancelled', stopped: 'Stopped when LEVI closed. Download it again from the site.' } as Record<string, string>)[item.state] ?? item.state
         info.append(name, status)
         if (progress !== null && item.state === 'progressing') {
           const bar = document.createElement('i'); bar.className = 'download-progress'; bar.style.width = `${progress}%`; info.append(bar)
         }
         li.append(info)
-        if (item.state === 'completed') li.append(button('Open', async () => {
+        if (item.state === 'completed') li.append(button('Show in folder', async () => {
+          try { await command('downloads_show', profileId, { id: item.id }) }
+          catch (error) { showMessage(`Could not show the file: ${String(error)}`) }
+        }), button('Open', async () => {
           try { const error = await command<string>('downloads_open', profileId, { id: item.id }); if (error) showMessage(error) }
           catch (error) { showMessage(`Could not open download: ${String(error)}`) }
         }, 'neo-btn lift'))
@@ -311,6 +423,7 @@ export function installBrowserTools(
   }
 
   privacyButton.addEventListener('click', () => void openPrivacy())
+  root.querySelector('#passwords-button')!.addEventListener('click', () => { closeAll(); closeChromePanels(); void command('passwords', profileId, { action: 'open' }).catch(error => showMessage(`Could not open passwords: ${String(error)}`)) })
   downloadsButton.addEventListener('click', () => void openDownloads())
   privateButton.addEventListener('click', async () => {
     try { await command('browser_open_private', profileId); showMessage('A temporary private window opened.') }
@@ -325,7 +438,27 @@ export function installBrowserTools(
     } catch (error) { showMessage(`Could not choose a download folder: ${String(error)}`) }
   })
   void listen('browser:privacy-changed', () => { if (privacyOpen) void refreshPrivacy() })
-  void listen<Download>('browser:download-changed', () => { if (downloadsOpen) void renderDownloads() })
+  // The toolbar button counts running downloads and flashes when one finishes.
+  const badge = root.querySelector<HTMLElement>('#download-badge')!
+  const running = new Set<string>()
+  const announced = new Map<string, string>()
+  void listen<Download>('browser:download-changed', event => {
+    const item = event.payload
+    if (item.state === 'progressing' || item.state === 'paused') running.add(item.id); else running.delete(item.id)
+    badge.hidden = running.size === 0
+    badge.textContent = String(running.size)
+    downloadsButton.classList.toggle('is-downloading', running.size > 0)
+    const before = announced.get(item.id)
+    if (before !== item.state) {
+      announced.set(item.id, item.state)
+      if (!before) showMessage(`Downloading ${item.filename}…`)
+      if (item.state === 'completed') {
+        showMessage(`Downloaded ${item.filename}. Open it from the downloads button.`)
+        downloadsButton.classList.remove('download-done'); void downloadsButton.offsetWidth; downloadsButton.classList.add('download-done')
+      } else if (item.state === 'interrupted') showMessage(`${item.filename} stopped: the connection was lost.`)
+    }
+    if (downloadsOpen) void renderDownloads()
+  })
 
   return { closeAll, refreshPrivacy, refreshDownloads: renderDownloads }
 }

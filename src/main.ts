@@ -1,6 +1,9 @@
 import { invoke, listen } from './runtime'
-import { applySpaceColour, backdrop, swatchPicker, themeSettings, toaster, windowControls } from './appearance'
+import { applySpaceColour, backdrop, themeSettings, toaster, windowControls } from './appearance'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
+import { createMascot } from './mascot'
+import { icon } from './icons'
+import { plainError } from './address-dialog'
 import './page-main.css'
 
 type ProfileLaunch = { profileId: string; windowLabel: string; dataDirectory: string; reusedWindow: boolean }
@@ -11,21 +14,31 @@ app.innerHTML = `
     <span class="titlebar-space" data-drag-region></span>
   </header>
   <main class="launch">
-    <section class="glass sheen launch-hero">
-      <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Private browsing Spaces</span>
-      <h1>One browser.<br /><em>Your Spaces.</em></h1>
-      <p>Each Space keeps its own sign-ins, cookies and history in its own storage, and opens in its own window with its own colour.</p>
-      <div class="hero-actions"><button class="neo-btn yellow lift add-profile" type="button">＋ Add Space</button><span class="count" id="profile-count">Loading Spaces…</span></div>
-    </section>
+    <div class="launch-top">
+      <section class="glass launch-choose">
+        <div class="choose-head"><h1>Choose a <em>Space</em></h1><p>Each Space has its own sign-ins, cookies and history.</p></div>
+        <div class="spaces" id="profile-grid" role="group" aria-label="Your Spaces"></div>
+        <p class="spaces-problem" id="spaces-problem" role="alert"></p>
+      </section>
+    </div>
+    <section class="glass launch-theme launch-skins" aria-label="Skins"><h2>Skins</h2></section>
     <div class="launch-grid">
-      <section class="spaces" id="profile-grid" aria-label="Saved Spaces"></section>
-      <aside class="glass launch-theme" aria-label="Theme"><h2>Theme</h2></aside>
+      <section class="glass launch-theme" aria-label="Default browser"><h2>Links from other apps</h2><p id="default-note">Checking…</p><button type="button" class="neo-btn primary lift" id="default-open">Make LEVI my default browser</button></section>
+      <section class="glass launch-theme" aria-label="Sites and their Spaces"><h2>Sites and their Spaces</h2><p>A site in this list opens in its own Space when you type it, open its bookmark or click it in another app.</p>
+        <ul id="rule-list"></ul>
+        <form id="rule-form"><input id="rule-site" autocomplete="off" spellcheck="false" placeholder="github.com" aria-label="Website" required /><select id="rule-space" aria-label="Space"></select><button type="submit" class="neo-btn lift">Add</button></form>
+        <p class="rule-problem" id="rule-problem" role="alert"></p></section>
+      <section class="glass launch-theme" aria-label="Updates"><h2>Updates</h2><p id="update-note">Checking…</p>
+        <label class="update-auto"><input type="checkbox" id="update-auto" />Keep LEVI up to date by itself</label>
+        <button type="button" class="neo-btn lift" id="update-look">Check now</button><button type="button" class="neo-btn primary lift" id="update-restart" hidden>Restart and update</button></section>
     </div>
   </main>`
 document.body.prepend(backdrop())
 app.querySelector('.titlebar')!.append(windowControls())
-app.querySelector('.launch-theme')!.append(themeSettings())
+app.querySelector('.launch-skins')!.append(themeSettings())
 const announce = toaster()
+const mascot = createMascot()
+app.querySelector('.launch-top')!.append(mascot.element)
 let profiles: BrowserProfile[] = []
 
 async function openProfile(profileId: string) {
@@ -37,57 +50,109 @@ async function openProfile(profileId: string) {
 }
 
 const dialog = createProfileDialog(null, id => void openProfile(id))
-app.querySelector('.add-profile')!.addEventListener('click', () => dialog.open(undefined, profiles.map(profile => profile.accent)))
 
-async function recolour(profile: BrowserProfile, accent: string) {
-  try {
-    await invoke('update_profile', { currentProfileId: null, profileId: profile.id, name: profile.name, avatar: profile.avatar, accent })
-    profile.accent = accent
-    void renderProfiles()
-  } catch (cause) { announce(`Could not save the colour: ${String(cause)}`) }
+const opening = ['Shall we open it?', 'Nice colour.', 'Its sign-ins stay in there.', 'One click and it’s open.']
+
+/* ---------- Which site belongs to which Space ---------- */
+type Rule = { site: string; profileId: string }
+async function renderRules(known?: Rule[]) {
+  const list = app.querySelector<HTMLElement>('#rule-list')!, select = app.querySelector<HTMLSelectElement>('#rule-space')!
+  const rules = known ?? await invoke<Rule[]>('browser_rules', { action: 'list' }).catch(() => [])
+  const chosen = select.value
+  select.replaceChildren(...profiles.map(profile => new Option(profile.name, profile.id)))
+  if (profiles.some(profile => profile.id === chosen)) select.value = chosen
+  list.replaceChildren(...rules.flatMap(rule => {
+    const profile = profiles.find(item => item.id === rule.profileId)
+    if (!profile) return []
+    const row = document.createElement('li'), site = document.createElement('span'), space = document.createElement('b'), remove = document.createElement('button')
+    applySpaceColour(profile.accent, row)
+    site.textContent = rule.site; site.title = rule.site; space.textContent = profile.name
+    remove.type = 'button'; remove.textContent = '×'; remove.setAttribute('aria-label', `Forget the Space for ${rule.site}`)
+    remove.addEventListener('click', () => void invoke('browser_rules', { action: 'set', site: rule.site, profileId: null }).catch(error => announce(plainError(error))))
+    row.append(site, space, remove)
+    return [row]
+  }))
 }
+app.querySelector<HTMLFormElement>('#rule-form')!.addEventListener('submit', async event => {
+  event.preventDefault()
+  const site = app.querySelector<HTMLInputElement>('#rule-site')!, problem = app.querySelector<HTMLElement>('#rule-problem')!
+  problem.textContent = ''
+  try { await invoke('browser_rules', { action: 'set', site: site.value, profileId: app.querySelector<HTMLSelectElement>('#rule-space')!.value }); mascot.cheer(`${site.value.trim()} is sorted.`); site.value = '' }
+  catch (error) { problem.textContent = plainError(error) }
+})
+void listen<Rule[]>('browser:rules-changed', event => void renderRules(event.payload))
 
-function button(label: string, className: string, onClick: () => void) {
-  const element = document.createElement('button')
-  element.type = 'button'; element.className = `neo-btn lift ${className}`; element.textContent = label
-  element.addEventListener('click', onClick)
-  return element
+/* ---------- New versions ---------- */
+type Update = { phase: 'idle' | 'checking' | 'loading' | 'current' | 'ready'; version: string | null; problem: string; current: string; auto: boolean; possible: boolean }
+function paintUpdate(update: Update) {
+  const look = app.querySelector<HTMLButtonElement>('#update-look')!, auto = app.querySelector<HTMLInputElement>('#update-auto')!
+  const have = `You have LEVI ${update.current}.`
+  app.querySelector('#update-note')!.textContent = !update.possible ? `${have} This copy wasn’t installed, so it can’t update itself.`
+    : update.problem ? `${have} ${update.problem}`
+      : { idle: have, checking: `${have} Looking for a newer one…`, loading: `${have} Downloading ${update.version}…`, current: `${have} That is the newest one.`, ready: `LEVI ${update.version} is ready. It is put in place when you close LEVI.` }[update.phase]
+  look.hidden = !update.possible || update.phase === 'ready'; look.disabled = update.phase === 'checking' || update.phase === 'loading'
+  auto.checked = update.auto; auto.disabled = !update.possible
+  app.querySelector<HTMLElement>('#update-restart')!.hidden = update.phase !== 'ready'
+}
+const updateDo = (action: string, value?: boolean) => invoke<Update>('browser_update', { action, value }).then(paintUpdate).catch(error => announce(plainError(error)))
+app.querySelector('#update-look')!.addEventListener('click', () => void updateDo('look'))
+app.querySelector('#update-restart')!.addEventListener('click', () => void updateDo('restart'))
+app.querySelector<HTMLInputElement>('#update-auto')!.addEventListener('change', event => void updateDo('auto', (event.target as HTMLInputElement).checked))
+void listen<Update>('browser:update', event => paintUpdate(event.payload))
+void updateDo('state')
+
+/* ---------- Default browser ---------- */
+async function paintDefault(action = 'state') {
+  const note = app.querySelector<HTMLElement>('#default-note')!, open = app.querySelector<HTMLButtonElement>('#default-open')!
+  try {
+    const { isDefault, current } = await invoke<{ isDefault: boolean; current: string | null }>('browser_default', { action })
+    note.textContent = isDefault ? 'LEVI is your default browser. A link from another app asks which Space it opens in.'
+      : `Links open in ${current || 'another browser'} now. Make LEVI the default and each link asks which Space it opens in. Windows opens its settings: press “Set default” at the top there.`
+    open.hidden = isDefault
+  } catch { note.textContent = 'Could not read the default browser.' }
+}
+app.querySelector('#default-open')!.addEventListener('click', () => void paintDefault('open'))
+window.addEventListener('focus', () => void paintDefault())
+void paintDefault()
+
+function tile(className: string, initial: string, name: string, label: string, onClick: () => void) {
+  const open = document.createElement('button'), square = document.createElement('span'), middle = document.createElement('span'), title = document.createElement('span')
+  open.type = 'button'; open.className = className; open.setAttribute('aria-label', label)
+  square.className = 'space-square'; middle.className = 'space-initial'; title.className = 'space-name'
+  middle.textContent = initial; title.textContent = name; title.title = name
+  square.append(middle); open.append(square, title)
+  open.addEventListener('click', onClick)
+  return open
 }
 
 async function renderProfiles() {
-  const grid = app.querySelector<HTMLElement>('#profile-grid')!
-  const count = app.querySelector<HTMLElement>('#profile-count')!
+  const grid = app.querySelector<HTMLElement>('#profile-grid')!, problem = app.querySelector<HTMLElement>('#spaces-problem')!
   try {
     profiles = await invoke<BrowserProfile[]>('list_profiles', { currentProfileId: null })
+    problem.textContent = ''
     if (profiles[0]) applySpaceColour(profiles[0].accent)
-    count.textContent = `${profiles.length} ${profiles.length === 1 ? 'Space' : 'Spaces'} on this device`
-    const cards: HTMLElement[] = []
-    for (const profile of profiles) {
-      const path = await invoke<string>('profile_directory', { profileId: profile.id })
-      const card = document.createElement('article')
-      card.className = 'glass space-card'
-      applySpaceColour(profile.accent, card)
-      const band = document.createElement('div'); band.className = 'band'
-      const avatar = document.createElement('span'); avatar.className = 'av'; avatar.textContent = profile.avatar
-      band.append(avatar)
-      const body = document.createElement('div'); body.className = 'body'
-      const title = document.createElement('h3'); title.textContent = profile.name
-      const directory = document.createElement('code'); directory.textContent = path; directory.title = path
-      const colours = swatchPicker(() => profile.accent, accent => { applySpaceColour(accent, card); void recolour(profile, accent) })
-      const actions = document.createElement('div'); actions.className = 'actions'
-      actions.append(
-        button('Open ↗', 'primary', () => void openProfile(profile.id)),
-        button('Edit', '', () => dialog.open(profile)),
-        button('Close window', '', async () => { try { await invoke('close_profile', { profileId: profile.id }); announce(`${profile.name} window closed. Its data stays saved.`) } catch (cause) { announce(String(cause)) } }),
-      )
-      body.append(title, directory, colours.element, actions)
-      card.append(band, body)
-      cards.push(card)
-    }
-    grid.replaceChildren(...cards)
-  } catch (cause) { count.textContent = 'Could not load saved Spaces'; announce(`Space list error: ${String(cause)}`) }
+    const tiles = profiles.map(profile => {
+      const cell = document.createElement('div'), edit = document.createElement('button')
+      cell.className = 'space-tile'
+      applySpaceColour(profile.accent, cell)
+      const open = tile('space-open', profile.avatar, profile.name, profile.open ? `Go to ${profile.name}, its window is open` : `Open ${profile.name}`, () => void openProfile(profile.id))
+      if (profile.open) { const mark = document.createElement('i'); mark.className = 'space-live'; mark.title = 'Its window is open'; open.querySelector('.space-square')!.append(mark) }
+      edit.type = 'button'; edit.className = 'neo-btn lift space-edit'; edit.innerHTML = `${icon('edit')}<span>Edit</span>`
+      edit.setAttribute('aria-label', `Edit ${profile.name}`)
+      edit.addEventListener('click', () => dialog.open(profile))
+      cell.append(open, edit)
+      cell.addEventListener('pointerenter', () => mascot.notice(cell, `${profile.name}. ${opening[profile.name.length % opening.length]}`))
+      return cell
+    })
+    const add = document.createElement('div')
+    add.className = 'space-tile is-new'
+    add.append(tile('space-open add-profile', '+', 'New Space', 'Add a Space', () => dialog.open(undefined, profiles.map(profile => profile.accent))))
+    grid.replaceChildren(...tiles, add)
+    void renderRules()
+  } catch (cause) { problem.textContent = `Your Spaces could not be loaded: ${plainError(cause)}` }
 }
 
+window.addEventListener('focus', () => void renderProfiles())
 window.addEventListener('levi:profiles-changed', () => void renderProfiles())
 // A Space renamed or recoloured from one of its own windows.
 void listen('browser:profiles-changed', () => void renderProfiles())

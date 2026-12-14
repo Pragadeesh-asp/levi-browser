@@ -1,0 +1,26 @@
+/* The password box above a page. Its window is see-through and as tall as the box. */
+html, body.fill-float { height: auto; margin: 0; background: transparent !important; overflow: hidden; }
+#fill { display: grid; gap: 4px; margin: 0 6px 6px 0; padding: 8px; border: var(--line) solid var(--edge); border-radius: 14px; background: var(--solid); color: var(--ink); box-shadow: 4px 4px 0 var(--shadow-c); font: 500 14px/1.4 var(--font-body); }
+#fill p { margin: 0; }
+.fill-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 2px solid transparent; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.fill-row:hover, .fill-row:focus-visible { border-color: var(--edge); background: var(--space-fill); color: #121212; outline: 0; }
+.fill-mark { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--edge); border-radius: 9px; background: var(--space-fill); color: #121212; }
+.fill-mark .icon { width: 18px; height: 18px; }
+.fill-text { min-width: 0; display: grid; }
+.fill-text strong, .fill-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fill-text strong { font: 700 14px/1.3 var(--font-body); }
+.fill-text small { font: 500 13px/1.3 var(--font-body); }
+.is-made .fill-text small { font-family: var(--mono); }
+.fill-more { padding: 8px; border: 0; border-top: 2px solid var(--edge); background: transparent; color: inherit; font: 700 13px/1.2 var(--font-body); text-align: left; cursor: pointer; }
+.fill-more:focus-visible { outline: 3px solid var(--edge); outline-offset: -3px; }
+.fill-warning { padding: 6px 8px; color: var(--danger-text); font-weight: 700; }
+.fill-save { display: grid; gap: 10px; padding: 4px; }
+.fill-head { display: flex; align-items: center; gap: 10px; }
+.fill-head strong { flex: 1; min-width: 0; font: 800 15px/1.25 var(--font-display); overflow-wrap: anywhere; }
+.fill-close { flex: none; width: 30px; height: 30px; border: 2px solid var(--edge); border-radius: 50%; background: var(--solid); color: inherit; font: 700 17px/1 var(--font-body); cursor: pointer; }
+.fill-save label { display: grid; gap: 5px; font-weight: 700; font-size: 13px; }
+.fill-save input { width: 100%; height: 38px; padding: 0 11px; border: var(--line) solid var(--edge); border-radius: 10px; background: var(--solid); color: var(--ink); font: 500 14px/1 var(--font-body); }
+.fill-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+.fill-note { font-size: 13px; }
+.fill-error { color: var(--danger-text); font-weight: 700; }
+.fill-error:empty { display: none; }

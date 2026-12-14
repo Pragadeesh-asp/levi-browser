@@ -1,16 +1,61 @@
 # LEVI BROWSER Progress
 
+## Two pages at once, smarter Spaces, calm features and mascots (2026-12-13)
+
+- Two things at once: split view, link preview (Alt+Shift+click), side panel and command bar (`electron/layout.mjs`, `electron/views.mjs`, `src/page-views.ts`, `src/command-bar.ts`). Bookmark names and addresses can be edited.
+- Default browser: the Windows installer (`build/installer.nsh`) registers LEVI for http and https. Windows lets only the person choose the default, so "Make LEVI my default browser" opens that settings page. A link from another app opens a small window that asks for the Space (`pick.html`, `src/pick.ts`), unless the site has a Space of its own or there is only one Space.
+- Files from this computer (`electron/files.mjs`): .htm .html .shtml .xht .xhtml .mht .mhtml .pdf .svg .webp open from Explorer or a typed path. HTML and SVG run on a private `levi-file://<key>` address per file, because Electron lets `file://` pages read other files. A saved page cannot use files above its own folder.
+- Sites and their Spaces: a rule sends typed addresses, bookmarks and outside links to the Space chosen for the site (subdomains included). Links clicked inside a page stay in their Space, because moving them would break "Sign in with…" pages.
+- Tabs: groups, pins, tabs down the side, and old tabs that close themselves after 3 days (12 hours to 1 week, or never) and move to the library under Tidied. A restored session keeps its groups and pins and loads tabs only when opened. Decisions without windows are in `electron/tabs.mjs`; the rest is in `electron/organise.mjs`.
+- Calm features (`electron/calm.mjs`, `src/calm-ui.ts`): any website in one of LEVI's three themes, reading mode (Mozilla Readability 0.6.0, Apache-2.0), focus mode, and a break timer with a breathing break.
+- Mascots: Floe, Patch and Nox, one per theme, live in the launcher and appear in focus mode and breaks (`src/mascot.ts`).
+- Fixed: closing the last window could quit before the last session and history were on disk. Quitting now waits for saves, and half-written copies from earlier are removed at start.
+- Not tested: audio in the side panel with a real device, and the break reminder after real use time (its timing is unit tested).
+
+## Cookie banners, scam warnings and LEVI AI (2026-12-12)
+
+- Cookie banners are declined automatically with DuckDuckGo's autoconsent rules (`@duckduckgo/autoconsent` 18.23.0, MPL-2.0, unmodified; licence and source link ship as `dist/autoconsent-LICENSE.txt`). The page script moved to `electron/page/preload.mjs` and is bundled into `dist/page-preload.cjs` by `scripts/build-page-preload.mjs`. It now runs in every frame, because many banners are frames.
+- Scam warnings: `electron/scam.mjs` checks pages and frames against three downloaded lists (about 148,000 sites), and page addresses against look-alikes of about 40 well-known sites. A warning card offers "Go back to safety" and "Open it anyway".
+- LEVI AI: `electron/ai.mjs` (any OpenAI-compatible service, FreeLLMAPI by default), `electron/ai-panel.mjs` (chats, settings, floating button), `src/ai-chat.ts` (the chat, shared by the AI page and the mini chat). The AI page is a tab (`levi:ai`) with saved chats and comparison of open tabs. The floating button drags anywhere, remembers its place and opens the mini chat (also Alt+I). Right-click menus and the address bar can ask it too.
+- Not tested against a real AI service: FreeLLMAPI was not running, so the checks used a mock server.
+
+## Home and the missing basics (2026-12-12)
+
+- Home opens LEVI's own start page in the current tab, with the cursor in its search box (also Alt+Home). Back returns to the page before. This replaces the 2026-12-11 change that sent Home to the search engine's site.
+- Find on page: Ctrl+F opens a bar under the toolbar with a match count. Enter and Shift+Enter (or F3, Ctrl+G) step through matches, Esc closes it. The page moves down 52px for the bar, because pages are drawn above the toolbar's surface.
+- Sleeping tabs: a background tab not looked at for 30 minutes (5 minutes to 2 hours, or never) gives up its page process and loads again, at the same scroll position, when clicked. Tabs stay awake while they play sound, float a video, use the camera or microphone, hold typed text or a chosen file, answered a form (POST), may send notifications, or while a download runs in the window. Right-click a tab to sleep it or the others now, or to never sleep a site.
+- Floating video: a toolbar button appears while a video plays, and video right-click menus have "Float video". A playing video with sound also floats by itself when the tab is left, and returns when the tab is opened (setting in the Privacy Center).
+- Clear one site: the Privacy Center removes everything one site saved in the Space (cookies, storage, cache, all its subdomains), now or each time its last tab closes. Its open pages are closed first so they cannot save the data again, then reloaded.
+
+## Whole-browser bug round (2026-12-12)
+
+- Downloads: files that sites open in a new tab or window (`target=_blank`, `window.open`) now save, and the empty tab they leave closes itself. The toolbar button counts running downloads; the panel has "Show in folder". Downloads cut off by closing LEVI show as stopped. Private windows keep their list in memory only.
+- Saving: writes to one JSON file now run one at a time with a retry. Overlapping writes failed with EPERM on Windows and could lose history and download entries.
+- Sign-in: Google's page opened two Windows passkey dialogs by itself, because Electron turns a background passkey request into a full dialog. `electron/page-preload.cjs` (now `electron/page/preload.mjs`) reports that background mode as unavailable; a passkey the person chooses still works.
+- Pages: "Copy" buttons, full-screen video and pointer lock work (all permissions had been refused). PDFs, `blob:` pages and `srcdoc` frames open. Added a right-click menu, zoom, print, F5, F11, Ctrl+Tab, Ctrl+Shift+T and working Alt+Left/Right. Added site icons, a "Leave this page?" question, tabs that close themselves, and an error card for a crashed page. `mailto:` and `tel:` links ask before opening another app.
+- Keyboard: Ctrl+L, Ctrl+T and similar now move typing to the toolbar; before, keys still went to the page.
+- Toolbar: own search engine menu instead of the system dropdown, drawn icons so every button is centred, messages moved to the tab strip (pages covered them), and a still of the page behind open panels instead of a blank area.
+- Spaces: the storage path moved from the cards to Space settings, with "Open folder". "Manage Spaces" works again (it used a variable that did not exist).
+
+## Search, Home, sign-in pop-ups and "get Chrome" prompts (2026-12-11)
+
+- Typed words such as `claude` now search with the selected engine. The installed Dec 8 build had turned them into `https://claude/`. The resolver fix was already in the working tree; `claude` is now covered by a test.
+- Home opens the start page of the selected search engine (it was always DuckDuckGo). Changed again on 2026-12-12: Home is now LEVI's own start page.
+- Pop-ups: a pop-up the person caused (a click or key press within 5 s) now opens even while pop-ups are blocked, as in Chrome. `new-window` requests open a real window owned by the Space, which shares its session, keeps `window.opener` and shows the site's address in the title. Other opens become LEVI tabs that keep `window.opener`. Fixed an inverted per-site rule ("Allow pop-ups on this site" used to block) and the referrer host lookup. Removed leftover debug logging (`agentLog`).
+- Content pages get a stock Chrome user agent. Electron's default UA made google.com show "Download Chrome" and can make Google refuse sign-in.
+- Verified on an isolated copy (`LEVI_DATA_DIR` in scratch): claude.ai, "Continue with Google", opened Google's sign-in pop-up with its opener present. A pop-up with no click was blocked. google.com showed no Chrome promo with the new UA (it did with the old one).
+
 ## Electron migration and Windows release verification (2026-12-08)
 
 - Replaced the active Tauri/Wry/WebView2 runtime with Electron and its bundled Chromium engine. Alpha, Beta, and user-created Spaces each use a separate persistent Chromium partition; private windows use temporary partitions.
 - Implemented the browser chrome, tab navigation and session restore, history, bookmarks, downloads panel and folder selection, Privacy Center, tracker filtering, cookie controls, website permissions, and private browsing. Security boundaries include a sandboxed preload bridge, context isolation, disabled Node integration, navigation allowlisting, and denied popups/permissions by default.
-- Built and installed the per-user Windows x64 NSIS installer, then launch-tested the installed app. A packaged-only blank-window bug was traced to root-relative Vite asset URLs under `file://`; the build now emits relative URLs and the corrected release renders.
-- Manually verified in the installed package: launcher; Alpha and Beta windows; `example.com` and `example.org` in separate tabs; tab switching; Alpha bookmark and History entries; Privacy Center controls; PRIVATE marker and temporary-session notice; Beta's separate directory and initially empty bookmarks; and a download destination under the disposable test profile.
-- A downloaded file was not verified: loopback and public attachment attempts failed from the restricted app/network environment. The folder chooser and persisted test destination did work.
-- Automated checks passed: `npm run typecheck`, `npm run lint`, `npm test` (3/3), and `npm run build`. `npm audit --omit=dev` reports no production advisories; the full tree has 8 moderate and 0 high/critical advisories, all in build tooling.
-- Release artifacts: `release/LEVI-0.1.0-win-x64.exe` (122,736,012 bytes) and `release/LEVI-0.1.0-win-x64.zip` (156,093,510 bytes). They are unsigned; no SmartScreen reputation or publisher signature is established.
+- Built and installed the per-user Windows x64 NSIS installer, then tested the installed executable against live external websites. The packaged-only blank-window issue was traced to root-relative Vite asset URLs under `file://`; relative asset URLs fixed it.
+- Live checks passed in the installed build: Google, YouTube, GitHub, HTTP example.com, address-bar search using selected Bing, independent Google and YouTube tabs, Back, Forward, and Reload. A deliberately invalid host displays a useful DNS error with Retry.
+- Fixed a download/navigation state bug. Chromium can report `ERR_ABORTED` or `ERR_FAILED` when a main-frame attachment response is handed to the download manager. LEVI now correlates the download event with the active tab and restores the committed page/history state instead of showing a false page error. A real HTTPBin attachment completed as `levi-attachment-final.txt` (136 bytes) with no error card in the final installed build.
+- Automated checks passed: `npm run typecheck`, `npm run lint`, `npm test` (4/4), and `npm run build:win`. `npm audit --omit=dev` reports no production advisories; the full tree has 8 moderate and 0 high/critical advisories, all in build tooling.
+- Final release artifacts: `release/LEVI-0.1.0-win-x64.exe` (122,737,722 bytes) and `release/LEVI-0.1.0-win-x64.zip` (156,095,295 bytes). They are unsigned; no SmartScreen reputation or publisher signature is established.
 - Built `release/linux/LEVI-0.1.0-linux-x86_64.AppImage` (128,688,942 bytes) under Ubuntu 26.04 WSL; file inspection confirms an x86-64 Linux ELF, but it was not launched. The DEB stage failed with a WSL network `RequestError`/`AggregateError` after FPM downloaded, so DEB and RPM artifacts were not produced. Native Ubuntu CI now installs RPM tools before building all three formats and still needs to run.
-- Test data stayed under the ignored `.local-test-data-packaged` directory. No Chrome/Edge/Firefox profile or default-browser setting was modified.
+- Live browser checks used `LEVI_DATA_DIR` under `.local-test-data-navigation-final`; the download destination was isolated there too. The ordinary installed user data and other browser profiles were not changed.
 
 Entries below this release record document earlier Tauri-era milestones and manual checks; they are retained as project history.
 
@@ -211,3 +256,54 @@ Follow [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Stage and review a mileston
 - Increased browser chrome readability for the address bar, tab labels and controls. These styles do not affect website content rendered in native WebViews.
 - Existing native multi-tab and Alpha/Beta storage architecture was preserved. No browser assistant or page-content collection was added; adding a panel over native website WebViews needs a separate bounds/lifecycle design to avoid covering or intercepting page content.
 - `npm run build` passes. Native visual interaction, layout at normal Windows scaling, motion/focus behavior and the outstanding Mission 002B.1b lifecycle/stress checks remain unverified in this update. No commit or push was made.
+
+## Electron address-bar search fix (2026-12-09)
+
+- Ported the attached address-bar intent into the active Electron implementation; the archive's Tauri patch was not applied because `src-tauri` is not the production browser path.
+- Updated URL/search classification to preserve configurable HTTPS search providers, open recognized public domains directly, use HTTP for localhost and IP literals, search common non-domain dotted text and invalid ports, and reject unsafe explicit schemes and credential-bearing URLs.
+- Repaired stale saved search-engine settings in the renderer and added a brief selected-engine search message.
+- Expanded address resolver regression coverage. `npm test` (7 passing), `npm run typecheck`, `npm run lint`, `npm run build`, and `git diff --check` pass.
+- An Electron smoke run reached the launcher using an isolated temporary profile. Desktop automation could inspect the window but could not deliver click/key input, so the address bar and external page rendering still need a manual end-to-end check. The test instance and Vite server were closed; normal user profile data was untouched.
+
+## Address-bar suggestions (2026-12-09)
+
+- Ported the attached Tauri-only suggestion feature into Electron: the dropdown shows the default open/search action, this Space's bookmarks/history, and optional results from the selected built-in search engine.
+- Added Enter, arrow-key, Escape, mouse selection, stale-response protection, and ARIA combobox/listbox state. The typed search remains the default until a suggestion row is selected; exact saved site-name matches can open that site.
+- Remote suggestions use only the fixed DuckDuckGo, Google, or Bing endpoints, with omitted credentials, no redirects, a 2.5-second timeout and a 64 KiB response cap. Address-like, email, path, long-number, long-token and secret-like text is not sent. The dropdown discloses the selected engine and has a persistent off switch; Private windows always keep remote suggestions off.
+- Added 9 suggestion tests for local ranking/deduplication, privacy filtering, endpoint allowlisting, response parsing, redirects and oversized bodies. `npm test` (16 total), typecheck, lint and production build pass.
+- No live suggestion request was made during testing; provider fetch behavior was tested with local mock responses. Interactive Windows address-bar testing remains unverified because desktop input automation did not accept input in the previous smoke run.
+
+## Fifteen everyday bugs (2026-12-14)
+
+- Back and Forward stay inside the page engine, so scroll position, typed text and a page's own state survive. Reloading a page that answered a form asks first.
+- Open tabs are saved as they change, so a crash keeps them; window size and place are remembered per Space.
+- Undecided permissions read as "not decided", and location asks. Screen sharing, site logins (HTTP Basic) and `prompt()` use a small LEVI window (`ask.html`, `electron/ask.mjs`).
+- Two downloads with one name, the stuck download badge, http-only sites, raw error texts, the address while loading, the narrow address bar and 204 answers are fixed.
+- `npm test` (42), typecheck, lint and an automated run of every item on a separate packaged copy pass.
+
+## Password manager (2026-12-14)
+
+- Each Space has its own encrypted logins (`electron/vault.mjs`, `electron/passwords.mjs`, `electron/hello.mjs`). The page script (`electron/page/logins.mjs`) finds sign-in fields; LEVI's own box (`fill.html`) fills or offers to save; the Passwords window (`passwords.html`) lists, edits, checks, makes, imports and exports.
+- Windows Hello or a master password guards showing, copying, changing and exporting.
+- `npm test` (50), typecheck and lint pass. Saving, updating, filling, two-page logins, strong passwords, frames, pop-ups, shadow DOM, keyboard use, private windows, import, export, the locks and a damaged store were run on a separate packaged copy with made-up logins.
+
+## Tools menu, shortcuts, gestures, adult sites (2026-12-14)
+
+- The toolbar keeps AI, theme, downloads, private window and one Tools menu (`src/tools-menu.ts`), which names and explains the other features. F1 lists every shortcut and gesture.
+- New: Ctrl+1-9, Ctrl+N, Ctrl+Shift+N, Ctrl+wheel, mute button on tabs, mouse gestures (`electron/page/gestures.mjs`).
+- Adult sites are blocked everywhere and searches are strict (`electron/adult.mjs`).
+- `npm test` (52), typecheck and lint pass; checked on a separate packaged copy.
+
+## LEVI's own questions (2026-12-14)
+
+- Website permissions, opening other apps, sending a form again, deleting a login, exporting passwords and allowing adult sites ask in LEVI's own window (`ask.choose`). Closing a permission question decides nothing; the same page can't ask again.
+- A refused Google sign-in and protected video are explained, with Microsoft Edge as a way out.
+
+## Version 0.2.0: ads, updates, import, skins (2026-12-14)
+
+- Ads: the uBlock Origin and EasyList lists, compiled in a process of their own (`electron/filters.mjs`, `filter-worker.mjs`, `page/ads.mjs`), with video-ad scripts and a switch for each site.
+- Spaces page: small two-shade tiles with the initial in the middle, the name below and an Edit button.
+- Skins with their own picture and mascot: Night Watch, Last Dawn, Neon Arcade (`src/scenes.ts`).
+- Bookmarks: import from Chromium browsers or a file, and export (`electron/import.mjs`).
+- Updates: `electron/updates.mjs`, from the GitHub releases of this repository.
+- Google and protected video: a Microsoft Edge window that belongs to the Space (`electron/edge-window.mjs`).

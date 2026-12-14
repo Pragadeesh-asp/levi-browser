@@ -1,4 +1,5 @@
 /* One file per page, so the production build keeps this order. */
 @import "./neo/tokens.css";
 @import "./neo/launcher.css";
+@import "./neo/mascot.css";
 @import "./neo/dialog.css";

@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url)
 const viteScript = resolve(root, 'node_modules', 'vite', 'bin', 'vite.js')
 const electronBinary = require('electron')
 const env = { ...process.env, LEVI_DATA_DIR: resolve(root, '.local-test-data') }
+await import('./build-page-preload.mjs')
 const vite = spawn(process.execPath, [viteScript, '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { cwd: root, stdio: 'inherit', env })
 let app
 

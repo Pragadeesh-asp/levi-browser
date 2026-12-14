@@ -15,8 +15,8 @@ LEVI is a standalone desktop browser built with Electron and bundled Chromium. I
 
 Windows builds are written to `release/`:
 
-- `LEVI-0.1.0-win-x64.exe` — per-user NSIS installer.
-- `LEVI-0.1.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
+- `LEVI-0.2.0-Windows-x64-Setup.exe` — per-user NSIS installer.
+- `LEVI-0.2.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
 
 See [installation instructions](docs/INSTALLATION.md) for Windows and Linux. Neither Windows package requires Edge WebView2 or another browser installation. The unsigned Windows installer may receive a Microsoft Defender SmartScreen reputation warning; see the installation guide.
 

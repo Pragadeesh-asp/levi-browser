@@ -3,12 +3,16 @@
  * The choice is saved in localStorage. The launcher and every Space's toolbar share one
  * WebView2 profile, so a change in one window reaches the others through the
  * `storage` event. */
+import { scenes } from './scenes'
 
-export type ThemeId = 'a' | 'b' | 'c'
+export type ThemeId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
 export const themes: { id: ThemeId; name: string; detail: string }[] = [
   { id: 'b', name: 'Frosted Brutal', detail: 'Frosted panels over your Space colour' },
   { id: 'a', name: 'Sticker Lab', detail: 'Cream, bold outlines, hard shadows' },
   { id: 'c', name: 'Night Glass', detail: 'Dark smoked glass, coloured shadows' },
+  { id: 'd', name: 'Night Watch', detail: 'A sleeping city and its quiet hero' },
+  { id: 'e', name: 'Last Dawn', detail: 'The morning after the world ended' },
+  { id: 'f', name: 'Neon Arcade', detail: 'A coin-op sunset that never sets' },
 ]
 const themeKey = 'levi-theme'
 const motionKey = 'levi-motion'
@@ -21,7 +25,7 @@ function store(key: string, value: string) { try { localStorage.setItem(key, val
 
 export function currentTheme(): ThemeId {
   const value = stored(themeKey)
-  return value === 'a' || value === 'b' || value === 'c' ? value : 'b'
+  return themes.find(theme => theme.id === value)?.id ?? 'b'
 }
 export function motionOn() { return stored(motionKey) !== 'off' }
 export function reducedMotion() { return !motionOn() || window.matchMedia('(prefers-reduced-motion: reduce)').matches }
@@ -31,6 +35,7 @@ export function onAppearanceChange(callback: () => void) { listeners.add(callbac
 
 export function applyAppearance() {
   document.documentElement.dataset.theme = currentTheme()
+  document.documentElement.toggleAttribute('data-dark', !['a', 'b'].includes(currentTheme()))
   document.documentElement.dataset.motion = motionOn() ? 'on' : 'off'
   for (const callback of listeners) callback()
 }
@@ -81,7 +86,10 @@ export function backdrop() {
   const layer = document.createElement('div')
   layer.className = 'neo-backdrop'
   layer.setAttribute('aria-hidden', 'true')
-  layer.innerHTML = '<div class="dots"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="corner y"></div><div class="corner p"></div>'
+  layer.innerHTML = '<div class="dots"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="corner y"></div><div class="corner p"></div><div class="scene"></div>'
+  let drawn: ThemeId | null = null
+  const paint = () => { const theme = currentTheme(); if (theme !== drawn) { drawn = theme; layer.querySelector('.scene')!.innerHTML = scenes[theme]?.() ?? '' } }
+  onAppearanceChange(paint); paint()
   return layer
 }
 
@@ -165,7 +173,8 @@ export function toaster() {
   document.body.append(toast)
   let timer = 0
   return (message: string) => {
-    toast.querySelector('span')!.textContent = message
+    // Electron wraps errors from the main process; only the last part is written for people.
+    toast.querySelector('span')!.textContent = message.replace(/(?:\w*Error: )?Error invoking remote method '[^']*': (?:\w*Error: )?/g, '').replace(/^(?:\w*Error: )+/, '').replace(/: \w*Error: /g, ': ')
     toast.classList.add('visible')
     window.clearTimeout(timer)
     timer = window.setTimeout(() => toast.classList.remove('visible'), 4000)

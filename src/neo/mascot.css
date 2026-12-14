@@ -1,0 +1,62 @@
+/* The mascots (src/mascot.ts): a small window they live in, and how they move. */
+.mascot { position: relative; display: grid; color: var(--ink); }
+.mascot-card { grid-template-rows: 36px minmax(0, 1fr) auto; min-width: 0; }
+.mascot-card header { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: var(--line) solid var(--edge); background: var(--space-fill); color: #121212; font: 700 13px/1 var(--font-body); }
+.mascot-card header i { width: 12px; height: 12px; border: 2px solid #121212; border-radius: 50%; background: #FFFFFF; }
+.mascot-card[data-mood="nap"] header i { background: transparent; }
+.mascot-card header strong { font: 800 14px/1 var(--font-display); }
+.mascot-state { margin-left: auto; }
+.mascot-stage { position: relative; display: grid; place-items: end center; min-height: 0; overflow: hidden; }
+.mascot-figure { --look-x: 0px; --look-y: 0px; --lean: 0deg; display: block; width: 232px; max-width: 100%; padding: 10px 0 0; border: 0; background: none; cursor: pointer; }
+.mascot-figure svg { display: block; width: 100%; overflow: visible; }
+.mascot-figure:focus-visible { outline-offset: -4px; border-radius: 14px; }
+.mascot-says { display: grid; place-items: center; min-height: 48px; margin: 0; padding: 6px 14px; border-top: var(--line) solid var(--edge); background: var(--solid); color: var(--ink); font: 600 13px/1.35 var(--font-body); text-align: center; }
+.mascot-says.is-new { animation: mascot-says .3s var(--ease-pop); }
+@keyframes mascot-says { from { transform: translateY(8px); } }
+
+.m-body { transform-box: view-box; transform-origin: 110px 184px; rotate: var(--lean); transition: rotate .25s ease-out; animation: mascot-breathe 3.4s ease-in-out infinite; }
+@keyframes mascot-breathe { 50% { transform: scale(1.015, .975); } }
+.m-shadow { transform-box: fill-box; transform-origin: center; }
+.m-pupil { transform: translate(var(--look-x), var(--look-y)); transition: transform .12s ease-out; }
+.m-eye { transform-box: fill-box; transform-origin: center; transition: transform .08s; }
+.m-closed, .m-mouth-glad { opacity: 0; }
+.mascot.is-blinking .m-eye { transform: scaleY(.08); }
+.m-arm { transform-box: view-box; transition: transform .25s var(--ease-pop); }
+.m-arm.left { transform-origin: 52px 118px; }
+.m-arm.right { transform-origin: 168px 118px; }
+.m-spark { transform-box: fill-box; transform-origin: center; animation: mascot-spark 3.6s ease-in-out infinite; }
+.m-spark.late { animation-delay: -1.2s; }
+.m-spark.later { animation-delay: -2.3s; }
+@keyframes mascot-spark { 50% { translate: 0 -7px; scale: .78; opacity: .55; } }
+.m-drift { animation: mascot-drift 7s ease-in-out infinite alternate; }
+@keyframes mascot-drift { to { translate: 44px -26px; } }
+.m-peel { transform-box: fill-box; transform-origin: 100% 100%; animation: mascot-peel 4s ease-in-out infinite; }
+@keyframes mascot-peel { 60% { transform: none; } 75% { transform: rotate(-16deg) scale(1.2); } 85% { transform: rotate(4deg); } }
+.m-glow { transform-box: fill-box; transform-origin: center; animation: mascot-glow 4.5s ease-in-out infinite; }
+@keyframes mascot-glow { 50% { transform: scale(1.08); opacity: .7; } }
+
+.mascot:is([data-mood="jump"], [data-mood="glad"], [data-mood="wave"]) .m-mouth-glad { opacity: 1; }
+.mascot:is([data-mood="jump"], [data-mood="glad"], [data-mood="wave"]) .m-mouth-calm { opacity: 0; }
+.mascot[data-mood="jump"] .m-body { animation: mascot-jump .8s var(--ease-pop); }
+@keyframes mascot-jump { 18% { transform: scale(1.1, .84); } 48% { transform: translateY(-22px) scale(.95, 1.05); } 78% { transform: scale(1.07, .9); } }
+.mascot[data-mood="jump"] .m-shadow { animation: mascot-shadow .8s ease-out; }
+@keyframes mascot-shadow { 48% { transform: scale(.6); opacity: .1; } }
+.mascot[data-mood="hop"] .m-body { animation: mascot-hop .45s ease-in-out 2; }
+@keyframes mascot-hop { 50% { transform: translateY(-9px); } }
+.mascot[data-mood="peek"] .m-body { animation: mascot-peek 1.3s ease-in-out; }
+@keyframes mascot-peek { 30% { transform: rotate(-6deg); } 70% { transform: rotate(6deg); } }
+.mascot:is([data-mood="wave"], [data-mood="jump"]) .m-arm.right { animation: mascot-wave .42s ease-in-out infinite alternate; }
+@keyframes mascot-wave { from { transform: rotate(-70deg); } to { transform: rotate(-112deg); } }
+.mascot[data-mood="watch"] .m-eye { transform: scale(1.1); }
+
+.mascot[data-mood="nap"] .m-eye { opacity: 0; }
+.mascot[data-mood="nap"] .m-closed { opacity: 1; }
+.mascot[data-mood="nap"] .m-body { animation-duration: 5.5s; }
+.mascot-nap { display: none; position: absolute; left: calc(50% + 62px); top: 40px; font: 800 18px/1 var(--font-display); }
+.mascot[data-mood="nap"] .mascot-nap { display: block; }
+.mascot-nap b { position: absolute; animation: mascot-nap 3s linear infinite; }
+.mascot-nap b:nth-child(2) { left: 12px; top: -12px; animation-delay: -1s; }
+.mascot-nap b:nth-child(3) { left: 26px; top: -22px; animation-delay: -2s; }
+@keyframes mascot-nap { 0%, 100% { opacity: 0; transform: translateY(10px); } 50% { opacity: 1; } }
+.mascot.is-arriving .mascot-figure { animation: mascot-in .5s var(--ease-pop); }
+@keyframes mascot-in { from { transform: translateY(60px) scale(.8); } }

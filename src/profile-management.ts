@@ -1,7 +1,7 @@
 import { invoke } from './runtime'
 import { applySpaceColour, spacePalette, swatchPicker } from './appearance'
 
-export interface BrowserProfile { id: string; name: string; avatar: string; accent: string; createdAt: string }
+export interface BrowserProfile { id: string; name: string; avatar: string; accent: string; createdAt: string; open?: boolean }
 
 /** Add or edit a Space: name, initial and colour. `onOpenChange` lets the toolbar hide the
  *  page while the dialog is open, since websites are drawn above the toolbar's own surface. */
@@ -14,8 +14,9 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
     <label>Space name<input name="name" maxlength="40" required autocomplete="off" /></label>
     <label>Initial<input name="avatar" maxlength="3" value="L" required autocomplete="off" /></label>
     <fieldset><legend>Colour</legend><div data-swatches></div></fieldset>
+    <fieldset class="space-storage" data-storage hidden><legend>Stored on this device</legend><div><code data-path></code><button type="button" class="neo-btn lift" data-open-folder>Open folder</button></div></fieldset>
     <p class="profile-dialog-error" role="alert"></p>
-    <footer><button type="button" class="neo-btn lift" data-cancel>Cancel</button><button type="submit" class="neo-btn primary lift" data-save>Create Space</button></footer>
+    <footer><button type="button" class="neo-btn lift" data-close-window hidden>Close its window</button><button type="button" class="neo-btn lift" data-cancel>Cancel</button><button type="submit" class="neo-btn primary lift" data-save>Create Space</button></footer>
   </form>`
   document.body.append(dialog)
   const form = dialog.querySelector<HTMLFormElement>('form')!
@@ -36,7 +37,19 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
   name.addEventListener('input', paintPreview)
   avatar.addEventListener('input', paintPreview)
 
+  const storage = dialog.querySelector<HTMLElement>('[data-storage]')!
+  const storagePath = dialog.querySelector<HTMLElement>('[data-path]')!
+  dialog.querySelector('[data-open-folder]')!.addEventListener('click', async () => {
+    try { const problem = await invoke<string>('profile_open_folder', { profileId: editingId }); if (problem) error.textContent = problem }
+    catch (cause) { error.textContent = String(cause) }
+  })
+
   const close = () => dialog.close()
+  const closeWindow = dialog.querySelector<HTMLButtonElement>('[data-close-window]')!
+  closeWindow.addEventListener('click', async () => {
+    try { await invoke('close_profile', { profileId: editingId }); close(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('levi:profiles-changed')), 600) }
+    catch (cause) { error.textContent = String(cause) }
+  })
   dialog.querySelector('[data-cancel]')!.addEventListener('click', close)
   dialog.querySelector('.dialog-close')!.addEventListener('click', close)
   dialog.addEventListener('click', event => { if (event.target === dialog) close() })
@@ -67,9 +80,15 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
       const used = new Set(taken.map(colour => colour.toUpperCase()))
       accent = profile?.accent.toUpperCase() ?? spacePalette.find(colour => !used.has(colour)) ?? spacePalette[0]
       error.textContent = ''
-      dialog.querySelector('#profile-dialog-title')!.textContent = profile ? 'Edit Space' : 'Add Space'
+      closeWindow.hidden = currentProfileId !== null || !profile?.open
+      dialog.querySelector('#profile-dialog-title')!.textContent = profile ? 'Space settings' : 'Add Space'
       dialog.querySelector<HTMLButtonElement>('[data-save]')!.textContent = profile ? 'Save changes' : 'Create Space'
       picker.refresh(); paintPreview()
+      storage.hidden = true
+      if (profile) void invoke<string>('profile_directory', { profileId: profile.id }).then(path => {
+        if (editingId !== profile.id) return
+        storagePath.textContent = path; storagePath.title = path; storage.hidden = false
+      }).catch(() => undefined)
       onOpenChange?.(true)
       dialog.showModal()
       name.focus()

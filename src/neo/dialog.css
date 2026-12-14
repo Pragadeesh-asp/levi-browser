@@ -18,6 +18,12 @@
 .profile-dialog input:not([type="color"]):focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--space-fill) 70%, transparent); }
 .profile-dialog fieldset { margin: 0; padding: 0; border: 0; }
 .profile-dialog legend { margin-bottom: 8px; padding: 0; font: 700 13px/1.2 var(--font-body); }
-.profile-dialog-error { min-height: 0; margin: 0; color: var(--danger); font-size: 13px; font-weight: 700; }
-[data-theme="c"] .profile-dialog-error { color: #FF9A9E; }
+.profile-dialog-error { min-height: 0; margin: 0; color: var(--danger-text); font-size: 13px; font-weight: 700; }
+[data-dark] .profile-dialog-error { color: #FF9A9E; }
 .profile-dialog-error:empty { display: none; }
+
+.space-storage div { display: flex; align-items: center; gap: 10px; }
+.space-storage code { flex: 1; min-width: 0; padding: 10px 12px; border: 2px solid var(--edge); border-radius: 12px; background: var(--solid); color: var(--muted); font: 500 13px/1.4 var(--mono); overflow-wrap: anywhere; user-select: text; }
+.space-storage .neo-btn { flex: none; }
+
+.profile-dialog [data-close-window] { margin-right: auto; }

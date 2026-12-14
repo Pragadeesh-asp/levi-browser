@@ -4,8 +4,8 @@
 
 Choose one package from the `release/` directory:
 
-- **Installer:** run `LEVI-0.1.0-win-x64.exe`. It installs per-user and offers an installation-folder choice. It does not replace or modify Chrome, Edge, Firefox, your default browser, or their profiles.
-- **Portable ZIP:** extract `LEVI-0.1.0-win-x64.zip` to a writable folder and run `LEVI Browser.exe` from the extracted application folder. Keep the other files and folders beside the executable; the ZIP is a portable *folder*, not a one-file portable executable.
+- **Installer:** run `LEVI-0.2.0-Windows-x64-Setup.exe`. It installs per-user and offers an installation-folder choice. It adds LEVI to the browsers Windows offers under Default apps, but only you can make it the default. It does not replace or modify Chrome, Edge, Firefox, or their profiles.
+- **Portable ZIP:** extract `LEVI-0.2.0-win-x64.zip` to a writable folder and run `LEVI Browser.exe` from the extracted application folder. Keep the other files and folders beside the executable; the ZIP is a portable *folder*, not a one-file portable executable.
 
 LEVI includes Chromium. Windows does not need Chrome, Edge, Firefox, or Microsoft Edge WebView2 Runtime to browse.
 
@@ -15,9 +15,9 @@ LEVI stores its data in `%LOCALAPPDATA%\LEVI Browser Electron`. Removing LEVI do
 
 ## Linux x64
 
-The native Linux CI job is configured to attach AppImage, DEB, and RPM packages to its workflow run. In this checkout, the x64 AppImage was built under Ubuntu WSL at `release/linux/LEVI-0.1.0-linux-x86_64.AppImage`; it has not been launch-tested. The local DEB/RPM build stopped at the DEB step with a network error.
+The native Linux CI job is configured to attach AppImage, DEB, and RPM packages to its workflow run. In this checkout, the x64 AppImage was built under Ubuntu WSL at `release/linux/LEVI-0.2.0-linux-x86_64.AppImage`; it has not been launch-tested. The local DEB/RPM build stopped at the DEB step with a network error.
 
-- **AppImage:** on a Linux system, make the downloaded file executable (`chmod +x LEVI-0.1.0-linux-x86_64.AppImage`) and launch it. On some distributions, AppImage execution also requires FUSE 2 (`libfuse2` or the distribution equivalent).
+- **AppImage:** on a Linux system, make the downloaded file executable (`chmod +x LEVI-0.2.0-linux-x86_64.AppImage`) and launch it. On some distributions, AppImage execution also requires FUSE 2 (`libfuse2` or the distribution equivalent).
 - **Debian package:** once available from a successful CI run, install the downloaded `.deb` with your distribution's package manager, for example `sudo apt install ./<package>.deb`.
 - **RPM:** once available from a successful CI run, install the downloaded `.rpm` with `sudo dnf install ./<package>.rpm` where RPM packaging is supported.
 

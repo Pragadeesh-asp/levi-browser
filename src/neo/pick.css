@@ -1,0 +1,23 @@
+/* The small window that asks which Space a link from another app opens in. */
+html, body { height: 100%; overflow: hidden; }
+#app { height: 100%; display: grid; grid-template-rows: 46px minmax(0, 1fr); }
+.titlebar { display: flex; align-items: center; padding-left: 16px; background: var(--strip-bg); border-bottom: var(--line) solid var(--edge); font: 800 15px/1 var(--font-display); }
+.titlebar > span { flex: 1; align-self: stretch; display: flex; align-items: center; }
+.titlebar [data-act="max"], .titlebar [data-act="min"] { display: none; }
+.pick { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; min-height: 0; padding: 18px 20px; }
+.pick-link { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: var(--line) solid var(--edge); border-radius: 14px; background: var(--panel-bg); box-shadow: 4px 4px 0 var(--shadow-c); }
+.pick-link .ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: var(--line) solid var(--edge); border-radius: 12px; background: var(--c4); color: #121212; font: 800 18px/1 var(--font-display); }
+.pick-link div { min-width: 0; }
+.pick-link strong { display: block; overflow: hidden; font: 800 17px/1.25 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
+.pick-link small { display: block; overflow: hidden; color: var(--muted); font: 500 13px/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.pick-spaces { display: grid; align-content: start; gap: 12px; min-height: 0; margin: -6px; padding: 6px 12px 10px 6px; overflow: auto; }
+.pick-space { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: var(--line) solid var(--edge); border-radius: 14px; background: var(--space-fill); color: #121212; box-shadow: 4px 4px 0 var(--shadow-c); font: 800 16px/1.2 var(--font-display); text-align: left; }
+.pick-space .av { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #121212; color: var(--space-fill); font-size: 15px; }
+.pick-space small { display: block; margin-top: 2px; font: 600 13px/1.2 var(--font-body); }
+.pick-space kbd { margin-left: auto; border-color: #121212; background: #FFFFFF; color: #121212; box-shadow: 2px 2px 0 #121212; }
+.pick-foot { display: grid; gap: 10px; }
+.pick-foot label { display: flex; align-items: center; gap: 10px; width: fit-content; font: 600 14px/1.35 var(--font-body); cursor: pointer; }
+.pick-foot input { flex: none; width: 20px; height: 20px; accent-color: var(--space); }
+.pick-error { margin: 0; color: var(--danger-text); font-weight: 700; }
+.pick-error:empty { display: none; }
+.pick-foot label[hidden] { display: none; }

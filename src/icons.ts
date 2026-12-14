@@ -1,0 +1,48 @@
+/** Toolbar icons drawn on one 20×20 grid, so every button is centred the same way.
+ *  (Text symbols such as ◉ and ⇩ sit at a different height in every font.) */
+const shapes = {
+  back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
+  forward: '<path d="M7.5 4.5 13 10l-5.5 5.5"/>',
+  reload: '<path d="M15.6 8.2A6 6 0 1 0 16 10"/><path d="M16 4.2v4.1h-4.1"/>',
+  stop: '<path d="m5.5 5.5 9 9m0-9-9 9"/>',
+  home: '<path d="M3.5 9.6 10 4l6.500 5.6"/><path d="M5.300 8.600V16h9.400V8.600"/>',
+  tabs: '<rect x="3.500" y="6.500" width="10" height="10" rx="2"/><path d="M7 3.500h7.500a2 2 0 0 1 2 2V13"/>',
+  library: '<path d="M4 5.500h12M4 10h12M4 14.500h8"/>',
+  theme: '<circle cx="10" cy="10" r="6.200"/><path d="M10 3.800v12.400a6.200 6.200 0 0 0 0-12.400Z" fill="currentColor"/>',
+  download: '<path d="M10 3.500v8.500m-3.800-3.600L10 12.200l3.800-3.800"/><path d="M4 16h12"/>',
+  privacy: '<path d="M10 3.200 4.300 5.300v4.200c0 3.500 2.300 6 5.700 7.300 3.400-1.300 5.700-3.800 5.700-7.300V5.300L10 3.200Z"/>',
+  private: '<path d="M3 9h14M5.500 9l1.200-4.300h6.600L14.500 9"/><circle cx="6.600" cy="13.200" r="2.100"/><circle cx="13.400" cy="13.200" r="2.100"/><path d="M8.700 13c.8-.6 1.800-.6 2.600 0"/>',
+  chevron: '<path d="m6 8 4 4 4-4"/>',
+  up: '<path d="m6 12 4-4 4 4"/>',
+  float: '<path d="M8 15.500H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2V9"/><rect x="10.500" y="11.500" width="7" height="5" rx="1" fill="currentColor"/>',
+  ai: '<path d="M9 3.200c.5 3.700 1.900 5.100 5.600 5.600-3.700.5-5.100 1.900-5.600 5.600-.5-3.700-1.900-5.100-5.600-5.600C7.100 8.300 8.500 6.900 9 3.200Z" fill="currentColor"/><path d="M15.200 12.200c.2 1.500.8 2.100 2.300 2.300-1.500.2-2.100.8-2.300 2.300-.2-1.500-.8-2.100-2.300-2.300 1.500-.2 2.100-.8 2.300-2.300Z" fill="currentColor"/>',
+  send: '<path d="M10 16V4.500M5 9.300l5-5 5 5"/>',
+  plus: '<path d="M10 4.500v11M4.500 10h11"/>',
+  expand: '<path d="M11.500 4H16v4.500M16 4l-5.500 5.500M8.500 16H4v-4.500M4 16l5.500-5.500"/>',
+  chats: '<path d="M4 5.500h12v8h-6l-3.500 3v-3H4z"/>',
+  settings: '<path d="M4 6.500h7m4 0h1M4 13.500h1m4 0h7"/><circle cx="13" cy="6.500" r="1.900"/><circle cx="7" cy="13.500" r="1.900"/>',
+  split: '<rect x="3" y="4.500" width="14" height="11" rx="2"/><path d="M10 4.500v11"/>',
+  panel: '<rect x="3" y="4.500" width="14" height="11" rx="2"/><path d="M4 5.500h3.800v9H4z" fill="currentColor"/>',
+  command: '<path d="m5 6.500 3.500 3.500L5 13.500M10.500 13.500H15"/>',
+  edit: '<path d="m4.500 15.500.8-3.300 7.600-7.600a1.500 1.500 0 0 1 2.100 0l.4.4a1.500 1.500 0 0 1 0 2.100l-7.600 7.600-3.300.8Z"/>',
+  leaf: '<path d="M4.500 15.500C3 8.500 8 4 16 4c.3 8-4 12.800-11.500 11.500Z"/><path d="M4 17c1.500-4 4-6.500 7.500-8"/>',
+  reader: '<path d="M4 5h12M4 8.500h12M4 12h12M4 15.500h7"/>',
+  key: '<circle cx="7" cy="10" r="3.500"/><path d="M10.500 10H17v3M14 10v2.500"/>',
+  tools: '<rect x="3.5" y="3.5" width="5" height="5" rx="1.2"/><rect x="11.5" y="3.5" width="5" height="5" rx="1.2"/><rect x="3.5" y="11.5" width="5" height="5" rx="1.2"/><rect x="11.5" y="11.5" width="5" height="5" rx="1.2"/>',
+  find: '<circle cx="8.8" cy="8.8" r="5"/><path d="m12.6 12.6 3.9 3.9"/>',
+  keyboard: '<rect x="2.5" y="5" width="15" height="10" rx="2"/><path d="M6 8.5h.1M10 8.5h.1M14 8.5h.1M7 12h6"/>',
+  sound: '<path d="M4 8v4h2.5L10 15V5L6.5 8H4Z" fill="currentColor"/><path d="M13 7.5a3.5 3.5 0 0 1 0 5"/>',
+  muted: '<path d="M4 8v4h2.5L10 15V5L6.5 8H4Z" fill="currentColor"/><path d="m13 8 4 4m0-4-4 4"/>',
+  ask: '<circle cx="10" cy="10" r="7"/><path d="M7.8 8a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.500M10 13.800h.1"/>',
+  bell: '<path d="M5 13.500V9a5 5 0 0 1 10 0v4.500l1.200 1H3.800zM8.500 16.800h3"/>',
+  camera: '<rect x="2.500" y="5.500" width="10.500" height="9" rx="2"/><path d="m13 9 4.500-2.500v7L13 11"/>',
+  microphone: '<rect x="7.500" y="3" width="5" height="8.500" rx="2.500"/><path d="M4.800 9.500a5.200 5.200 0 0 0 10.400 0M10 14.700V17"/>',
+  place: '<path d="M10 17s5.500-5 5.500-9a5.500 5.500 0 0 0-11 0c0 4 5.500 9 5.500 9Z"/><circle cx="10" cy="8" r="1.800"/>',
+  play: '<rect x="2.500" y="4.500" width="15" height="11" rx="2"/><path d="M8.500 7.500v5l4-2.500z" fill="currentColor"/>',
+  window: '<rect x="2.500" y="4" width="15" height="12" rx="2"/><path d="M2.500 7.800h15M5.500 5.900h.1M8 5.900h.1"/>',
+  check: '<path d="m5 10.500 3.300 3.300L15 7"/>',
+} as const
+
+export function icon(name: keyof typeof shapes) {
+  return `<svg class="icon" viewBox="0 0 20 20" aria-hidden="true">${shapes[name]}</svg>`
+}

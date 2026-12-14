@@ -1,7 +1,7 @@
 {
   "name": "levi-browser",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "LEVI standalone desktop browser",
   "homepage": "https://github.com/Pragadeesh-asp/levi-browser",
   "desktopName": "com.levi.browser",
@@ -11,22 +11,25 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
     "dev:electron": "node scripts/dev-electron.mjs",
-    "build": "tsc -p . && vite build && node scripts/check-css-order.mjs",
+    "build": "tsc -p . && vite build && node scripts/build-page-preload.mjs && node scripts/check-css-order.mjs",
     "typecheck": "tsc -p .",
     "lint": "oxlint",
     "test": "node --test tests/*.test.mjs",
-    "build:win": "npm run build && node scripts/create-icons.mjs && electron-builder --win nsis zip --x64",
-    "build:linux": "npm run build && node scripts/create-icons.mjs && electron-builder --linux AppImage deb rpm --x64"
+    "build:win": "npm run build && node scripts/create-icons.mjs && electron-builder --win nsis zip --x64 --publish never",
+    "build:linux": "npm run build && node scripts/create-icons.mjs && electron-builder --linux AppImage deb rpm --x64 --publish never"
   },
   "dependencies": {
     "@ghostery/adblocker": "^2.20.3",
     "tldts": "^7.6.6"
   },
   "devDependencies": {
+    "@duckduckgo/autoconsent": "^18.23.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
+    "@ghostery/adblocker-content": "^2.20.3",
+    "@mozilla/readability": "^0.6.0",
     "electron": "^45.6.1",
     "electron-builder": "26.18.1",
     "oxlint": "^1.94.0",
@@ -43,17 +46,46 @@
     "appId": "com.levi.browser",
     "productName": "LEVI Browser",
     "asar": true,
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
     "artifactName": "LEVI-${version}-${os}-${arch}.${ext}",
-    "win": { "target": ["nsis", "zip"], "icon": "build/icons/icon.ico" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icons/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "selectPerMachineByDefault": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LEVI-${version}-Windows-${arch}-Setup.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
     "linux": {
-      "target": ["AppImage", "deb", "rpm"],
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
       "category": "Network",
       "icon": "build/icons",
       "maintainer": "LEVI Browser Maintainers",
       "syncDesktopName": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Pragadeesh-asp",
+      "repo": "levi-browser"
     }
   }
 }
