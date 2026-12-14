@@ -9,11 +9,17 @@ LEVI is a standalone desktop browser built with Electron and bundled Chromium. I
 - Temporary private windows with non-persistent sessions.
 - Bookmarks, history, session restore, download manager, and a configurable download folder.
 - A local Privacy Center for tracker filtering and request inspection, third-party cookie blocking, site exceptions, cookie removal, website permissions, pop-ups, JavaScript, and selective data clearing.
-- Frosted Brutal, Sticker Lab, and Night Glass themes.
+- Ad and tracker blocking with the EasyList and uBlock Origin lists, also for video ads, with a switch for each site.
+- Scam-site warnings and adult-site blocking.
+- A password manager for each Space, and bookmark import and export.
+- LEVI AI, which connects to a service you choose.
+- Split view, a side panel, reading and focus modes, and mouse gestures.
+- Six skins: Frosted Brutal, Sticker Lab, Night Glass, Night Watch, Last Dawn, and Neon Arcade.
+- Automatic updates for the installed Windows app.
 
 ## Install
 
-Windows builds are written to `release/`:
+Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
 - `LEVI-0.2.0-Windows-x64-Setup.exe` — per-user NSIS installer.
 - `LEVI-0.2.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
@@ -26,8 +32,8 @@ Requires Node.js 24 and npm. Run `npm ci`, then `npm run dev:electron` to open L
 
 ## Data and privacy
 
-LEVI stores its profiles, cookies, history, bookmarks, site permissions, filter updates, and download metadata in its own application directory: `%LOCALAPPDATA%\LEVI Browser Electron` on Windows and Electron's app-data directory on Linux. It never reads or modifies Chrome, Edge, or Firefox profile directories. LEVI does not include analytics or send browsing history to LEVI servers. Privacy behavior and its limits are described in [the privacy guide](docs/PRIVACY.md).
+LEVI stores its profiles, cookies, history, bookmarks, site permissions, filter updates, and download metadata in its own application directory: `%LOCALAPPDATA%\LEVI Browser Electron` on Windows and Electron's app-data directory on Linux. It never changes another browser's profile. It reads the bookmark files and profile names of Edge, Chrome, Brave, Vivaldi, and Chromium only when you open the bookmark import. LEVI does not include analytics or send browsing history to LEVI servers. Privacy behavior and its limits are described in [the privacy guide](docs/PRIVACY.md).
 
 ## Current limitations
 
-LEVI is an early browser release. It does not include browser extensions, account sync, a built-in password manager, or automatic updates. Tracker lists are built in and update only when requested. Windows builds are x64. The Linux x64 AppImage built under WSL but was not launch-tested; DEB and RPM packaging is configured in CI and still needs a successful CI run. See [known issues](KNOWN_ISSUES.md).
+LEVI is an early browser release. It does not include browser extensions or account sync. Google may refuse sign-in inside LEVI, and some film and music services need protected video that LEVI lacks; LEVI can open those in a Microsoft Edge window kept for that Space, where LEVI's blocking does not apply. Sites such as YouTube change often, so ads can return until the lists catch up. Windows builds are x64 and not code-signed. Linux packages (AppImage, DEB, and RPM) build in CI but have not been launch-tested. See [known issues](KNOWN_ISSUES.md).
