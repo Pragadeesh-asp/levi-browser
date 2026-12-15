@@ -345,6 +345,7 @@ object Browser {
         val rows = answer?.optJSONArray("processes")?.rows { row ->
             EngineProcess(row.optString("type"), row.optLong("memory"), row.optJSONArray("pages").rows { EnginePage(it.optString("url"), it.optString("space")) })
         }
+        if (BuildConfig.BUILD_TYPE == "selftest") Log.i("LEVI", "memory: $answer")
         if (rows == null) Log.w("LEVI", "memory: ${answer?.optString("problem")}")
         val waiting = memoryWaiting; memoryWaiting = ArrayList(); waiting.forEach { it(rows) }
     }
