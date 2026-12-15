@@ -106,7 +106,7 @@ def main():
     before = len(saved('state.json')['tabs']); shell(f'am force-stop {APP}'); shell(f'am start -W {APP}/com.levi.browser.MainActivity'); until(lambda: find('Space: Work'), 'it starts again in the same Space', 90)
     assert len(saved('state.json')['tabs']) == before; shot('13-again'); ok('brings tabs back')
 
-    tap('Menu'); tap('Block ads')
+    tap('Block ads')
     try: until(lambda: 'Ads are blocked' in words() or 'uBlock0' in shell(f'run-as {APP} sh -c "ls -R files/mozilla | grep -i ublock"'), 'uBlock Origin is added', 90); ok('adds the ad blocker')
     except AssertionError as problem: print('WARN ', str(problem)[:600])
     shot('14-blocker')
