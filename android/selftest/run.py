@@ -43,7 +43,7 @@ def shot(name):
 def nodes():
     for _ in range(4):
         shell('uiautomator dump /sdcard/ui.xml')
-        try: return list(xml.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml')).iter('node'))
+        try: return [dict(node.attrib) for node in xml.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml')).iter('node')]
         except xml.ParseError: time.sleep(1)
     return []
 def words(): return '\n'.join(filter(None, (node.get('text') or node.get('content-desc') for node in nodes())))
