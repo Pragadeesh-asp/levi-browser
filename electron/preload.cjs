@@ -16,7 +16,7 @@ const commands = new Set([
   'ai_status', 'ai_save', 'ai_models', 'ai_chats', 'ai_chat', 'ai_ask', 'ai_ask_mini', 'ai_stop', 'ai_retry',
   'ai_delete', 'ai_tabs', 'ai_mini', 'ai_drag', 'ai_page', 'ai_link', 'ai_copy', 'ai_button',
   'browser_edit_bookmark', 'browser_bookmark_menu', 'browser_split', 'browser_peek', 'browser_panel', 'browser_run',
-  'browser_restore', 'browser_group', 'browser_tidied', 'browser_rules', 'browser_pick', 'browser_default', 'browser_calm', 'browser_reader', 'browser_look', 'browser_ask', 'browser_import', 'browser_update', 'browser_google', 'passwords', 'browser_mute_tab',
+  'browser_restore', 'browser_group', 'browser_tidied', 'browser_rules', 'browser_pick', 'browser_default', 'browser_calm', 'browser_reader', 'browser_look', 'browser_ask', 'browser_import', 'browser_update', 'browser_google', 'browser_usage', 'browser_prompts', 'passwords', 'browser_mute_tab',
 ])
 
 const events = new Set([
@@ -24,7 +24,7 @@ const events = new Set([
   'browser:permission-request', 'browser:download-changed', 'browser:privacy-changed',
   'browser:shortcut', 'browser:notice', 'browser:find-result', 'browser:page-snapshot', 'browser:select-tab',
   'browser:layout', 'browser:panel', 'browser:edit-bookmark', 'browser:edit-site', 'browser:bookmarks-changed',
-  'browser:edit-group', 'browser:rules-changed', 'browser:pick-changed', 'browser:calm', 'browser:break', 'browser:update',
+  'browser:edit-group', 'browser:rules-changed', 'browser:pick-changed', 'browser:calm', 'browser:break', 'browser:update', 'browser:usage', 'browser:prompts', 'browser:usage-card',
   'ai:status', 'ai:chats', 'ai:chat', 'ai:text', 'ai:mini', 'ai:page', 'ai:problem',
   'passwords:box', 'passwords:changed', 'passwords:search',
 ])

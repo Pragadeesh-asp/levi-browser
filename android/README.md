@@ -1,0 +1,36 @@
+# LEVI Browser for Android
+
+A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are shown by [GeckoView](https://mozilla.github.io/geckoview/), the engine of Firefox, which comes with the app. It needs Android 8 or newer and works without any other LEVI app.
+
+## Install
+
+1. On the phone, open the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest) and download one file:
+   - `arm64`: nearly every phone sold since 2017.
+   - `arm32`: older phones, when `arm64` says the app is not compatible.
+   - `x86_64`: Chromebooks and emulators.
+2. Open the file. Android asks once whether your browser may install apps; allow it for this file.
+
+LEVI is not in the Play Store, so Android may warn about an unknown developer. The app does not update itself: Menu, Settings, "Look for an update" opens the list of releases. A newer file installs over the old one and keeps everything.
+
+## What it does
+
+- Spaces, private tabs, bookmarks, history, find in page, desktop websites, and downloads to the phone's Downloads folder.
+- "Memory and storage" shows what each tab and each Space uses. Tabs you have not used for a while sleep: they use no memory and come back as they were.
+- Known trackers are blocked. "Block ads" adds uBlock Origin from Mozilla's add-on website.
+- Prompts for Claude that wait until later. LEVI fills in the next one on claude.ai, and you press Send. It shows when a limit is reached and tells you when it ends. The list stays on the phone; it is not shared with a computer.
+
+## Privacy
+
+LEVI has no account and no statistics. Tabs, history, prompts and limits stay in the app's own storage, which Android removes with the app and which is left out of backups. On claude.ai, a small script reads the notice about a limit and the usage page, never a conversation; a switch turns it off. The page engine downloads lists of dangerous websites and trackers from Mozilla.
+
+## Build
+
+It needs JDK 17 and the Android SDK (platform 37). `./gradlew :app:assembleDebug` builds an app to try; `./gradlew :app:testDebugUnitTest` runs the unit tests. Release builds are signed when `android/signing.properties` (never committed) has `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
+
+`selftest/run.py` drives the app on an emulator against a stand-in for claude.ai. GitHub runs it for every change; see `.github/workflows/android.yml`.
+
+## Known limits
+
+- Passwords are filled in by the password manager chosen in Android's settings, not by LEVI.
+- Websites cannot send notifications, and films with the strictest copy protection may not play.
+- Large downloads stop when Android closes LEVI.

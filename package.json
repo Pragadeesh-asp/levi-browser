@@ -1,7 +1,7 @@
 {
   "name": "levi-browser",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "LEVI standalone desktop browser",
   "homepage": "https://github.com/Pragadeesh-asp/levi-browser",
   "desktopName": "com.levi.browser",
@@ -30,7 +30,7 @@
     "@fontsource-variable/unbounded": "^5.3.1",
     "@ghostery/adblocker-content": "^2.20.3",
     "@mozilla/readability": "^0.6.0",
-    "electron": "^45.6.1",
+    "electron": "^45.7.0",
     "electron-builder": "26.18.1",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",

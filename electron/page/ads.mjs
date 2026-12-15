@@ -8,7 +8,7 @@ const hide = css => { if (css) webFrame.insertCSS(css, { cssOrigin: 'user' }) }
 if (/^https?:$/.test(location.protocol)) try {
   const first = ipcRenderer.sendSync('levi:ads')
   if (first) {
-    for (const script of first.scripts) void webFrame.executeJavaScript(`(() => { try { ${script}\n } catch {} })()`).catch(() => undefined)
+    if (first.script) void webFrame.executeJavaScript(first.script).catch(() => undefined)
     hide(first.styles)
     const monitor = new DOMMonitor(found => {
       if (found.type === 'features') void ipcRenderer.invoke('levi:ads-more', { classes: found.classes, ids: found.ids, hrefs: found.hrefs }).then(hide).catch(() => undefined)

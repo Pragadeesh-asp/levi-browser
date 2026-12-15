@@ -3,10 +3,11 @@
 import { invoke } from './runtime'
 import { icon } from './icons'
 
-type Host = { root: HTMLElement; profileId: string; setOverlay: (name: string, open: boolean) => void; closePanels: () => void; find: () => void; importBookmarks: () => void; showMessage: (text: string) => void }
+type Host = { root: HTMLElement; profileId: string; setOverlay: (name: string, open: boolean) => void; closePanels: () => void; find: () => void; importBookmarks: () => void; usageOn: () => boolean; showMessage: (text: string) => void }
 type Entry = [id: string, name: string, about: string, keys?: string]
 const groups: [string, Entry[]][] = [
   ['Your things', [
+    ['prompts-button', 'Prompts and limits', 'Prompts for later, and when Claude is back'],
     ['passwords-button', 'Passwords', 'Saved logins and strong passwords'],
     ['library-button', 'History and bookmarks', 'Pages you visited or saved', 'Ctrl+H'],
     ['import-button', 'Import bookmarks', 'From Chrome, Edge, Brave or a file'],
@@ -18,6 +19,7 @@ const groups: [string, Entry[]][] = [
     ['find-button', 'Find on this page', 'Search the words of this page', 'Ctrl+F'],
     ['google-button', 'Google window', 'Gmail and more, if Google refuses LEVI'],
     ['calm-button', 'Focus and breaks', 'Set distracting sites aside for a while'],
+    ['usage-button', 'Memory and storage', 'Show what each tab and Space uses'],
   ]],
   ['Help', [
     ['command-button', 'Search all actions', 'Type what you want to do', 'Ctrl+Shift+K'],
@@ -31,7 +33,7 @@ const keys: [string, [string, string][]][] = [
 ]
 const gestures: [string, string][] = [['←', 'Back'], ['→', 'Forward'], ['↑', 'Reload'], ['↓', 'New tab'], ['↓ →', 'Close tab'], ['↓ ←', 'Reopen closed tab']]
 
-export function installToolsMenu({ root, profileId, setOverlay, closePanels, find, importBookmarks, showMessage }: Host) {
+export function installToolsMenu({ root, profileId, setOverlay, closePanels, find, importBookmarks, usageOn, showMessage }: Host) {
   root.querySelector('.toolbar-tools')!.insertAdjacentHTML('beforeend', `<button class="icon-button lift named-button" id="tools-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tools-menu" title="Passwords, history, split view and more">${icon('tools')}<span>Tools</span></button>`)
   root.insertAdjacentHTML('beforeend', `<section class="pop-panel tools-menu" id="tools-menu" aria-label="Tools" hidden></section>
     <section class="overlay-panel tools-panel keys-panel" id="keys-panel" aria-label="Shortcuts and gestures" hidden>
@@ -45,7 +47,7 @@ export function installToolsMenu({ root, profileId, setOverlay, closePanels, fin
     heading.textContent = title; menu.append(heading)
     for (const [id, name, about, key] of entries) {
       let row = root.querySelector<HTMLButtonElement>(`#${id}`)
-      if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = id; row.innerHTML = icon(({ 'find-button': 'find', 'import-button': 'download', 'google-button': 'window' } as const)[id] ?? 'keyboard') }
+      if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = id; row.innerHTML = icon(({ 'find-button': 'find', 'import-button': 'download', 'google-button': 'window', 'usage-button': 'meter', 'prompts-button': 'list' } as const)[id] ?? 'keyboard') }
       row.className = 'tool-row'; row.removeAttribute('aria-label')
       const words = document.createElement('span'), strong = document.createElement('strong'), small = document.createElement('small')
       strong.textContent = name; small.textContent = about; words.append(strong, small); row.append(words)
@@ -54,9 +56,20 @@ export function installToolsMenu({ root, profileId, setOverlay, closePanels, fin
     }
   }
 
+  // The one row that is a switch: it says whether the figures are on.
+  const usageButton = $<HTMLButtonElement>('#usage-button'), usageState = document.createElement('span')
+  usageState.className = 'tool-switch'; usageState.setAttribute('aria-hidden', 'true'); usageButton.append(usageState)
+  usageButton.setAttribute('role', 'switch')
+  usageButton.addEventListener('click', () => {
+    const on = !usageOn()
+    void invoke('browser_set_preference', { profileId, key: 'showUsage', value: on })
+      .then(() => showMessage(on ? 'Memory is shown at the top. Rest the mouse on a tab for its details.' : 'Memory and storage are hidden.')).catch(error => showMessage(String(error)))
+  })
+
   function set(open: boolean) {
     if (menu.hidden === !open) return
     if (open) closePanels()
+    if (open) usageButton.setAttribute('aria-checked', String(usageOn()))
     menu.hidden = !open; button.setAttribute('aria-expanded', String(open)); setOverlay('tools', open)
     if (open) menu.querySelector<HTMLButtonElement>('.tool-row')!.focus()
   }

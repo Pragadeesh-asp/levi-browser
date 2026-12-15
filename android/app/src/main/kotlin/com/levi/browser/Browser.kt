@@ -1,0 +1,367 @@
+package com.levi.browser
+
+import android.app.ActivityManager
+import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.AtomicFile
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
+import java.io.File
+import java.util.concurrent.Executors
+
+class App : Application() {
+    // The page engine starts more processes with this same class, so nothing starts here.
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (Browser.started && (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE)) Browser.sleepOthers(0)
+    }
+}
+
+class Space(val id: String, var name: String, var color: Int)
+class Bookmark(val spaceId: String, val url: String, val title: String)
+class Visit(val spaceId: String, val url: String, var title: String, var at: Long)
+
+val searches = listOf(
+    "Google" to "https://www.google.com/search?q={query}",
+    "DuckDuckGo" to "https://duckduckgo.com/?q={query}",
+    "Brave" to "https://search.brave.com/search?q={query}",
+    "Bing" to "https://www.bing.com/search?q={query}",
+)
+val spaceColors = listOf(0xFF8CC4FF, 0xFFFFD84D, 0xFF6ED3C5, 0xFFFF7A6B, 0xFFB7A6FF, 0xFFF7C6C6).map { it.toInt() }
+
+/** Everything that outlives one screen: the Spaces, their tabs, and the page engine. */
+object Browser {
+    const val CLAUDE = BuildConfig.CLAUDE
+    private const val BLOCKER = "uBlock0@raymondhill.net"
+    private const val BLOCKER_FILE = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+
+    lateinit var app: Context private set
+    lateinit var runtime: GeckoRuntime private set
+    var started = false; private set
+    var screen: MainActivity? = null
+
+    val spaces = ArrayList<Space>()
+    val tabs = ArrayList<Tab>()
+    val bookmarks = ArrayList<Bookmark>()
+    val history = ArrayList<Visit>()
+    var space = ""
+    private val current = HashMap<String, String>()
+    var prompts = PromptList(); private set
+    var limits = Limits(); private set
+
+    var search = searches[0].second
+    var watchLimits = true
+    var autoNext = false
+    var awake = 4
+    var blockerOffered = false
+    var blocker: WebExtension? = null; private set
+    var blockerBusy = false; private set
+
+    private var helper: WebExtension? = null
+    private var memoryPort: WebExtension.Port? = null
+    private var memoryWaiting = ArrayList<(List<EngineProcess>?) -> Unit>()
+    val main = Handler(Looper.getMainLooper())
+    private val disk = Executors.newSingleThreadExecutor()
+    private val folder get() = File(app.filesDir, "levi")
+    private val tabFolder get() = File(folder, "tabs")
+
+    fun start(context: Context) {
+        if (started) return
+        app = context.applicationContext
+        val memory = ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
+        awake = if (memory < 3L shl 30) 2 else if (memory < 5L shl 30) 4 else 8
+        tabFolder.mkdirs()
+        load()
+        runtime = GeckoRuntime.create(app, GeckoRuntimeSettings.Builder()
+            .contentBlocking(ContentBlocking.Settings.Builder()
+                .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.DEFAULT)
+                .antiTracking(ContentBlocking.AntiTracking.DEFAULT)
+                .cookieBehavior(ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS)
+                .safeBrowsing(ContentBlocking.SafeBrowsing.DEFAULT).build())
+            .globalPrivacyControlEnabled(true)
+            .lowMemoryDetection(true)
+            .aboutConfigEnabled(false)
+            .remoteDebuggingEnabled(BuildConfig.DEBUG)
+            .consoleOutput(BuildConfig.DEBUG)
+            .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
+            .build())
+        started = true
+        setUpExtensions()
+        main.post(object : Runnable { override fun run() { endLimits(); main.postDelayed(this, 20_000) } })
+    }
+
+    /* ---------- Saving ---------- */
+    private fun read(name: String): JSONObject? = runCatching { JSONObject(String(AtomicFile(File(folder, name)).readFully())) }.getOrNull()
+    private fun write(file: File, text: String) = disk.execute {
+        val target = AtomicFile(file)
+        runCatching {
+            val out = target.startWrite()
+            try { out.write(text.toByteArray()); target.finishWrite(out) } catch (error: Exception) { target.failWrite(out); throw error }
+        }.onFailure { Log.e("LEVI", "save", it) }
+    }
+    private fun tabFile(tab: Tab) = File(tabFolder, "${tab.id}.txt")
+    private fun load() {
+        val state = read("state.json")
+        spaces += state?.optJSONArray("spaces").rows { row -> row.text("id")?.let { Space(it, row.optString("name", "Space"), row.optInt("color", spaceColors[0])) } }
+        if (spaces.isEmpty()) spaces += Space("main", "Main", spaceColors[0])
+        val known = spaces.map { it.id }.toSet()
+        tabs += state?.optJSONArray("tabs").rows { row ->
+            val id = row.text("id"); val where = row.text("space")
+            if (id == null || where == null || where !in known) null
+            else Tab(id, where, false).apply { url = row.text("url"); title = row.optString("title"); usedAt = row.optLong("used") }
+        }
+        state?.optJSONObject("current")?.let { row -> for (key in row.keys()) current[key] = row.optString(key) }
+        bookmarks += state?.optJSONArray("bookmarks").rows { Bookmark(it.optString("space"), it.optString("url"), it.optString("title")) }
+        history += read("history.json")?.optJSONArray("visits").rows { Visit(it.optString("space"), it.optString("url"), it.optString("title"), it.optLong("at")) }
+        space = state?.text("space")?.takeIf { it in known } ?: spaces[0].id
+        state?.optJSONObject("settings")?.let {
+            it.optString("search").let { url -> if (searches.any { known -> known.second == url }) search = url }
+            watchLimits = it.optBoolean("watchLimits", true); autoNext = it.optBoolean("autoNext", false); blockerOffered = it.optBoolean("blockerOffered", false)
+        }
+        prompts = PromptList.from(read("prompts.json")).apply { wakeAll() }
+        limits = Limits.from(read("usage-limits.json"))
+        tabFolder.listFiles()?.filter { file -> tabs.none { file.name.startsWith(it.id) } }?.forEach { it.delete() }
+    }
+    private val saveNow = Runnable {
+        write(File(folder, "state.json"), JSONObject()
+            .put("schema", 1).put("space", space)
+            .put("spaces", JSONArray(spaces.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color) }))
+            .put("tabs", JSONArray(tabs.filter { !it.private }.map { JSONObject().put("id", it.id).put("space", it.spaceId).put("url", it.url ?: JSONObject.NULL).put("title", it.title).put("used", it.usedAt) }))
+            .put("current", JSONObject(current.toMap<String, Any>()))
+            .put("bookmarks", JSONArray(bookmarks.map { JSONObject().put("space", it.spaceId).put("url", it.url).put("title", it.title) }))
+            .put("settings", JSONObject().put("search", search).put("watchLimits", watchLimits).put("autoNext", autoNext).put("blockerOffered", blockerOffered))
+            .toString())
+        write(File(folder, "history.json"), JSONObject().put("visits", JSONArray(history.map { JSONObject().put("space", it.spaceId).put("url", it.url).put("title", it.title).put("at", it.at) })).toString())
+    }
+    fun save() { main.removeCallbacks(saveNow); main.postDelayed(saveNow, 800) }
+    fun saveAtOnce() { main.removeCallbacks(saveNow); saveNow.run() }
+    fun savePage(tab: Tab, state: String) { tab.saved = state; if (!tab.private) write(tabFile(tab), state) }
+    fun savedPage(tab: Tab): String? = tab.saved ?: if (tab.private) null else runCatching { String(AtomicFile(tabFile(tab)).readFully()) }.getOrNull()
+    private fun forgetPage(tab: Tab) { if (!tab.private) disk.execute { AtomicFile(tabFile(tab)).delete() } }
+
+    /* ---------- Spaces and tabs ---------- */
+    val here get() = spaces.firstOrNull { it.id == space } ?: spaces[0]
+    val tab get() = tabs.firstOrNull { it.id == current[space] && it.spaceId == space }
+    fun tabsOf(id: String) = tabs.filter { it.spaceId == id }
+    fun spaceName(id: String?) = spaces.firstOrNull { it.id == id }?.name
+
+    fun ensureTab() { if (tab == null) tabsOf(space).maxByOrNull { it.usedAt }?.let(::show) ?: open(null) }
+    fun open(url: String?, spaceId: String = space, private: Boolean = false, show: Boolean = true): Tab {
+        val fresh = Tab(newId(), spaceId, private)
+        tabs += fresh
+        if (url != null) fresh.go(url)
+        if (show) show(fresh)
+        save(); return fresh
+    }
+    fun show(next: Tab) {
+        val before = tab
+        space = next.spaceId; current[space] = next.id; next.usedAt = now()
+        if (before !== next) before?.rest()
+        sleepOthers(awake)
+        save(); screen?.showTab()
+    }
+    fun switch(id: String) {
+        if (id == space) return
+        tab?.rest(); space = id
+        tab?.let(::show) ?: ensureTab()
+    }
+    fun close(gone: Tab) {
+        val at = tabsOf(gone.spaceId).indexOf(gone); val shown = gone === tab
+        if (at < 0) return
+        gone.end(); tabs.remove(gone); forgetPage(gone)
+        gone.prompt?.let { back(it) }
+        if (current[gone.spaceId] == gone.id) current.remove(gone.spaceId)
+        if (shown) tabsOf(space).let { left -> if (left.isEmpty()) open(null) else show(left[(at - 1).coerceIn(0, left.lastIndex)]) }
+        save()
+    }
+    /** Lets every tab sleep but the open one and the last few. A sleeping tab uses no memory and comes back as it was. */
+    fun sleepOthers(keep: Int): Int {
+        val ready = tabs.filter { it !== tab && it.session != null && !it.playing && it.prompt == null }.sortedByDescending { it.usedAt }
+        return ready.drop(keep).onEach { it.sleep() }.size
+    }
+    fun addSpace(name: String): Space = Space(newId(), name.trim().take(40).ifEmpty { "Space" }, spaceColors[spaces.size % spaceColors.size]).also { spaces += it; save() }
+    /** Deletes a Space with its tabs, sign-ins and bookmarks. */
+    fun deleteSpace(gone: Space) {
+        if (spaces.size < 2) return
+        tabsOf(gone.id).forEach { it.end(); tabs.remove(it); forgetPage(it); it.prompt?.let(::back) }
+        spaces.remove(gone); current.remove(gone.id)
+        bookmarks.removeAll { it.spaceId == gone.id }; history.removeAll { it.spaceId == gone.id }
+        prompts.rows.filter { it.spaceId == gone.id }.forEach { prompts.edit(it.id, it.text, null) }
+        limits.forget(gone.id); queueChanged()
+        runtime.storageController.clearDataForSessionContext(gone.id)
+        if (space == gone.id) { space = spaces[0].id; tab?.let(::show) ?: ensureTab() }
+        save()
+    }
+    /** Signs a Space out everywhere and deletes what websites stored in it. */
+    fun clearSpace(id: String) {
+        tabsOf(id).forEach { it.sleep() }
+        runtime.storageController.clearDataForSessionContext(id)
+        if (id == space) screen?.showTab()
+    }
+
+    fun visited(tab: Tab, url: String) {
+        if (tab.private || !url.startsWith("http")) return
+        history.removeAll { it.spaceId == tab.spaceId && it.url == url }
+        history.add(0, Visit(tab.spaceId, url, tab.title, now()))
+        while (history.size > 2000) history.removeAt(history.lastIndex)
+        save()
+    }
+    fun bookmarked(url: String?) = bookmarks.firstOrNull { it.spaceId == space && it.url == url }
+    fun toggleBookmark(tab: Tab) {
+        val url = tab.url ?: return
+        val old = bookmarked(url)
+        if (old != null) bookmarks.remove(old) else bookmarks.add(Bookmark(space, url, tab.title.ifEmpty { hostOf(url) }))
+        save()
+    }
+
+    /* ---------- The prompts that wait ---------- */
+    fun queueChanged() {
+        write(File(folder, "prompts.json"), prompts.toJson().toString())
+        write(File(folder, "usage-limits.json"), limits.toJson().toString())
+        screen?.queueChanged()
+    }
+    private fun back(id: String) { if (prompts.rows.any { it.id == id && it.stage == Stage.opened }) { prompts.stage(id, Stage.waiting); queueChanged() } }
+    fun openPrompt(prompt: Prompt, spaceId: String = prompt.spaceId ?: space) {
+        tabs.firstOrNull { it.prompt == prompt.id }?.let { show(it); return }
+        switch(spaceId)
+        prompts.stage(prompt.id, Stage.opened)
+        val page = tab?.takeIf { it.url == null && !it.private } ?: open(null, spaceId)
+        page.prompt = prompt.id; page.filled = false
+        page.go("$CLAUDE/new"); show(page); queueChanged()
+    }
+    fun openNext(spaceId: String = space): Boolean { openPrompt(prompts.next(spaceId) ?: return false, spaceId); return true }
+
+    /* ---------- What the helper on claude.ai says ---------- */
+    private fun heard(tab: Tab, message: JSONObject, port: WebExtension.Port) {
+        val kind = message.optString("type")
+        when (kind) {
+            "limit" -> if (watchLimits && !tab.private && limits.reached(tab.spaceId, message.optString("message"), message.optLong("resetAtUnix").takeIf { it > 0 })) limitSeen(tab.spaceId)
+            "usage" -> if (watchLimits && !tab.private) {
+                if (limits.measured(tab.spaceId, Limits.meters(message.optJSONArray("meters")))) limitSeen(tab.spaceId) else queueChanged()
+            }
+        }
+        val prompt = prompts.rows.firstOrNull { it.id == tab.prompt && it.stage == Stage.opened } ?: return
+        fun say(text: String) { screen?.say(text) }
+        fun giveBack(text: String) { tab.prompt = null; back(prompt.id); say(text) }
+        when (kind) {
+            "ready" -> port.postMessage(JSONObject().put("type", if (tab.filled) "watch" else "fill").put("text", prompt.text))
+            "sign-in" -> say("Sign in to Claude here. LEVI fills in the prompt afterwards.")
+            "filled" -> { tab.filled = true; say("The prompt is filled in. Read it, then press Send yourself.") }
+            "not-filled" -> { tab.filled = true; screen?.copy(prompt.text); say("LEVI could not fill in the prompt. It is copied: hold Claude’s box and choose Paste.") }
+            "has-text" -> giveBack("Claude’s box already has text in it. The prompt is back in the list.")
+            "no-box" -> giveBack("No box to write in was found. The prompt is back in the list.")
+            "not-sent" -> giveBack("The prompt was not sent. It is back in the list.")
+            "sent" -> { tab.prompt = null; prompts.stage(prompt.id, Stage.sent); queueChanged() }
+        }
+    }
+    private fun limitSeen(spaceId: String) {
+        queueChanged()
+        val limit = limits.of(spaceId) ?: return
+        LimitAlarm.set(app, limit.end, spaceId)
+        screen?.say("Claude’s limit is reached in ${spaceName(spaceId)}." + (limit.resetAt?.let { " Ready again in ${timeLeft(it)}." } ?: ""))
+        screen?.askForNotifications()
+    }
+    fun limitOver(spaceId: String, told: Boolean) {
+        if (limits.of(spaceId) == null) return
+        limits.end(spaceId); queueChanged()
+        val name = spaceName(spaceId)
+        if (!told || name == null) return
+        // With LEVI in front, the prompt can open at once; otherwise the notification waits for a tap.
+        val next = prompts.next(spaceId) != null
+        if (screen?.visible != true) LimitAlarm.notify(app, spaceId, name, next)
+        else if (autoNext && next) openNext(spaceId)
+        else screen?.say("Claude is ready again in $name.")
+    }
+    private fun endLimits() = limits.over().forEach { limitOver(it.spaceId, true) }
+
+    /* ---------- Extensions: the helper, and uBlock Origin ---------- */
+    private fun setUpExtensions() {
+        val extensions = runtime.webExtensionController
+        // Only what was chosen in LEVI is installed; a website cannot start this.
+        extensions.promptDelegate = object : WebExtensionController.PromptDelegate {
+            override fun onInstallPromptRequest(extension: WebExtension, permissions: Array<String>, origins: Array<String>, data: Array<String>): GeckoResult<WebExtension.PermissionPromptResponse>? =
+                GeckoResult.fromValue(WebExtension.PermissionPromptResponse(blockerBusy && extension.id == BLOCKER, false, false))
+        }
+        extensions.ensureBuiltIn("resource://android/assets/levi/", "levi@levi.browser").accept({ found ->
+            helper = found
+            found?.setMessageDelegate(object : WebExtension.MessageDelegate {
+                override fun onConnect(port: WebExtension.Port) {
+                    memoryPort = port
+                    port.setDelegate(object : WebExtension.PortDelegate {
+                        override fun onPortMessage(message: Any, port: WebExtension.Port) { measured(message as? JSONObject) }
+                        override fun onDisconnect(port: WebExtension.Port) { if (memoryPort === port) memoryPort = null }
+                    })
+                }
+            }, "levi")
+            tabs.forEach { it.listen() }
+        }, { Log.e("LEVI", "helper", it) })
+        extensions.list().accept({ list ->
+            blocker = list?.firstOrNull { it.id == BLOCKER }; screen?.refresh()
+            blocker?.let { old -> extensions.update(old).accept({ fresh -> if (fresh != null) blocker = fresh }, { }) }
+        }, { })
+    }
+    fun listenTo(tab: Tab) {
+        val session = tab.session ?: return; val extension = helper ?: return
+        session.webExtensionController.setMessageDelegate(extension, object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                if (!isClaude(port.sender.url, CLAUDE) || !port.sender.isTopLevel) { port.disconnect(); return }
+                port.setDelegate(object : WebExtension.PortDelegate {
+                    override fun onPortMessage(message: Any, port: WebExtension.Port) { (message as? JSONObject)?.let { heard(tab, it, port) } }
+                })
+            }
+        }, "levi")
+    }
+    val blocking get() = blocker?.metaData?.enabled == true
+    fun setBlocking(on: Boolean, done: (String?) -> Unit) {
+        val extensions = runtime.webExtensionController; val found = blocker
+        if (blockerBusy) return
+        blockerBusy = true; blockerOffered = true; save()
+        val work = when {
+            found == null -> extensions.install(BLOCKER_FILE)
+            on -> extensions.enable(found, WebExtensionController.EnableSource.USER)
+            else -> extensions.disable(found, WebExtensionController.EnableSource.USER)
+        }
+        work.accept({ blocker = it; blockerBusy = false; done(null); tab?.session?.reload() },
+            { Log.e("LEVI", "blocker", it); blockerBusy = false; done("The ad blocker could not be added. Check the connection and try again.") })
+    }
+
+    /* ---------- Memory and storage ---------- */
+    private fun contextName(id: String) = "gvctx" + java.math.BigInteger(id.toByteArray()).toString(16)
+    private fun measured(answer: JSONObject?) {
+        val rows = answer?.optJSONArray("processes")?.rows { row ->
+            EngineProcess(row.optString("type"), row.optLong("memory"), row.optJSONArray("pages").rows { EnginePage(it.optString("url"), it.optString("space")) })
+        }
+        if (rows == null) Log.w("LEVI", "memory: ${answer?.optString("problem")}")
+        val waiting = memoryWaiting; memoryWaiting = ArrayList(); waiting.forEach { it(rows) }
+    }
+    fun measure(done: (MemoryUse?) -> Unit) {
+        val port = memoryPort ?: return done(null)
+        memoryWaiting += { rows -> done(rows?.let { found -> memoryOfTabs(found, tabs.filter { it.session != null && it.url != null }.map { Triple(it.id, it.url, contextName(it.spaceId)) }) }) }
+        port.postMessage(JSONObject().put("type", "memory"))
+    }
+    /** What websites keep on this phone: by Space, and the cache that all Spaces share. */
+    fun storage(done: (Map<String, Long>, Long) -> Unit) {
+        val names = spaces.associate { contextName(it.id) to it.id }
+        Thread {
+            fun size(file: File): Long = file.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+            val sizes = HashMap<String, Long>()
+            File(app.filesDir, "mozilla").walkTopDown().maxDepth(5).filter { it.isDirectory && it.name.contains("geckoViewUserContextId=") }.forEach { site ->
+                val found = names[site.name.substringAfter("geckoViewUserContextId=").substringBefore('&').substringBefore('^')] ?: return@forEach
+                sizes[found] = (sizes[found] ?: 0) + size(site)
+            }
+            val cache = size(app.cacheDir)
+            main.post { done(sizes, cache) }
+        }.start()
+    }
+}

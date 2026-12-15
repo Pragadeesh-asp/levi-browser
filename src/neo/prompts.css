@@ -1,0 +1,38 @@
+/* Prompts that wait and Claude's limits. */
+.prompts-panel .tools-scroll { display: grid; gap: 18px; padding: 16px; }
+.prompts-panel .tools-head .icon-button { margin-left: auto; }
+.prompts-panel h3 { margin: 0; font: 750 16px/1.2 var(--font-display); }
+.prompts-panel p { margin: 0; font-size: 14px; line-height: 1.5; }
+#limit-rows { display: grid; gap: 10px; }
+.limit-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 14px; padding: 11px 13px; border: var(--line) solid var(--edge); border-radius: 12px; background: var(--solid); }
+.limit-row strong { font: 800 15px/1.2 var(--font-display); }
+.limit-row p { grid-column: 1; color: var(--muted); }
+.limit-row .neo-btn { grid-column: 2; grid-row: 1 / span 2; }
+.limit-row.is-reached { background: var(--c3); color: #121212; }
+.limit-row.is-reached p { color: #121212; }
+.limit-meter { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.limit-meter progress { width: 100%; height: 12px; border: 2px solid var(--edge); border-radius: 999px; background: var(--panel-bg); overflow: hidden; appearance: none; }
+.limit-meter progress::-webkit-progress-bar { background: transparent; }
+.limit-meter progress::-webkit-progress-value { background: var(--space-fill); }
+#prompt-text { display: block; width: 100%; min-height: 76px; padding: 10px 12px; border: var(--line) solid var(--edge); border-radius: 12px; background: var(--solid); color: var(--ink); font: 500 15px/1.45 var(--font-body); resize: vertical; }
+#prompt-text::placeholder { color: var(--muted); opacity: 1; }
+.prompt-add { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.prompt-add label { display: flex; align-items: center; gap: 8px; margin-right: auto; font: 700 14px/1 var(--font-body); }
+.prompt-add select { height: 36px; max-width: 220px; padding: 0 10px; border: var(--line) solid var(--edge); border-radius: 11px; background: var(--solid); color: var(--ink); font: 600 14px/1 var(--font-body); }
+.prompts-panel .prompts-problem:not(:empty) { margin-top: 10px; color: var(--danger); font-weight: 700; }
+.prompts-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 16px; }
+.prompts-panel ol { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.prompts-panel li { padding: 11px 13px; border: 2px solid var(--edge); border-radius: 12px; background: var(--solid); }
+.prompts-panel li p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompts-panel li > div, .prompts-panel li > div > div { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.prompts-panel li > div { justify-content: space-between; margin-top: 9px; }
+.prompts-panel li .neo-btn { min-height: 32px; padding: 0 11px; font-size: 13px; }
+.prompt-space { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font: 700 13px/1.2 var(--font-body); }
+.prompt-space::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--edge); border-radius: 50%; background: var(--dot, transparent); }
+.prompts-panel summary { margin-top: 14px; font: 700 14px/1.4 var(--font-body); cursor: pointer; }
+#prompts-clear { margin-top: 10px; }
+.prompts-options p { margin-top: 8px; color: var(--muted); }
+.prompts-options .neo-btn { margin-left: 6px; }
+.limit-chip { flex: none; height: 30px; margin-right: 10px; padding: 0 13px; border: var(--line) solid var(--edge); border-radius: 999px; background: var(--c3); color: #121212; font: 800 13px/1 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-app-region: no-drag; }
+.limit-chip[hidden] { display: none; }
+.limit-chip:hover { background: #121212; color: #FFFFFF; }

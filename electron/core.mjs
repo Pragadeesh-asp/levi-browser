@@ -191,7 +191,7 @@ async function replaceFile(file, value) {
     try { await rename(temp, file); return }
     catch (error) {
       // Antivirus and indexers hold a new file open for a moment.
-      if (attempt >= 6 || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) { await rm(temp, { force: true }); throw error }
+      if (attempt >= 6 || !['EPERM', 'EACCES', 'EBUSY', 'UNKNOWN'].includes(error?.code)) { await rm(temp, { force: true }); throw error }
       await new Promise(done => setTimeout(done, 25 * 2 ** attempt))
     }
   }

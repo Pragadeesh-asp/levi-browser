@@ -9,7 +9,7 @@ import type { BrowserProfile } from './profile-management'
 
 type Front = { id: string; title: string | null; currentUrl: string | null; error: string | null; video?: boolean; side: 'left' | 'right' | null; page?: 'home' | 'ai' | null }
 type OpenTab = { profileId: string; profileName: string; accent: string; tabId: string; title: string; url: string; active: boolean }
-type Settings = { settings: Record<string, boolean>; sleepMinutes: number; floatOnSwitch: boolean; blockScams: boolean }
+type Settings = { settings: Record<string, boolean>; sleepMinutes: number; floatOnSwitch: boolean; blockScams: boolean; showUsage: boolean }
 export type Row = { group: string; title: string; detail?: string; words?: string; keys?: string; state?: string; mark?: string; fill?: string; first?: boolean; run: () => unknown }
 type Host = {
   root: HTMLElement; profileId: string; privateMode: boolean
@@ -90,7 +90,7 @@ export function installCommandBar(host: Host) {
     )
     if (!host.privateMode) result.push({ group, title: 'Search suggestions while typing', words: 'address bar autocomplete', state: onOff(host.suggestions()), run: () => { const on = !host.suggestions(); host.setSuggestions(on); host.showMessage(`Search suggestions are ${on ? 'on' : 'off'}.`) } })
     if (settings) {
-      const { settings: privacy, sleepMinutes, floatOnSwitch, blockScams } = settings
+      const { settings: privacy, sleepMinutes, floatOnSwitch, blockScams, showUsage } = settings
       const toggles: [string, string, string][] = [
         ['blockTrackers', 'Block ads and trackers', 'privacy'], ['blockThirdPartyCookies', 'Block third-party cookies', 'privacy'],
         ['blockPopups', 'Block pop-up windows', 'privacy popups'], ['answerBanners', 'Decline cookie banners', 'privacy consent'],
@@ -102,6 +102,7 @@ export function installCommandBar(host: Host) {
       }
       const preference = (key: string, value: unknown, text: string) => () => say(send('browser_set_preference', { key, value }), text)
       result.push(
+        { group, title: 'Show memory and storage', words: 'ram usage performance task manager disk', state: onOff(showUsage), run: preference('showUsage', !showUsage, `Memory and storage: ${onOff(!showUsage).toLowerCase()}.`) },
         { group, title: 'Warn before scam sites', words: 'security phishing', state: onOff(blockScams), run: preference('blockScams', !blockScams, `Scam warnings: ${onOff(!blockScams).toLowerCase()}.`) },
         { group, title: 'Float videos when I switch tabs', words: 'picture in picture', state: onOff(floatOnSwitch), run: preference('floatOnSwitch', !floatOnSwitch, `Floating videos: ${onOff(!floatOnSwitch).toLowerCase()}.`) },
         ...[0, 5, 15, 30, 60, 120].map(minutes => ({

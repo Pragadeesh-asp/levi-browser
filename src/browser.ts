@@ -10,6 +10,8 @@ import { createAddressDialog } from './address-dialog'
 import { installCommandBar, type Row } from './command-bar'
 import { installCalm } from './calm-ui'
 import { installToolsMenu } from './tools-menu'
+import { installUsage } from './usage'
+import { installPrompts } from './prompts-ui'
 import './page-browser.css'
 
 type NavigationState = {
@@ -180,6 +182,7 @@ root.innerHTML = `
 `
 root.before(backdrop())
 root.querySelector('.tab-strip')!.append(windowControls())
+const usage = installUsage({ strip: root.querySelector('.tab-strip')!, tabs: root.querySelector('#tabs')!, profileId })
 root.querySelector('#theme-panel')!.append(themeSettings())
 edgeResize()
 
@@ -311,7 +314,7 @@ const showMessage = toaster()
 browserTools = installBrowserTools(
   root, profileId, setOverlay, showMessage,
   () => tabsState?.tabs.find(tab => tab.id === tabsState?.activeTabId)?.currentUrl ?? null,
-  () => { setLibrary(false); setCommandBar(false); setProfileMenu(false); setThemePanel(false); setEngineMenu(false); calmUi.close() },
+  () => { setLibrary(false); setCommandBar(false); setProfileMenu(false); setThemePanel(false); setEngineMenu(false); calmUi.close(); promptsUi.close() },
 )
 
 /* ---------- Names and addresses of bookmarks and side panel sites ---------- */
@@ -331,7 +334,8 @@ async function bookmarksChanged() {
 }
 const pageViews = installPageViews(root, profileId, showMessage, addressDialog, closePanels)
 const calmUi = installCalm({ root, profileId, showMessage, setOverlay, closePanels, front: () => frontTab() ?? null })
-toolsMenu = installToolsMenu({ root, profileId, setOverlay, showMessage, closePanels, find: () => void openFind(), importBookmarks: () => { setLibrary(true, 'bookmarks'); bookmarkImport.open() } })
+toolsMenu = installToolsMenu({ root, profileId, setOverlay, showMessage, closePanels, find: () => void openFind(), usageOn: usage.on, importBookmarks: () => { setLibrary(true, 'bookmarks'); bookmarkImport.open() } })
+const promptsUi = installPrompts({ root, profileId, privateMode, showMessage, setOverlay, closePanels })
 
 /* ---------- Load bar in the Space colour ----------
  * WebView2 reports only "loading" and "done", so the bar creeps towards 90% while a page
@@ -482,7 +486,7 @@ function renderTabs(state: TabsState) {
     if (group) item.style.setProperty('--group', group.colour)
     if (tab.id === state.activeTabId) activeItem = item
     item.dataset.tabId = tab.id
-    item.title = tab.pinned && tab.title ? `${tab.title}\n${tab.currentUrl ?? ''}` : tab.sleeping ? `Sleeping to save memory. Click to wake it.\n${tab.currentUrl}` : tab.currentUrl ?? (tab.page === 'ai' ? 'LEVI AI' : 'New tab')
+    if (!usage.on()) item.title = tab.pinned && tab.title ? `${tab.title}\n${tab.currentUrl ?? ''}` : tab.sleeping ? `Sleeping to save memory. Click to wake it.\n${tab.currentUrl}` : tab.currentUrl ?? (tab.page === 'ai' ? 'LEVI AI' : 'New tab')
     item.addEventListener('contextmenu', event => {
       event.preventDefault()
       void invoke('browser_tab_menu', { profileId, tabId: tab.id }).catch(error => showMessage(String(error)))
@@ -531,6 +535,7 @@ function renderTabs(state: TabsState) {
     tabsElement.append(item)
   }
   tabsElement.scrollTop = scrolled
+  usage.tabsPainted()
   if (naming && groupName.isConnected) groupName.focus()
   activeItem?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
@@ -591,7 +596,7 @@ async function refresh() {
 }
 
 /** A page is drawn above the toolbar's panels, so starting one closes them. */
-function closePanels() { setLibrary(false); setCommandBar(false); setProfileMenu(false); setThemePanel(false); setEngineMenu(false); setSuggest(false); calmUi.close(); toolsMenu?.close(); browserTools?.closeAll() }
+function closePanels() { setLibrary(false); setCommandBar(false); setProfileMenu(false); setThemePanel(false); setEngineMenu(false); setSuggest(false); calmUi.close(); promptsUi.close(); toolsMenu?.close(); browserTools?.closeAll() }
 async function newTab() {
   closePanels()
   try { await invoke('browser_new_tab', { profileId }) } catch (error) { showMessage(String(error)) }
@@ -1139,7 +1144,7 @@ const commandBar = installCommandBar({
   front: () => frontTab() ?? null, tabs: () => tabsState?.tabs ?? [], profiles: () => profilesCache, bookmarkUrl: () => bookmarkUrl,
   find: () => void openFind(), closeTab: () => { const tabId = activeTabId(); if (tabId) closeTabAnimated(tabId) },
   engines, engine: () => searchEngine.value, setEngine: template => { searchEngine.value = template; localStorage.setItem(searchKey, template); paintEngine() },
-  more: () => [...calmUi.rows(), ...tabActions()],
+  more: () => [...calmUi.rows(), ...promptsUi.rows(), ...tabActions()],
   suggestions: () => suggestOnline, setSuggestions: on => { suggestOnline = on; localStorage.setItem(suggestKey, on ? 'on' : 'off') },
 })
 function setCommandBar(open: boolean) { commandBar.set(open) }

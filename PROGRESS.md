@@ -307,3 +307,20 @@ Follow [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Stage and review a mileston
 - Bookmarks: import from Chromium browsers or a file, and export (`electron/import.mjs`).
 - Updates: `electron/updates.mjs`, from the GitHub releases of this repository.
 - Google and protected video: a Microsoft Edge window that belongs to the Space (`electron/edge-window.mjs`).
+
+## Version 0.2.1: newer engine, memory and storage (2026-12-15)
+
+- Electron 45.7.0, with fixes from Chromium and V8.
+- Memory and storage, off by default (Tools): figures in the tab bar, a card for the tab under the mouse (`usage.html`, a see-through view above the page), and lines on the Spaces page. `electron/usage.mjs`, `usage-sums.mjs`, `src/usage.ts`, `src/usage-card.ts`. A process that several tabs share is split between them.
+- A first download of the ad lists that fails is tried again after a minute.
+- YouTube no longer freezes for seconds while ads are blocked: the scripts of a page now share one store (`pageScript` in `electron/filters.mjs`). Before, each wrapped the one before it and the work doubled eight times.
+- LEVI no longer freezes behind an error box when a server hangs up during one of its own downloads. These now use the page engine's network, in a session of their own.
+
+## Version 0.3.0: prompts, limits, and LEVI for Android (2026-12-15)
+
+- Prompts that wait (`electron/prompts.mjs`, `electron/queue.mjs`, `src/prompts-ui.ts`): a list under Tools. LEVI opens claude.ai in the right Space, fills in the next prompt and stops; the person presses Send. Its state (waiting, opened, sent) follows the page.
+- Claude's limits (`electron/limits.mjs`, `electron/page/claude.mjs`): the notice on open claude.ai pages and the usage page give the time a limit ends. A chip in the tab bar counts down, and a notification says when Claude is ready again.
+- Works alone or with LEVI Command Center: both read and change the same files in `%LOCALAPPDATA%\LEVI\ecosystem`, one at a time.
+- Fixed: with LEVI already running, "Open in Space" from Command Center opened the Space picker, because Chromium reorders the arguments of a second start.
+- Android app in `android/`: Spaces, tabs that sleep, memory per tab, storage per Space, ad blocking with uBlock Origin, and the same prompts and limits, on that phone only.
+- Tested against a stand-in for claude.ai with the same kind of editor. Not tested on the real, signed-in site, where the wording of a notice may differ.

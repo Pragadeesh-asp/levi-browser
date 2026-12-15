@@ -1,0 +1,20 @@
+/* The card with a tab's memory and storage. Its window is see-through and as tall as the card. */
+html, body.usage-float { height: auto; margin: 0; background: transparent !important; overflow: hidden; }
+#usage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 6px 6px 0; padding: 12px 14px; border: var(--line) solid var(--edge); border-radius: 14px; background: var(--solid); color: var(--ink); box-shadow: 4px 4px 0 var(--shadow-c); font: 500 14px/1.4 var(--font-body); opacity: 0; transform: translateY(-4px); transition: opacity .15s, transform .15s; }
+#usage.is-shown { opacity: 1; transform: none; }
+[data-motion="off"] #usage { transition: none; }
+@media (prefers-reduced-motion: reduce) { #usage { transition: none; } }
+.usage-head { display: grid; min-width: 0; }
+.usage-head strong, .usage-head small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-head strong { font: 800 15px/1.3 var(--font-display); }
+.usage-head small, .usage-note { color: var(--muted); font-size: 13px; }
+.usage-note { margin: 0; }
+.usage-figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
+.usage-figures div { padding: 7px 10px; border: 2px solid var(--edge); border-radius: 10px; }
+.usage-figures div:first-child { background: var(--space-fill); color: #121212; }
+.usage-figures dt { font-size: 13px; font-weight: 600; }
+.usage-figures dd { margin: 0; font: 800 17px/1.25 var(--font-display); white-space: nowrap; }
+.usage-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.usage-top li { display: flex; gap: 10px; }
+.usage-top span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-top b { flex: none; font-weight: 700; }

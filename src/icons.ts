@@ -40,6 +40,8 @@ const shapes = {
   place: '<path d="M10 17s5.500-5 5.500-9a5.500 5.500 0 0 0-11 0c0 4 5.500 9 5.500 9Z"/><circle cx="10" cy="8" r="1.800"/>',
   play: '<rect x="2.500" y="4.500" width="15" height="11" rx="2"/><path d="M8.500 7.500v5l4-2.500z" fill="currentColor"/>',
   window: '<rect x="2.500" y="4" width="15" height="12" rx="2"/><path d="M2.500 7.800h15M5.500 5.900h.1M8 5.900h.1"/>',
+  meter: '<path d="M3.500 14.500a6.500 6.500 0 1 1 13 0M10 14.500l3-4.500"/><circle cx="10" cy="14.500" r="1.200" fill="currentColor"/>',
+  list: '<path d="M8.500 5.500H16M8.500 10H16M8.500 14.500H16"/><path d="m3.500 5.500 1 1 1.700-2M3.500 10l1 1 1.700-2M4 14.500h1.800"/>',
   check: '<path d="m5 10.500 3.300 3.300L15 7"/>',
 } as const
 

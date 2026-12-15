@@ -24,6 +24,7 @@ export default defineConfig({
         pick: resolve(projectRoot, 'pick.html'),
         ask: resolve(projectRoot, 'ask.html'),
         fill: resolve(projectRoot, 'fill.html'),
+        usage: resolve(projectRoot, 'usage.html'),
         passwords: resolve(projectRoot, 'passwords.html'),
         browserProfile: resolve(projectRoot, 'browser-profile.html'),
       },

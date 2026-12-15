@@ -5,6 +5,7 @@ import { Env, evaluatePreprocessor } from './filter-env.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { Script } from 'node:vm'
 
 const ublock = 'https://ublockorigin.github.io/uAssets/filters'
 export const filterLists = [
@@ -25,6 +26,28 @@ export function forThisBrowser(text) {
     if (line === '!#endif') { open.pop(); return false }
     return open.every(Boolean)
   }).join('\n')
+}
+
+const ownStore = /^\s*if \(typeof scriptletGlobals === 'undefined'\) \{ var scriptletGlobals = \{\}; \};?/
+const readable = new Map()
+function canRun(script) {
+  if (!readable.has(script)) {
+    if (readable.size > 2000) readable.clear()
+    let fine = true
+    try { new Script(`(() => { ${script}\n })`) } catch { fine = false }
+    readable.set(script, fine)
+  }
+  return readable.get(script)
+}
+/**
+ * One script out of all those a page needs. They keep the browser's untouched functions in
+ * `scriptletGlobals`, which has to be shared: with a store of its own, each script would take the
+ * functions the one before it had already wrapped, and the work would double with every script.
+ * On YouTube that froze the page for seconds. One that can't be read is left out, not all of them.
+ */
+export function pageScript(scripts) {
+  const parts = [...new Set(scripts)].map(script => script.replace(ownStore, '')).filter(canRun)
+  return parts.length ? `(() => { const scriptletGlobals = {};\n${parts.map(script => `(() => { try { ${script}\n } catch {} })();`).join('\n')}\n})()` : ''
 }
 
 /** host: { folder, fetch, agent, compile } — `compile` gets the texts and returns the engine's bytes. */
@@ -52,10 +75,10 @@ export function createFilterStore({ folder, fetch, agent, compile }) {
     await mkdir(folder, { recursive: true })
     const marks = JSON.parse(await readFile(marksFile, 'utf8').catch(() => '{}'))
     const results = await Promise.all([...filterLists, scriptletFile].map(url => download(url, marks, url === scriptletFile ? 1000 : 100)
-      .catch(async error => ({ url, text: await readFile(join(folder, name(url)), 'utf8').catch(() => null), changed: false, failed: error.message }))))
+      .catch(async error => ({ url, text: await readFile(join(folder, name(url)), 'utf8').catch(() => null), changed: false, failed: error.cause?.code ?? error.message }))))
     const failed = results.filter(item => item.failed), lists = results.filter(item => item.url !== scriptletFile && item.text !== null)
     // A list that is gone is left out; without the main one there is nothing worth using.
-    if (!lists.some(item => item.url === filterLists[0])) throw new Error('The ad lists could not be downloaded.')
+    if (!lists.some(item => item.url === filterLists[0])) throw new Error(`The ad lists could not be downloaded. (${failed[0]?.failed ?? 'no answer'})`)
     const bytes = needed || results.some(item => item.changed)
       ? await compile({ lists: lists.map(item => item.text), scriptlets: results.find(item => item.url === scriptletFile).text }) : null
     await writeFile(marksFile, JSON.stringify(marks))

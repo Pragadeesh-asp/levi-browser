@@ -25,6 +25,7 @@ body { overflow: hidden; }
 .space-open:active .space-square { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--shadow-c); }
 .space-name { max-width: 100%; overflow: hidden; font: 800 16px/1.25 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
 .space-live { position: absolute; right: 8px; top: 8px; width: 14px; height: 14px; border: 2px solid #121212; border-radius: 50%; background: #FFFFFF; }
+.space-uses { color: var(--muted); font: 600 13px/1.35 var(--font-body); white-space: pre-line; }
 .space-edit { height: 32px; padding: 0 12px; }
 .space-edit .icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .is-new .space-square { border-style: dashed; background: var(--glass); box-shadow: none; }

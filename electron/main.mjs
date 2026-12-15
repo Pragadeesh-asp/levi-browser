@@ -17,10 +17,12 @@ import { pageLayout, peekLayout, tabColumn } from './layout.mjs'
 import { createOrganiser, tidyChoices } from './organise.mjs'
 import { createAsk } from './ask.mjs'
 import { createPasswords } from './passwords.mjs'
+import { createUsage } from './usage.mjs'
+import { createPrompts } from './prompts.mjs'
 import { cleanHost, engineEntry, historyMove, outsideLink } from './tabs.mjs'
 import { allPages, createViews, emptyPanel, isShown, shownTabs } from './views.mjs'
 import { parse as parseHost } from 'tldts'
-import { createFilterStore } from './filters.mjs'
+import { createFilterStore, pageScript } from './filters.mjs'
 import { bookmarkSources, mergeBookmarks, readBookmarkFile, writeBookmarkFile } from './import.mjs'
 import { createUpdates, releasePage } from './updates.mjs'
 import { afterGoogle, forgetEdgeWindow, openEdgeWindow } from './edge-window.mjs'
@@ -72,6 +74,8 @@ let ai = null
 let views = null
 let ask = null
 let passwords = null
+let usage = null
+let prompts = null
 let organiser = null
 let calm = null
 let scamHosts = new Set()
@@ -141,6 +145,9 @@ async function initializeSettings() {
   adsUpdatedAt = Date.parse(appSettings.filterUpdatedAt) || 0
   if (typeof appSettings.autoGroup !== 'boolean') appSettings.autoGroup = true
   if (typeof appSettings.verticalTabs !== 'boolean') appSettings.verticalTabs = false
+  if (typeof appSettings.showUsage !== 'boolean') appSettings.showUsage = false
+  if (typeof appSettings.watchLimits !== 'boolean') appSettings.watchLimits = true
+  if (typeof appSettings.promptsAuto !== 'boolean') appSettings.promptsAuto = false
   if (!tidyChoices.includes(appSettings.tidyHours)) appSettings.tidyHours = 72
   await writeJsonAtomic(join(dataRoot, 'settings.json'), appSettings)
 }
@@ -287,7 +294,11 @@ async function updateFilterLists(byHand = true) {
 async function refreshAds() {
   if (Date.now() - adsUpdatedAt < 6 * 3_600_000 || Date.now() - adsTryAt < 1_800_000) return
   adsTryAt = Date.now()
-  await updateFilterLists(false)
+  try { await updateFilterLists(false) } catch (error) {
+    // A first start without its lists blocks little, so it asks again soon instead of in half an hour.
+    if (!filterEngine?.config.loadCosmeticFilters) { adsTryAt = 0; setTimeout(() => void refreshAds().catch(() => undefined), 60_000).unref() }
+    throw error
+  }
 }
 const adsBlocked = (ctx, host) => ctx.privacy.settings.blockTrackers !== false && ctx.privacy.sites[host]?.ads !== false
 /** What the lists say about hiding ads on the page that asks. */
@@ -295,7 +306,7 @@ function adRules(event, found) {
   const owner = contentOwners.get(event.sender.id), frame = event.senderFrame, url = safeHttpUrl(frame?.url)
   if (!owner || !url || !filterEngine?.config.loadCosmeticFilters || !adsBlocked(owner.ctx, hostKey(frame.top?.url ?? url))) return null
   const { hostname, domain } = parseHost(url), page = { url, hostname: hostname ?? '', domain: domain ?? '' }
-  if (!found) { const { scripts, styles } = filterEngine.getCosmeticsFilters({ ...page, getRulesFromDOM: false }); return { scripts, styles } }
+  if (!found) { const { scripts, styles } = filterEngine.getCosmeticsFilters({ ...page, getRulesFromDOM: false }); return { script: pageScript(scripts), styles } }
   const names = list => (Array.isArray(list) ? list : []).filter(item => typeof item === 'string' && item.length < 2000).slice(0, 5000)
   return filterEngine.getCosmeticsFilters({ ...page, classes: names(found.classes), ids: names(found.ids), hrefs: names(found.hrefs), getBaseRules: false, getInjectionRules: false, getExtendedRules: false, getRulesFromHostname: false }).styles
 }
@@ -908,7 +919,7 @@ function createWindow(profileId = null, privateMode = false, privacyState = null
   if (!picker && !privateMode) for (const name of ['resize', 'move', 'maximize', 'unmaximize', 'close']) win.on(name, () => keepPlace(win, profileId, name === 'close'))
   win.on('enter-full-screen', () => updatePageBounds(ctx))
   win.on('leave-full-screen', () => updatePageBounds(ctx))
-  for (const name of ['move', 'resize', 'minimize']) win.on(name, () => passwords.away(ctx))
+  for (const name of ['move', 'resize', 'minimize']) win.on(name, () => { passwords.away(ctx); usage.hide(ctx) })
   win.webContents.on('focus', () => passwords.away(ctx))
   win.on('maximize', () => { updatePageBounds(ctx); win.webContents.send('levi:window:resized', true) })
   win.on('unmaximize', () => { updatePageBounds(ctx); win.webContents.send('levi:window:resized', false) })
@@ -934,7 +945,7 @@ async function disposeContext(ctx) {
   if (ctx.closed) return
   ctx.closed = true
   chromeContexts.delete(ctx.chromeId)
-  ai.dispose(ctx); passwords.dispose(ctx)
+  ai.dispose(ctx); passwords.dispose(ctx); usage.dispose(ctx)
   contexts.delete(ctx)
   if (ctx.profileId && !ctx.private && regularWindows.get(ctx.profileId) === ctx) regularWindows.delete(ctx.profileId)
   for (const tab of allPages(ctx)) {
@@ -1942,12 +1953,13 @@ const saveSettings = () => writeJsonAtomic(join(dataRoot, 'settings.json'), appS
 async function setPreference(key, value) {
   if (key === 'sleepMinutes' && sleepChoices.includes(value)) appSettings.sleepMinutes = value
   else if (key === 'tidyHours' && tidyChoices.includes(value)) appSettings.tidyHours = value
-  else if (['floatOnSwitch', 'blockScams', 'blockAdult', 'gestures', 'autoGroup', 'verticalTabs'].includes(key) && typeof value === 'boolean') appSettings[key] = value
+  else if (['floatOnSwitch', 'blockScams', 'blockAdult', 'gestures', 'autoGroup', 'verticalTabs', 'showUsage'].includes(key) && typeof value === 'boolean') appSettings[key] = value
   else throw new Error('Unknown setting.')
   if (key === 'blockAdult') void refreshAdultSites().catch(() => undefined)
   if (key === 'blockScams') void refreshScamSites().catch(() => undefined)
   await saveSettings()
   if (key === 'verticalTabs') for (const ctx of contexts) if (ctx.profileId) { updatePageBounds(ctx); emitTabs(ctx) }
+  if (key === 'showUsage') usage.settle()
   broadcast('browser:privacy-changed', {})
 }
 
@@ -2003,7 +2015,7 @@ async function setJavascriptForContext(ctx, tab) {
   }
 }
 
-async function saveProfiles() { await writeJsonAtomic(profilesFile, profiles); broadcast('browser:profiles-changed', profiles) }
+async function saveProfiles() { await writeJsonAtomic(profilesFile, profiles); broadcast('browser:profiles-changed', profiles); void prompts.spacesChanged() }
 
 function ensureArray(value) { return Array.isArray(value) ? value : [] }
 function currentUrl(ctx) { return tabAddress(activeTab(ctx)) }
@@ -2033,7 +2045,7 @@ async function privacySnapshot(ctx, args) {
     blockAdult: appSettings.blockAdult, adultSites: adultHosts.size, gestures: appSettings.gestures,
     blockScams: appSettings.blockScams, scamUpdatedAt: appSettings.scamUpdatedAt ?? null, scamSites: scamHosts.size,
     sleepMinutes: appSettings.sleepMinutes, floatOnSwitch: appSettings.floatOnSwitch,
-    tidyHours: appSettings.tidyHours, autoGroup: appSettings.autoGroup, verticalTabs: appSettings.verticalTabs,
+    tidyHours: appSettings.tidyHours, autoGroup: appSettings.autoGroup, verticalTabs: appSettings.verticalTabs, showUsage: appSettings.showUsage,
   }
 }
 
@@ -2393,6 +2405,8 @@ function registerIpc() {
       case 'browser_pick': return await organiser.pickCommand(ctx, args)
       case 'browser_import': return await importCommand(ctx, args)
       case 'browser_update': return await updateCommand(args)
+      case 'browser_usage': if (ctx.profileId) needProfile(ctx, args.profileId); return await usage.command(ctx, args)
+      case 'browser_prompts': return await prompts.command(needProfile(ctx, args.profileId), args)
       case 'browser_google': { const owner = needProfile(ctx, args.profileId); await edgeWindow(owner, 'https://www.google.com/'); return null }
       case 'browser_default': return await defaultBrowser(args.action)
       case 'browser_calm': { const owner = needProfile(ctx, args.profileId); return await calm.command(owner, activeTab(owner), args) }
@@ -2498,12 +2512,15 @@ function registerIpc() {
 }
 
 function launchRequest(argv) {
-  let space = null, rawUrl = null
+  let space = null, rawUrl = null, prompt = null
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--space') space = argv[++i] ?? null
     else if (argv[i] === '--open') rawUrl = argv[++i] ?? null
+    else if (argv[i] === '--prompt') prompt = argv[++i] ?? null
   }
-  if (!validProfileId(space) || !rawUrl || !profileById(space)) return null
+  if (!validProfileId(space) || !profileById(space)) return null
+  if (/^[a-z0-9-]{8,64}$/.test(prompt ?? '')) return { space, prompt }
+  if (!rawUrl) return null
   try { return { space, url: resolveAddress(rawUrl) } } catch { return null }
 }
 
@@ -2521,6 +2538,11 @@ async function handleLaunchArgs(argv) {
     const link = outsideLink(argv, safeHttpUrl) ?? argv.map(localFile).find(file => file && existsSync(fileURLToPath(file)))
     if (link) await organiser.openOutside(link)
     return Boolean(link)
+  }
+  if (request.prompt) {
+    // LEVI Command Center names a prompt of the shared list; its text never travels on the command line.
+    await prompts.openPrompt(request.space, request.prompt).catch(async error => { await openProfile(request.space); sendEvent(regularWindows.get(request.space), 'browser:notice', error.message) })
+    return true
   }
   const url = safeHttpUrl(request.url)
   if (!url) return false
@@ -2546,11 +2568,13 @@ let ready
 const started = new Promise(done => { ready = done })
 // Before the app is ready, Chromium has to know that these addresses work like a website's.
 protocol.registerSchemesAsPrivileged([{ scheme: fileScheme, privileges: { standard: true, secure: true, corsEnabled: true, stream: true } }])
-const instanceLock = app.requestSingleInstanceLock()
+// Chromium reorders the arguments a second start hands over, which parts '--space' from its name, so they travel as data too.
+const instanceLock = app.requestSingleInstanceLock({ argv: process.argv.slice(1) })
 if (!instanceLock) app.quit()
-else app.on('second-instance', (_event, argv) => {
+else app.on('second-instance', (_event, argv, _folder, sent) => {
+  const given = Array.isArray(sent?.argv) && sent.argv.every(item => typeof item === 'string') ? sent.argv : argv.slice(1)
   // A link can arrive while LEVI is still starting.
-  void started.then(() => handleLaunchArgs(argv.slice(1))).then(handled => { if (!handled) showLauncher() })
+  void started.then(() => handleLaunchArgs(given)).then(handled => { if (!handled) showLauncher() })
     .catch(error => console.error('[LEVI] could not open what another app sent:', error?.message))
 })
 
@@ -2569,7 +2593,22 @@ app.on('before-quit', event => {
     .catch(error => console.error('[LEVI] closing:', error?.message)).finally(() => app.quit())
 })
 
+// An error nothing caught would put up a box that freezes every window until it is closed.
+process.on('uncaughtException', error => console.error('[LEVI] unexpected:', error?.stack ?? String(error)))
+
+/**
+ * LEVI's own downloads (lists, updates, suggestions, AI) use the page engine's network. The one
+ * built into Node can throw where nothing catches it when a server hangs up at the wrong moment.
+ * Their session is kept in memory only and has no cookies and nothing to do with any Space.
+ */
+function useEngineNetwork() {
+  const own = session.fromPartition('levi-own-requests', { cache: false })
+  own.setUserAgent('LEVI Browser')
+  globalThis.fetch = (address, options = {}) => own.fetch(String(address), { credentials: 'omit', ...options })
+}
+
 app.whenReady().then(async () => {
+  useEngineNetwork()
   if (!instanceLock) return
   app.setAppUserModelId('com.levi.browser')
   Menu.setApplicationMenu(null)
@@ -2607,11 +2646,26 @@ app.whenReady().then(async () => {
   ])
   ask = createAsk({ contentOwners, chromeContexts, pageUrlFor: appPageUrl, preloadPath, isChromeUrl, isShown, hostKey })
   ask.start()
+  usage = createUsage({
+    preloadPath, pageUrlFor: appPageUrl, chromeContexts, contexts, allPages,
+    enabled: () => appSettings.showUsage, metrics: () => app.getAppMetrics(), profileIds: () => profiles.map(profile => profile.id),
+    foldersOf: id => [pathForProfile(id), session.fromPartition(`persist:levi-space-${id}`).storagePath].filter(Boolean),
+    sendEvent,
+  })
+  // Tests use their own folder; only the installed app tells other LEVI apps where it is.
+  const shared = process.env.LEVI_ECOSYSTEM_DIR ? resolve(process.env.LEVI_ECOSYSTEM_DIR) : process.env.LEVI_DATA_DIR ? join(dataRoot, 'ecosystem')
+    : join(process.platform === 'win32' ? process.env.LOCALAPPDATA || app.getPath('appData') : app.getPath('appData'), 'LEVI', 'ecosystem')
+  prompts = createPrompts({
+    folder: shared, share: app.isPackaged || Boolean(process.env.LEVI_ECOSYSTEM_DIR), version: app.getVersion(), executable: process.execPath,
+    contexts, allPages, regularWindows, openProfile, createTab, activeTab, navigateTab, sendEvent, profiles: () => profiles, settings: () => appSettings, saveSettings,
+  })
+  await prompts.start()
   passwords = createPasswords({
     ask: ask.ask, choose: ask.choose, chromeContexts, contentOwners, createTab, isChromeUrl, isShown, pageUrlFor: appPageUrl, preloadPath, sendEvent, fileFor: passwordsFile,
     chromeTop: ctx => chromeHeight + (ctx.findOpen ? findBarHeight : 0), cursor: () => screen.getCursorScreenPoint(),
   })
   passwords.start(ipcMain)
+  usage.settle()
   ipcMain.on('levi:prompt', (event, message) => void ask.prompt(event, message).catch(() => null).then(answer => { try { event.returnValue = answer } catch { /* The page is gone. */ } }))
   ipcMain.on('levi:permission', (event, name) => {
     const owner = contentOwners.get(event.sender.id), url = event.senderFrame?.url ?? ''

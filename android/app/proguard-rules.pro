@@ -1,0 +1,4 @@
+-keep class org.mozilla.gecko.** { *; }
+-keep class org.mozilla.geckoview.** { *; }
+-dontwarn org.yaml.snakeyaml.**
+-dontwarn java.beans.**

@@ -52,6 +52,12 @@ LEVI does not inspect, copy, or modify Chrome, Edge, or Firefox profiles. Passwo
 - The key is encrypted for your Windows account and is never shown again. It is dropped when the service's address changes. If encryption is unavailable, the key is kept only until LEVI closes.
 - Chats are saved per Space in `ai-chats.json` (the newest 100), without the page text. Delete them one by one, or all at once with "AI chats" under "Clear browsing data".
 
+## Prompts and Claude's limits
+
+- Prompts you keep for later are saved as plain text in `%LOCALAPPDATA%\LEVI\ecosystem\prompts.json`, so LEVI Command Center can show the same list. The last 20 sent prompts stay there until you clear them.
+- When you open a prompt, LEVI writes it into the box on claude.ai in the Space you chose. It never presses Send, and it leaves a box alone that already has text in it.
+- While "Watch for limits" is on (the default), LEVI looks at open claude.ai pages every 30 seconds for a notice that a usage limit is reached, and reads the bars of Claude's usage page when you open it. Conversations are skipped. Only the notice, the time it ends and the bars are saved, in `usage-limits.json` in the same folder. Nothing is sent anywhere, and private windows are never read.
+
 ## Private windows
 
 Private windows use a non-persistent session partition. LEVI keeps no private history, AI chats or download metadata and clears the session when the window closes. A file the user explicitly downloads is saved to the chosen download folder and remains there after the private window closes. Network requests still reach visited sites and any allowed resources.
@@ -65,6 +71,10 @@ Tracker lists are not exhaustive, and blocking can affect site functionality. LE
 ## Ad blocking
 
 LEVI downloads whole filter lists from `easylist.to` and `ublockorigin.github.io` (uBlock Origin) and the scripts they name from `raw.githubusercontent.com` (Ghostery). It asks for changes about every six hours while it runs. Requests and pages are compared with them on this computer; the addresses you visit are not sent anywhere. Scripts from these lists run inside websites, never inside LEVI. Blocking can be turned off for all sites or one site in Privacy and blocking.
+
+## Memory and storage figures
+
+They are off until you turn them on. LEVI then reads the memory of its own processes, the size of each Space's folder, and the storage a site reports for itself when you rest the mouse on its tab. The figures are not saved or sent anywhere.
 
 ## Updates
 

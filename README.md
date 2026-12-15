@@ -1,6 +1,6 @@
 # LEVI Browser
 
-LEVI is a standalone desktop browser built with Electron and bundled Chromium. It keeps browsing storage in LEVI-owned profiles and does not use Chrome, Edge, Firefox, or Edge WebView2 as its page engine.
+LEVI is a standalone browser for Windows and Linux, built with Electron and bundled Chromium, and [for Android](android/README.md), built with Mozilla's GeckoView. It keeps browsing storage in LEVI-owned profiles and does not use Chrome, Edge, Firefox, or Edge WebView2 as its page engine.
 
 ## Features
 
@@ -14,6 +14,8 @@ LEVI is a standalone desktop browser built with Electron and bundled Chromium. I
 - A password manager for each Space, and bookmark import and export.
 - LEVI AI, which connects to a service you choose.
 - Split view, a side panel, reading and focus modes, and mouse gestures.
+- Optional memory and storage figures for each tab and Space.
+- A list of prompts for Claude: LEVI fills in the next one on claude.ai and you press Send. It shows when a usage limit is reached, and tells you when it ends.
 - Six skins: Frosted Brutal, Sticker Lab, Night Glass, Night Watch, Last Dawn, and Neon Arcade.
 - Automatic updates for the installed Windows app.
 
@@ -21,10 +23,16 @@ LEVI is a standalone desktop browser built with Electron and bundled Chromium. I
 
 Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
-- `LEVI-0.2.0-Windows-x64-Setup.exe` — per-user NSIS installer.
-- `LEVI-0.2.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
+- `LEVI-0.3.0-Windows-x64-Setup.exe` — per-user NSIS installer.
+- `LEVI-0.3.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
+
+For Android 8 or newer, download the APK for your phone from the same page: `arm64` fits nearly every phone sold since 2017, `arm32` fits older ones. See [the Android guide](android/README.md).
 
 See [installation instructions](docs/INSTALLATION.md) for Windows and Linux. Neither Windows package requires Edge WebView2 or another browser installation. The unsigned Windows installer may receive a Microsoft Defender SmartScreen reputation warning; see the installation guide.
+
+## With LEVI Command Center
+
+LEVI Browser needs no other app. If [LEVI Command Center](https://github.com/Pragadeesh-asp/levi-command-center) is installed on the same Windows computer, both show the same list of prompts and the same limits, and Command Center can open a prompt in the Space you choose. They share small files in `%LOCALAPPDATA%\LEVI\ecosystem`; nothing goes over the network.
 
 ## Develop and build
 

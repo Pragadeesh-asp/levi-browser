@@ -52,7 +52,7 @@ export function createUpdates(host) {
       set({ phase: 'ready' })
     } catch (error) {
       console.error('[LEVI] update:', error?.message)
-      set({ phase: 'idle', problem: byHand ? /fetch failed|timeout|aborted/i.test(error?.message) ? 'LEVI could not reach its release page. Check the internet connection.' : error.message : '' })
+      set({ phase: 'idle', problem: byHand ? /net::|fetch failed|timeout|aborted/i.test(error?.message) ? 'LEVI could not reach its release page. Check the internet connection.' : error.message : '' })
     }
     return state
   }

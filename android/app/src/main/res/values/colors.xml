@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#EEE9F8</color>
+    <color name="solid">#FFFFFF</color>
+    <color name="ink">#121212</color>
+    <color name="muted">#4B4756</color>
+    <color name="edge">#121212</color>
+    <color name="yellow">#FFD84D</color>
+    <color name="teal">#6FD3C6</color>
+    <color name="danger">#B3261E</color>
+    <color name="icon">#1C2126</color>
+</resources>

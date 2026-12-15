@@ -4,6 +4,7 @@ import { createProfileDialog, type BrowserProfile } from './profile-management'
 import { createMascot } from './mascot'
 import { icon } from './icons'
 import { plainError } from './address-dialog'
+import { sizeText } from './usage'
 import './page-main.css'
 
 type ProfileLaunch = { profileId: string; windowLabel: string; dataDirectory: string; reusedWindow: boolean }
@@ -140,7 +141,9 @@ async function renderProfiles() {
       edit.type = 'button'; edit.className = 'neo-btn lift space-edit'; edit.innerHTML = `${icon('edit')}<span>Edit</span>`
       edit.setAttribute('aria-label', `Edit ${profile.name}`)
       edit.addEventListener('click', () => dialog.open(profile))
-      cell.append(open, edit)
+      const uses = document.createElement('small')
+      uses.className = 'space-uses'; uses.dataset.space = profile.id; uses.hidden = true
+      open.append(uses); cell.append(open, edit)
       cell.addEventListener('pointerenter', () => mascot.notice(cell, `${profile.name}. ${opening[profile.name.length % opening.length]}`))
       return cell
     })
@@ -148,10 +151,21 @@ async function renderProfiles() {
     add.className = 'space-tile is-new'
     add.append(tile('space-open add-profile', '+', 'New Space', 'Add a Space', () => dialog.open(undefined, profiles.map(profile => profile.accent))))
     grid.replaceChildren(...tiles, add)
+    void paintUsage()
     void renderRules()
   } catch (cause) { problem.textContent = `Your Spaces could not be loaded: ${plainError(cause)}` }
 }
 
+/** What each Space uses, under its name, while Memory and storage is turned on (Tools, in a Space). */
+async function paintUsage() {
+  const rows = await invoke<{ id: string; memory: number; stored: number | null }[] | null>('browser_usage', { action: 'spaces' }).catch(() => null)
+  for (const line of app.querySelectorAll<HTMLElement>('.space-uses')) {
+    const row = rows?.find(item => item.id === line.dataset.space)
+    line.hidden = !row
+    if (row) line.textContent = [row.memory ? `${sizeText(row.memory)} memory` : 'Not open', row.stored === null ? '' : `${sizeText(row.stored)} stored`].filter(Boolean).join('\n')
+  }
+}
+window.setInterval(() => { if (document.visibilityState === 'visible' && document.hasFocus()) void paintUsage() }, 5000)
 window.addEventListener('focus', () => void renderProfiles())
 window.addEventListener('levi:profiles-changed', () => void renderProfiles())
 // A Space renamed or recoloured from one of its own windows.
