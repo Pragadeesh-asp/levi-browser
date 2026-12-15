@@ -113,6 +113,11 @@ def main():
     shell('cmd uimode night yes'); time.sleep(4); shot('15-dark'); ok('changes to dark')
     crashes = [line for line in adb('logcat', '-d').splitlines() if re.search(r'FATAL EXCEPTION|E LEVI|E/LEVI|leviMemory|W LEVI', line)]
     print('\n'.join(crashes)); assert not any('FATAL' in line for line in crashes); ok('no crash')
+    if len(sys.argv) > 2:
+        shell('cmd uimode night no'); adb('install', '-r', sys.argv[2]); shell("am start -W -a android.intent.action.VIEW -d 'https://example.com/' com.levi.browser")
+        until(lambda: 'Example Domain' in words(), 'the published build opens a page', 120); shot('16-release'); ok('the published build starts and opens a page')
+        shell("am start -W -a android.intent.action.VIEW -d 'https://claude.ai/' com.levi.browser"); time.sleep(20); shot('17-claude')
+        assert 'com.levi.browser' in shell('pidof com.levi.browser && echo com.levi.browser'), 'the published build is still running'
 
 try: main()
 finally:

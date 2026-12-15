@@ -26,7 +26,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:assembleSelftest --console=plain
+      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:assembleSelftest :app:assembleRelease --console=plain
       - run: npm install --no-audit --no-fund && npm run build
         working-directory: android/selftest
       - name: Let the emulator use the processor directly
@@ -41,7 +41,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 android/selftest/run.py android/app/build/outputs/apk/selftest/app-x86_64-selftest.apk
+          script: python3 android/selftest/run.py android/app/build/outputs/apk/selftest/app-x86_64-selftest.apk android/app/build/outputs/apk/release/app-x86_64-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

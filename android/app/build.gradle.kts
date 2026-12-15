@@ -33,7 +33,7 @@ android {
     buildFeatures { buildConfig = true }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
-        // The same app pointed at a stand-in for claude.ai on this computer; see tools/selftest.py.
+        // The same app pointed at a stand-in for claude.ai on this computer; see selftest/run.py.
         create("selftest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".selftest"
@@ -41,10 +41,10 @@ android {
             buildConfigField("String", "CLAUDE", "\"http://127.0.0.1:8765\"")
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
+            // Not shrunk: nearly all of the size is the page engine, and this way the tested code is the published code.
+            isMinifyEnabled = false
+            // GitHub has no key and only checks that this build starts.
+            signingConfig = signingConfigs.findByName("release") ?: if (System.getenv("CI") != null) signingConfigs.getByName("debug") else null
         }
     }
     // The page engine is large, so every kind of phone gets its own file.
