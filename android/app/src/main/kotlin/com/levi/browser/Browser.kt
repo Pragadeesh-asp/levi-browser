@@ -158,6 +158,9 @@ object Browser {
 
     fun ensureTab() { if (tab == null) tabsOf(space).maxByOrNull { it.usedAt }?.let(::show) ?: open(null) }
     fun open(url: String?, spaceId: String = space, private: Boolean = false, show: Boolean = true): Tab {
+        // A link fills the empty tab that is open, as on the desktop.
+        val empty = tab?.takeIf { url != null && show && it.url == null && it.spaceId == spaceId && it.private == private }
+        if (empty != null) { empty.go(url!!); show(empty); return empty }
         val fresh = Tab(newId(), spaceId, private)
         tabs += fresh
         if (url != null) fresh.go(url)

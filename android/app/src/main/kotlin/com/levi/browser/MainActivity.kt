@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
         if (Build.VERSION.SDK_INT >= 30) (WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS).let { window.insetsController?.setSystemBarsAppearance(if (light) it else 0, it) }
         else @Suppress("DEPRECATION") if (light) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         Browser.ensureTab()
         if (saved == null) take(intent)
         showTab()
@@ -150,6 +151,8 @@ class MainActivity : Activity() {
         coverFor = ""
         tabChanged(tab); panels.refresh()
     }
+    /** While a page of LEVI is open, a screen reader must not read the website under it. */
+    fun behind(hidden: Boolean) { (root.getChildAt(0)).importantForAccessibility = if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO }
     fun release(session: GeckoSession) { if (view.session === session) view.releaseSession() }
     fun refresh() { coverFor = ""; Browser.tab?.let(::tabChanged); panels.refresh() }
     fun queueChanged() { if (Browser.tab?.url == null) refresh() else panels.refresh() }

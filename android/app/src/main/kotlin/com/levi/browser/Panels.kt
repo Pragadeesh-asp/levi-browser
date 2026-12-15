@@ -28,11 +28,11 @@ class Panels(private val at: MainActivity) {
     private fun open(name: String, top: Boolean = true, content: () -> Unit) {
         layer.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         head.visibility = if (top) View.VISIBLE else View.GONE
-        title.text = name; typing = false; build = content; draw(); scroller.scrollTo(0, 0)
+        at.behind(true); title.text = name; typing = false; build = content; draw(); scroller.scrollTo(0, 0)
         if (!isOpen) { layer.visibility = View.VISIBLE; layer.alpha = 0f; layer.animate().alpha(1f).setDuration(120).start() }
     }
     private fun draw() { column.removeAllViews(); column.pad(18, 8, 18, 28); build?.invoke() }
-    fun close() { at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
+    fun close() { at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
     fun back(): Boolean { if (!isOpen) return false; close(); return true }
     fun refresh() { if (isOpen && !typing) draw() }
     fun tabChanged() { if (isOpen && title.text == "Tabs") refresh() }
@@ -196,6 +196,7 @@ class Panels(private val at: MainActivity) {
             if (space == null) { val fresh = Browser.addSpace(name.text.toString()).also { it.color = color }; close(); Browser.switch(fresh.id) }
             else { space.name = name.text.toString().trim().take(40); space.color = color; Browser.save(); spaces(); at.refresh() }
         }.margins(top = 24))
+        if (space == null) at.keyboard(true, name)
         if (space != null) {
             head("Data of this Space")
             add(at.button("Sign out everywhere") { at.confirm("Clear the data of ${space.name}?", "This deletes its cookies and website data, so you are signed out of every website in this Space. Tabs and bookmarks stay.", "Clear") { Browser.clearSpace(space.id); close(); at.say("The data of ${space.name} is deleted.") } })

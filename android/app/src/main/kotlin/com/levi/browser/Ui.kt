@@ -44,9 +44,9 @@ fun Context.box(fill: Int, radius: Number = 14, lift: Number = 3, edge: Int = sh
     fun shape(color: Int, line: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(2), line) }
     val low = dp(lift)
     if (low == 0) return shape(fill, edge)
-    return LayerDrawable(arrayOf(InsetDrawable(shape(edge, edge), low, low, 0, 0), InsetDrawable(shape(fill, edge), 0, 0, low, low)))
+    return LayerDrawable(arrayOf(InsetDrawable(shape(edge, edge), low, low, 0, 0), InsetDrawable(shape(fill, edge), 0, 0, low, low))).apply { paddingMode = LayerDrawable.PADDING_MODE_STACK }
 }
-fun Context.pressable(shape: Drawable): Drawable = RippleDrawable(ColorStateList.valueOf(0x33808080), shape, shape)
+fun Context.pressable(shape: Drawable): Drawable = RippleDrawable(ColorStateList.valueOf(0x33808080), shape, shape).apply { paddingMode = LayerDrawable.PADDING_MODE_STACK }
 
 fun Context.column(vararg children: View, build: LinearLayout.() -> Unit = {}) = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; children.forEach { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }; build() }
 fun Context.row(vararg children: View, build: LinearLayout.() -> Unit = {}) = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; children.forEach { addView(it) }; build() }
