@@ -154,6 +154,16 @@ fun memoryOfTabs(processes: List<EngineProcess>, tabs: List<Triple<String, Strin
     }
     return MemoryUse(use, shared, engine)
 }
+/** The name a website gives a file. Android's own guess changes "notes.txt" to "notes.bin" when the website calls it plain data. */
+fun fileName(address: String, disposition: String?): String? {
+    fun decoded(text: String) = runCatching { java.net.URLDecoder.decode(text.replace("+", "%2B"), "UTF-8") }.getOrDefault(text)
+    val named = disposition?.let { line ->
+        Regex("filename\\*\\s*=\\s*[\\w-]+'[^']*'([^;]+)", RegexOption.IGNORE_CASE).find(line)?.let { decoded(it.groupValues[1].trim().trim('"')) }
+            ?: Regex("filename\\s*=\\s*(?:\"([^\"]*)\"|([^;]+))", RegexOption.IGNORE_CASE).find(line)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] }.trim() }
+    }?.substringAfterLast('/')?.substringAfterLast('\\')
+    if (!named.isNullOrBlank()) return named
+    return decoded(address.substringBefore('?').substringBefore('#').substringAfterLast('/')).takeIf { Regex(".+\\.[A-Za-z0-9]{1,8}").matches(it) && address.startsWith("http") && address.count { it == '/' } > 2 }
+}
 fun sizeText(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "%.1f GB".format(java.util.Locale.US, bytes / 1073741824.0)
     bytes >= 1L shl 20 -> "${bytes shr 20} MB"

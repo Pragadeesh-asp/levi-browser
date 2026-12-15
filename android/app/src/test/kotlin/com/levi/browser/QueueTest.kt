@@ -51,6 +51,13 @@ class QueueTest {
         assertEquals("https://s/?q=javascript%3Aalert%281%29", addressOf("javascript:alert(1)", search))
         assertFalse(isClaude("https://claude.ai.evil.com/", "https://claude.ai"))
     }
+    @Test fun `files keep the name the website gives`() {
+        assertEquals("hello.txt", fileName("http://a.com/x", "attachment; filename=\"hello.txt\""))
+        assertEquals("na\u00efve plan.pdf", fileName("http://a.com/x", "attachment; filename=\"x.pdf\"; filename*=UTF-8''na%C3%AFve%20plan.pdf"))
+        assertEquals("passwd", fileName("http://a.com/x", "attachment; filename=../../etc/passwd"))
+        assertEquals("a b.zip", fileName("https://a.com/files/a%20b.zip?token=1", null))
+        assertEquals(null, fileName("https://a.com", null)); assertEquals(null, fileName("https://a.com/get?id=1", "attachment"))
+    }
     @Test fun `memory goes to the tab that uses it`() {
         val use = memoryOfTabs(listOf(
             EngineProcess("main", 500, emptyList()),

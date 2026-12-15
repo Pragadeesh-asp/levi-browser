@@ -28,6 +28,8 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     /** The waiting prompt this tab was opened for. */
     var prompt: String? = null
     var filled = false
+    /** The last address that opened as a page, not as a file. */
+    private var page: String? = null
 
     private val agent get() = if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
     private val viewport get() = if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
@@ -80,7 +82,7 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     }
     override fun onLocationChange(session: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
         if (url == null || url == "about:blank" && this.url != null) return
-        this.url = url; failed = null
+        this.url = url; page = url; failed = null
         Browser.visited(this, url); changed()
     }
     override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { canBack = canGoBack; changed() }
@@ -98,8 +100,10 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     private fun gone() { end(); if (Browser.tab === this) Browser.screen?.showTab() else changed() }
     override fun onContextMenu(session: GeckoSession, screenX: Int, screenY: Int, element: GeckoSession.ContentDelegate.ContextElement) { Browser.screen?.pageMenu(this, element) }
     override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
-        loading = false; changed()
+        // The address was a file: the tab goes back to the page it had, or to the start page.
+        loading = false; url = page; Browser.save()
         val screen = Browser.screen
+        if (Browser.tab === this) screen?.showTab() else changed()
         if (screen != null) screen.download(response) else response.body?.close()
     }
 

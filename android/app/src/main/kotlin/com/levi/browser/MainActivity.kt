@@ -271,7 +271,7 @@ class MainActivity : Activity() {
         val body = response.body ?: return
         fun header(name: String) = response.headers.entries.firstOrNull { it.key.equals(name, true) }?.value
         val type = header("Content-Type")?.substringBefore(';')?.trim()
-        val name = URLUtil.guessFileName(response.uri, header("Content-Disposition"), type).replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").take(120)
+        val name = (fileName(response.uri, header("Content-Disposition")) ?: URLUtil.guessFileName(response.uri, null, type)).replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trimStart('.').ifBlank { "download" }.let { if (it.length > 120) it.substringBeforeLast('.').take(100) + "." + it.substringAfterLast('.', "").take(15) else it }
         val size = header("Content-Length")?.toLongOrNull()?.let { " (${sizeText(it)})" }.orEmpty()
         var chosen = false
         AlertDialog.Builder(this, R.style.Dialog).setTitle("Download this file?").setMessage("$name$size\nfrom ${hostOf(response.uri)}" + if (name.endsWith(".apk", true)) "\n\nThis file can install an app. Only continue if you trust the website." else "")
@@ -286,7 +286,7 @@ class MainActivity : Activity() {
             var row: Uri? = null; var file: File? = null
             val done = runCatching {
                 if (Build.VERSION.SDK_INT >= 29) {
-                    row = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name); if (type != null) put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.IS_PENDING, 1) })!!
+                    row = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name); if (type != null && '.' !in name) put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.IS_PENDING, 1) })!!
                     context.contentResolver.openOutputStream(row!!)!!.use { out -> body.use { it.copyTo(out, 1 shl 16) } }
                     context.contentResolver.update(row!!, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
                 } else {
