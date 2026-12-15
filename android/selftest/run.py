@@ -83,10 +83,11 @@ def main():
     visit('/cookie'); until(lambda: len(seen['cookies']) > 2, 'a page opens in the new Space'); assert seen['cookies'][-1] == '', seen; ok('a Space has its own cookies')
     shot('4-work')
 
-    shell(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'First\\ line\\ with\\ \\\"quotes\\\"' {APP}/com.levi.browser.MainActivity"); time.sleep(2); shot('5-write')
+    text = 'First line with "quotes" & <b>tags</b>\nSecond line'
+    shell(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{text}' {APP}/com.levi.browser.MainActivity"); time.sleep(2); shot('5-write')
     tap('Add to list'); until(lambda: [p for p in saved('prompts.json').get('prompts', []) if p['state'] == 'waiting'], 'the prompt is saved'); shot('6-prompts')
     tap('Open: .*'); until(lambda: seen['box'], 'the prompt is filled in', 90); time.sleep(3); shot('7-filled')
-    print('     box:', json.dumps(seen['box'])); assert seen['box'].startswith('First line with'), seen; assert not seen['sent'], 'LEVI must never send'; ok('fills in a prompt and does not send it')
+    print('     box:', json.dumps(seen['box'])); assert seen['box'].replace('\n\n', '\n') == text, seen; assert not seen['sent'], 'LEVI must never send'; ok('fills in a prompt and does not send it')
     page['press'] = True; until(lambda: saved('prompts.json')['prompts'][0]['state'] == 'sent', 'the prompt counts as sent'); ok('sees that it was sent')
 
     page['notice'] = 'Usage limit reached ∙ Resets in 2 min'; visit('/new')
