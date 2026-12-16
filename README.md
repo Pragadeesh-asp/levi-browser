@@ -32,7 +32,7 @@ Download LEVI for Windows from the [latest release](https://github.com/Pragadees
 - `LEVI-0.3.0-Windows-x64-Setup.exe` — per-user NSIS installer.
 - `LEVI-0.3.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
 
-For Android 8 or newer, download the APK for your phone from the same page: `arm64` fits nearly every phone sold since 2017, `arm32` fits older ones. See [the Android guide](android/README.md).
+For Android 8 or newer, download LEVI [Android 0.3.1](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.1): `LEVI-0.3.1-Android-arm64.apk` fits nearly every phone sold since 2017; choose `arm32` for older phones or `x86_64` for Chromebooks and emulators. See [the Android guide](android/README.md).
 
 See [installation instructions](docs/INSTALLATION.md) for Windows and Linux. Neither Windows package requires Edge WebView2 or another browser installation. The unsigned Windows installer may receive a Microsoft Defender SmartScreen reputation warning; see the installation guide.
 

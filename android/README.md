@@ -4,13 +4,13 @@ A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are 
 
 ## Install
 
-1. On the phone, open the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest) and download one file:
-   - `arm64`: nearly every phone sold since 2017.
-   - `arm32`: older phones, when `arm64` says the app is not compatible.
-   - `x86_64`: Chromebooks and emulators.
+1. On the phone, open the [LEVI Android 0.3.1 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.1) and download one file:
+   - `LEVI-0.3.1-Android-arm64.apk`: nearly every phone sold since 2017.
+   - `LEVI-0.3.1-Android-arm32.apk`: older phones, when arm64 says the app is not compatible.
+   - `LEVI-0.3.1-Android-x86_64.apk`: Chromebooks and emulators.
 2. Open the file. Android asks once whether your browser may install apps; allow it for this file.
 
-LEVI is not in the Play Store, so Android may warn about an unknown developer. The app does not update itself: Menu, Settings, "Look for an update" opens the list of releases. A newer file installs over the old one and keeps everything.
+LEVI is not in the Play Store, so Android may show its normal warning for an app installed from a website. Review the release and SHA-256 checksum, then allow your browser or Files app to install this APK if Android asks. Never turn off Play Protect or other security protections. The app does not update itself: Menu, Settings, "Look for an update" opens the releases page. A newer file installs over the old one and keeps your data.
 
 ## What it does
 
