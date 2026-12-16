@@ -98,7 +98,7 @@ def main():
     text = words(); print('     ' + text.replace('\n', ' | ')); assert re.search(r'(Claude|Cookie page|Usage)\n\d+ MB', text), 'a tab shows its own memory'; ok('shows the memory of each tab')
     tap('Let other tabs sleep'); time.sleep(3); shot('11-asleep'); assert 'asleep, 0 MB' in words(); ok('lets tabs sleep'); tap('Close')
 
-    tap('\\d+ tabs?'); shot('12-tabs'); tap('Close')
+    tap('\\d+ tabs?; open tab list'); shot('12-tabs'); tap('Close')
     visit('/file.txt'); tap('Download|DOWNLOAD'); until(lambda: 'hello' in shell('cat /sdcard/Download/hello*.txt'), 'the file is saved'); ok('downloads a file')
 
     shell('input keyevent KEYCODE_HOME'); until(lambda: 'Claude is ready again in Work' in shell('dumpsys notification --noredact'), 'a notification says the limit is over', 260); ok('tells you when the limit is over')
