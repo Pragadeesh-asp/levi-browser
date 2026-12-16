@@ -2,6 +2,12 @@
 
 LEVI is a standalone browser for Windows and Linux, built with Electron and bundled Chromium, and [for Android](android/README.md), built with Mozilla's GeckoView. It keeps browsing storage in LEVI-owned profiles and does not use Chrome, Edge, Firefox, or Edge WebView2 as its page engine.
 
+## Android
+
+The Android app follows LEVI's six-skin design language with touch-first controls. It includes Spaces, private tabs, bookmarks and history, downloads, GeckoView tracking protection, optional uBlock Origin, adjustable reading mode, split view, per-site colour treatments, focus and break reminders, bookmark HTML import/export, and hardware-keyboard shortcuts. LEVI AI can summarize pages, explain selected text, check page text for scam signs, and compare two pages using an OpenAI-compatible service that you configure. See the [Android guide](android/README.md) for setup, privacy details and platform-specific limits.
+
+Android uses its selected system autofill provider for passwords. The Windows-only side panel, Google window, Windows Hello vault, command palette, automatic updater and mouse gestures do not have direct Android counterparts. Android split view stacks pages in portrait and places them side by side in landscape.
+
 ## Features
 
 - Multiple tabs with address and search, back, forward, reload, stop, and keyboard shortcuts.

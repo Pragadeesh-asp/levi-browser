@@ -6,6 +6,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.util.AtomicFile
 import android.util.Log
 import org.json.JSONArray
@@ -56,6 +57,16 @@ object Browser {
     val bookmarks = ArrayList<Bookmark>()
     val history = ArrayList<Visit>()
     var space = ""
+    var skinId = "b"
+    var motion = true
+    var splitId: String? = null
+        private set
+    var focusUntil = 0L
+        private set
+    val focusSites = ArrayList<String>()
+    private val siteLooks = HashMap<String, String>()
+    var breakEvery = 0
+        private set
     private val current = HashMap<String, String>()
     var prompts = PromptList(); private set
     var limits = Limits(); private set
@@ -75,6 +86,8 @@ object Browser {
     private val disk = Executors.newSingleThreadExecutor()
     private val folder get() = File(app.filesDir, "levi")
     private val tabFolder get() = File(folder, "tabs")
+    private val temporaryFocusAllowances = HashMap<String, Long>()
+    private var activeBreakMillis = 0L
 
     fun start(context: Context) {
         if (started) return
@@ -98,7 +111,16 @@ object Browser {
             .build())
         started = true
         setUpExtensions()
-        main.post(object : Runnable { override fun run() { endLimits(); main.postDelayed(this, 20_000) } })
+        main.post(object : Runnable { override fun run() {
+            endLimits()
+            if (screen?.visible == true && breakEvery > 0 && tab?.private != true) {
+                activeBreakMillis += 20_000
+                if (activeBreakMillis >= breakEvery * 60_000L) { activeBreakMillis = 0; screen?.breakReminder() }
+            }
+            if (focusUntil > 0 && focusUntil <= now()) { focusUntil = 0; save(); screen?.refresh() }
+            temporaryFocusAllowances.entries.removeAll { it.value <= now() }
+            main.postDelayed(this, 20_000)
+        } })
     }
 
     /* ---------- Saving ---------- */
@@ -128,6 +150,13 @@ object Browser {
         state?.optJSONObject("settings")?.let {
             it.optString("search").let { url -> if (searches.any { known -> known.second == url }) search = url }
             watchLimits = it.optBoolean("watchLimits", true); autoNext = it.optBoolean("autoNext", false); blockerOffered = it.optBoolean("blockerOffered", false)
+            skinId = it.optString("skin", "b").takeIf { id -> leviSkins.any { skin -> skin.id == id } } ?: "b"
+            motion = it.optBoolean("motion", true)
+            splitId = it.optString("split", "").takeIf(String::isNotBlank)
+            focusUntil = it.optLong("focusUntil", 0)
+            it.optJSONArray("focusSites")?.let { sites -> for (index in 0 until sites.length()) sites.optString(index).takeIf(String::isNotBlank)?.let(focusSites::add) }
+            breakEvery = it.optInt("breakEvery", 0).takeIf { minutes -> minutes in listOf(0, 25, 50, 90) } ?: 0
+            it.optJSONObject("siteLooks")?.let { looks -> for (key in looks.keys()) looks.optString(key).takeIf { look -> look in setOf("a", "b", "c") }?.let { look -> siteLooks[key] = look } }
         }
         prompts = PromptList.from(read("prompts.json")).apply { wakeAll() }
         limits = Limits.from(read("usage-limits.json"))
@@ -140,7 +169,7 @@ object Browser {
             .put("tabs", JSONArray(tabs.filter { !it.private }.map { JSONObject().put("id", it.id).put("space", it.spaceId).put("url", it.url ?: JSONObject.NULL).put("title", it.title).put("used", it.usedAt) }))
             .put("current", JSONObject(current.toMap<String, Any>()))
             .put("bookmarks", JSONArray(bookmarks.map { JSONObject().put("space", it.spaceId).put("url", it.url).put("title", it.title) }))
-            .put("settings", JSONObject().put("search", search).put("watchLimits", watchLimits).put("autoNext", autoNext).put("blockerOffered", blockerOffered))
+            .put("settings", JSONObject().put("search", search).put("watchLimits", watchLimits).put("autoNext", autoNext).put("blockerOffered", blockerOffered).put("skin", skinId).put("motion", motion).put("split", splitId ?: "").put("focusUntil", focusUntil).put("focusSites", JSONArray(focusSites)).put("breakEvery", breakEvery).put("siteLooks", JSONObject(siteLooks as Map<*, *>)))
             .toString())
         write(File(folder, "history.json"), JSONObject().put("visits", JSONArray(history.map { JSONObject().put("space", it.spaceId).put("url", it.url).put("title", it.title).put("at", it.at) })).toString())
     }
@@ -153,6 +182,7 @@ object Browser {
     /* ---------- Spaces and tabs ---------- */
     val here get() = spaces.firstOrNull { it.id == space } ?: spaces[0]
     val tab get() = tabs.firstOrNull { it.id == current[space] && it.spaceId == space }
+    val splitTab get() = tabs.firstOrNull { it.id == splitId && it.spaceId == space && it !== tab }
     fun tabsOf(id: String) = tabs.filter { it.spaceId == id }
     fun spaceName(id: String?) = spaces.firstOrNull { it.id == id }?.name
 
@@ -169,10 +199,49 @@ object Browser {
     }
     fun show(next: Tab) {
         val before = tab
+        if (splitId != null) {
+            if (next.id == splitId) splitId = before?.id
+            else if (next.id != before?.id) splitId = null
+        }
         space = next.spaceId; current[space] = next.id; next.usedAt = now()
         if (before !== next) before?.rest()
         sleepOthers(awake)
         save(); screen?.showTab()
+    }
+    fun splitWith(other: Tab?) {
+        val active = tab ?: return
+        if (other == null) { splitId = null }
+        else {
+            require(other !== active && other.spaceId == active.spaceId && other.private == active.private) { "Choose another tab in this Space with the same privacy mode." }
+            splitId = other.id
+        }
+        save(); screen?.showTab()
+    }
+    fun swapSplit() {
+        val other = splitTab ?: return
+        val active = tab ?: return
+        splitId = active.id; current[space] = other.id; save(); screen?.showTab()
+    }
+    fun setFocus(minutes: Int) { focusUntil = if (minutes <= 0) 0 else now() + minutes * 60; save(); screen?.refresh() }
+    fun setBreakReminder(minutes: Int) { breakEvery = minutes.takeIf { it in listOf(0, 25, 50, 90) } ?: 0; activeBreakMillis = 0; save() }
+    fun focusBlocked(address: String): Boolean {
+        if (focusUntil <= now()) return false
+        val host = Uri.parse(address).host?.lowercase()?.removePrefix("www.") ?: return false
+        if ((temporaryFocusAllowances[host] ?: 0) > now()) return false
+        return focusSites.any { host == it || host.endsWith(".$it") }
+    }
+    fun allowFocusFor(address: String) { Uri.parse(address).host?.lowercase()?.removePrefix("www.")?.let { temporaryFocusAllowances[it] = now() + 300 } }
+    fun normalizeFocusSite(raw: String): String? {
+        val value = raw.trim().lowercase().removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore('/').substringBefore(':').trimEnd('.')
+        return value.takeIf { it.contains('.') && it.length <= 253 && it.split('.').all { part -> part.isNotEmpty() && part.length <= 63 && part.matches(Regex("[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")) } }
+    }
+    private fun lookKey(address: String?): String? = address?.let { Uri.parse(it).host?.lowercase()?.removePrefix("www.") }
+    fun siteLook(tab: Tab) = lookKey(tab.url)?.let(siteLooks::get)
+    fun applySiteLook(tab: Tab) { tab.pagePort?.let { port -> runCatching { port.postMessage(JSONObject().put("type", "set-look").put("look", siteLook(tab).orEmpty())) } } }
+    fun setSiteLook(tab: Tab, look: String?) {
+        val host = lookKey(tab.url) ?: return
+        if (look == null) siteLooks.remove(host) else if (look in setOf("a", "b", "c")) siteLooks[host] = look else return
+        save(); applySiteLook(tab)
     }
     fun switch(id: String) {
         if (id == space) return
@@ -183,10 +252,13 @@ object Browser {
         val at = tabsOf(gone.spaceId).indexOf(gone); val shown = gone === tab
         if (at < 0) return
         gone.end(); tabs.remove(gone); forgetPage(gone)
+        val closesSplit = splitId == gone.id || shown && splitId != null
+        if (closesSplit) splitId = null
         gone.prompt?.let { back(it) }
         if (current[gone.spaceId] == gone.id) current.remove(gone.spaceId)
         if (shown) tabsOf(space).let { left -> if (left.isEmpty()) open(null) else show(left[(at - 1).coerceIn(0, left.lastIndex)]) }
         save()
+        if (closesSplit && !shown) screen?.showTab()
     }
     /** Lets every tab sleep but the open one and the last few. A sleeping tab uses no memory and comes back as it was. */
     fun sleepOthers(keep: Int): Int {
@@ -324,6 +396,23 @@ object Browser {
                 })
             }
         }, "levi")
+        session.webExtensionController.setMessageDelegate(extension, object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                val source = port.sender.url.orEmpty()
+                if (!port.sender.isTopLevel || !(source.startsWith("https://") || source.startsWith("http://"))) { port.disconnect(); return }
+                tab.pagePort = port
+                port.setDelegate(object : WebExtension.PortDelegate {
+                    override fun onPortMessage(message: Any, port: WebExtension.Port) { (message as? JSONObject)?.let {
+                        when (it.optString("type")) {
+                            "page-text" -> AiAssistant.pageRead(tab, it)
+                            "selection" -> tab.selectedText = it.optString("text").take(8_000)
+                        }
+                    } }
+                    override fun onDisconnect(port: WebExtension.Port) { if (tab.pagePort === port) tab.pagePort = null }
+                })
+                    applySiteLook(tab)
+            }
+        }, "levi-reader")
     }
     val blocking get() = blocker?.metaData?.enabled == true
     fun setBlocking(on: Boolean, done: (String?) -> Unit) {

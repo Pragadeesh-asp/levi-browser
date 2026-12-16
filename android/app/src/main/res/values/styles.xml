@@ -13,4 +13,10 @@
     <style name="Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">#1747C8</item>
     </style>
+    <style name="DialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#2B59FF</item>
+    </style>
+    <style name="DialogDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#6FF3FF</item>
+    </style>
 </resources>

@@ -10,7 +10,6 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +17,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -26,6 +26,8 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.URLUtil
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -33,6 +35,8 @@ import android.widget.TextView
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebResponse
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 
@@ -41,54 +45,111 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var page: FrameLayout
     private lateinit var view: GeckoView
+    private lateinit var secondaryView: GeckoView
+    private lateinit var primarySlot: FrameLayout
+    private lateinit var secondarySlot: FrameLayout
+    private lateinit var splitViews: LinearLayout
     private lateinit var cover: FrameLayout
     private lateinit var tools: LinearLayout
+    private lateinit var tabsRow: LinearLayout
+    private lateinit var tabScroll: HorizontalScrollView
     private lateinit var progress: ProgressBar
     private lateinit var address: TextView
     private lateinit var count: TextView
     private lateinit var spaceButton: FrameLayout
+    private lateinit var backButton: ImageButton
+    private lateinit var forwardButton: ImageButton
+    private lateinit var reloadButton: ImageButton
+    private lateinit var menuButton: ImageButton
+    private lateinit var addTabButton: ImageButton
+    private lateinit var aiButton: ImageButton
     private lateinit var findBar: LinearLayout
     lateinit var panels: Panels private set
     private var note: View? = null
     private var coverFor = ""
+    private var tabStripStamp = ""
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         Browser.start(this)
         Browser.screen = this
         view = GeckoView(this).apply { setAutofillEnabled(true); coverUntilFirstPaint(shade(R.color.page)) }
-        cover = FrameLayout(this).apply { setBackgroundColor(shade(R.color.page)) }
-        page = FrameLayout(this).apply { addView(view); addView(cover) }
+        secondaryView = GeckoView(this).apply { setAutofillEnabled(true); coverUntilFirstPaint(shade(R.color.page)) }
+        primarySlot = FrameLayout(this).apply { addView(view) }
+        secondarySlot = FrameLayout(this).apply { addView(secondaryView) }
+        splitViews = LinearLayout(this).apply {
+            orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            addView(primarySlot, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            addView(secondarySlot, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        }
+        cover = FrameLayout(this).apply { background = SkinBackdropDrawable(this@MainActivity) }
+        page = FrameLayout(this).apply { addView(primarySlot, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); addView(cover, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         panels = Panels(this)
         findBar = findBar()
-        root = FrameLayout(this).apply { setBackgroundColor(shade(R.color.page)) }
+        root = FrameLayout(this).apply { background = SkinBackdropDrawable(this@MainActivity) }
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(page, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(progress, LinearLayout.LayoutParams(MATCH_PARENT, dp(4)))
             addView(findBar); addView(toolbar())
         })
+        aiButton = iconButton(R.drawable.ic_ask, "Open LEVI AI", shade(R.color.yellow)) { panels.ai() }.apply { elevation = dp(8).toFloat() }
+        root.addView(aiButton, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(16), dp(110)) })
         root.addView(panels.layer)
         setContentView(root)
+        applySkin()
         root.setOnApplyWindowInsetsListener { box, insets ->
             if (Browser.tab?.full == true) box.setPadding(0, 0, 0, 0)
             else if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()).let { box.setPadding(it.left, it.top, it.right, it.bottom) }
             else @Suppress("DEPRECATION") box.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             insets
         }
-        val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
-        if (Build.VERSION.SDK_INT >= 30) (WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS).let { window.insetsController?.setSystemBarsAppearance(if (light) it else 0, it) }
-        else @Suppress("DEPRECATION") if (light) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         Browser.ensureTab()
         if (saved == null) take(intent)
         showTab()
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent) }
-    override fun onStart() { super.onStart(); visible = true; Browser.screen = this; Browser.tab?.session?.setActive(true) }
-    override fun onStop() { super.onStop(); visible = false; if (!isChangingConfigurations && Browser.tab?.playing != true) Browser.tab?.session?.setActive(false); Browser.tab?.session?.flushSessionState(); Browser.saveAtOnce() }
-    override fun onDestroy() { if (view.session != null) view.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return super.dispatchKeyEvent(event)
+        val ctrl = event.isCtrlPressed; val shift = event.isShiftPressed
+        if (ctrl) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_L -> { panels.address(); return true }
+                KeyEvent.KEYCODE_T -> { Browser.open(null); panels.address(); return true }
+                KeyEvent.KEYCODE_W -> { Browser.tab?.let(Browser::close); return true }
+                KeyEvent.KEYCODE_R -> { Browser.tab?.session?.reload(); return true }
+                KeyEvent.KEYCODE_F -> { find(); return true }
+                KeyEvent.KEYCODE_H -> { panels.library(); return true }
+                KeyEvent.KEYCODE_J -> { downloads(); return true }
+                KeyEvent.KEYCODE_D -> { Browser.tab?.let { Browser.toggleBookmark(it); say(if (Browser.bookmarked(it.url) == null) "Bookmark removed." else "Bookmark saved.") }; return true }
+                KeyEvent.KEYCODE_TAB -> { cycleTab(if (shift) -1 else 1); return true }
+                KeyEvent.KEYCODE_N -> { if (shift) { Browser.open(null, private = true); panels.address() } else { val space = Browser.addSpace("Space ${Browser.spaces.size + 1}"); Browser.switch(space.id); panels.address() }; return true }
+                KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_9 -> {
+                    val list = Browser.tabsOf(Browser.space); val index = if (event.keyCode == KeyEvent.KEYCODE_9) list.lastIndex else event.keyCode - KeyEvent.KEYCODE_1
+                    list.getOrNull(index)?.let(Browser::show); return true
+                }
+            }
+        }
+        when {
+            event.keyCode == KeyEvent.KEYCODE_F1 -> { panels.shortcuts(); return true }
+            event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> { Browser.tab?.session?.goBack(); return true }
+            event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> { Browser.tab?.session?.goForward(); return true }
+            event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_R -> { panels.reader(); return true }
+            event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_S -> { panels.split(); return true }
+            event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_I -> { panels.ai(); return true }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+    private fun cycleTab(direction: Int) {
+        val tabs = Browser.tabsOf(Browser.space); if (tabs.size < 2) return
+        val index = tabs.indexOf(Browser.tab).let { if (it < 0) 0 else it }
+        Browser.show(tabs[(index + direction + tabs.size) % tabs.size])
+    }
+    override fun onStart() { super.onStart(); visible = true; Browser.screen = this; Browser.tab?.session?.setActive(true); Browser.splitTab?.session?.setActive(true) }
+    override fun onStop() { super.onStop(); visible = false; if (!isChangingConfigurations) { Browser.tab?.takeIf { !it.playing }?.session?.setActive(false); Browser.splitTab?.takeIf { !it.playing }?.session?.setActive(false) }; Browser.tab?.session?.flushSessionState(); Browser.splitTab?.session?.flushSessionState(); Browser.saveAtOnce() }
+    override fun onDestroy() { if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
 
     /** Links from other apps, shared text, and a tap on "Claude is ready again". */
     private fun take(intent: Intent) {
@@ -107,14 +168,66 @@ class MainActivity : Activity() {
         }
     }
 
-    /* ---------- The bar at the bottom ---------- */
+    /* ---------- Mobile browser chrome, using LEVI's desktop tab strip and outlined controls ---------- */
     private fun toolbar(): LinearLayout {
         spaceButton = FrameLayout(this).apply { minimumWidth = dp(48); minimumHeight = dp(48); setOnClickListener { panels.spaces() }; asButton() }
-        address = label("", 15.5f, 600, lines = 1).apply { gravity = Gravity.CENTER_VERTICAL; background = pressable(box(shade(R.color.solid), 14, 0)); pad(14, 0); setOnClickListener { panels.address() }; asButton() }
-        count = label("", 14f, 700).apply { gravity = Gravity.CENTER; background = box(shade(R.color.solid), 8, 0); includeFontPadding = false }
-        val tabs = FrameLayout(this).apply { addView(count, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)); setOnClickListener { panels.tabs() }; asButton() }
-        tools = row(spaceButton.sized(48, 48), address.sized(0, 46, 1f).margins(4, 6, 2, 6), tabs.sized(48, 48), iconButton(R.drawable.ic_library, "Menu") { panels.menu() }) { pad(6, 2); setBackgroundColor(shade(R.color.page)) }
+        tabsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tabScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(tabsRow, android.view.ViewGroup.LayoutParams(WRAP_CONTENT, MATCH_PARENT)) }
+        count = label("", 12.5f, 750).apply { gravity = Gravity.CENTER; includeFontPadding = false; setOnClickListener { panels.tabs() }; asButton() }
+        addTabButton = iconButton(R.drawable.ic_plus, "New tab", shade(R.color.yellow)) { Browser.open(null); panels.address() }.sized(40, 40)
+        val strip = row(spaceButton.sized(44, 44), tabScroll.sized(0, 48, 1f), count.sized(28, 34), addTabButton) { pad(4, 0); setBackgroundColor(shade(R.color.page)) }
+        backButton = iconButton(R.drawable.ic_back, "Back") { Browser.tab?.session?.goBack() }.sized(40, 40)
+        forwardButton = iconButton(R.drawable.ic_forward, "Forward") { Browser.tab?.session?.goForward() }.sized(40, 40)
+        address = label("", 14f, 600, lines = 1).apply { gravity = Gravity.CENTER_VERTICAL; background = pressable(box(shade(R.color.solid), 999, 2)); pad(13, 0); setOnClickListener { panels.address() }; asButton() }
+        reloadButton = iconButton(R.drawable.ic_reload, "Reload") { Browser.tab?.let { if (it.loading) it.session?.stop() else if (it.session == null) showTab() else it.session?.reload() } }.sized(40, 40)
+        menuButton = iconButton(R.drawable.ic_library, "Menu") { panels.menu() }.sized(40, 40)
+        val navigation = row(backButton, forwardButton, address.sized(0, 42, 1f).margins(4, 3, 2, 3), reloadButton, menuButton) { pad(4, 1, 4, 3); setBackgroundColor(shade(R.color.page)) }
+        tools = column(strip.sized(MATCH_PARENT, 48), navigation.sized(MATCH_PARENT, 48)) { setBackgroundColor(shade(R.color.page)); elevation = dp(4).toFloat() }
         return tools
+    }
+
+    private fun paintTabStrip() {
+        val items = Browser.tabsOf(Browser.space)
+        val stamp = Browser.space + ":" + items.joinToString("|") { "${it.id}:${it.title}:${it.url}:${it.loading}:${it.private}" }
+        count.text = items.size.toString(); count.contentDescription = if (items.size == 1) "1 tab; open tab list" else "${items.size} tabs; open tab list"
+        if (stamp == tabStripStamp) return
+        tabStripStamp = stamp; tabsRow.removeAllViews()
+        items.forEach { tab ->
+            val selected = tab === Browser.tab
+            val title = when { tab.loading -> "Loading…"; tab.url == null -> "New tab"; tab.title.isNotBlank() -> tab.title; else -> hostOf(tab.url) }
+            val words = label(title, 13f, if (selected) 750 else 600, lines = 1).apply { setMaxWidth(dp(132)); setTextColor(if (selected) INK else ink); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(4), 0) }
+            val close = TextView(this).font(18f, 500).apply { text = "×"; gravity = Gravity.CENTER; includeFontPadding = false; contentDescription = "Close $title"; setOnClickListener { Browser.close(tab); paintTabStrip() } }
+            val chip = row(words.sized(0, 34, 1f), close.sized(30, 34)) {
+                minimumWidth = dp(92); pad(4, 0, 2, 0)
+                background = pressable(box(if (selected) Browser.here.color else shade(R.color.solid), 999, if (selected) 3 else 1))
+                setOnClickListener { Browser.show(tab) }; asButton()
+            }.margins(right = 6)
+            tabsRow.addView(chip)
+        }
+        if (Browser.tab != null) tabScroll.post { val selected = tabsRow.getChildAt(items.indexOf(Browser.tab)); if (selected != null) { val x = maxOf(0, selected.left - dp(24)); if (Browser.motion) tabScroll.smoothScrollTo(x, 0) else tabScroll.scrollTo(x, 0) } }
+    }
+
+    /** Apply a saved desktop skin to native chrome without changing any website's own colours. */
+    fun applySkin() {
+        if (!::root.isInitialized) return
+        val skin = leviSkin(Browser.skinId)
+        root.background = SkinBackdropDrawable(this); cover.background = SkinBackdropDrawable(this)
+        page.setBackgroundColor(skin.page); tools.setBackgroundColor(skin.page)
+        if (tools.childCount >= 2) { tools.getChildAt(0).setBackgroundColor(skin.page); tools.getChildAt(1).setBackgroundColor(skin.page) }
+        address.setTextColor(skin.ink); address.background = pressable(box(skin.solid, 999, 2))
+        count.setTextColor(skin.ink); count.background = box(skin.solid, 9, 0)
+        listOf(backButton, forwardButton, reloadButton, menuButton).forEach { it.imageTintList = ColorStateList.valueOf(skin.ink); it.background = pressable(box(skin.solid, 12, 2)) }
+        addTabButton.imageTintList = ColorStateList.valueOf(INK); addTabButton.background = pressable(box(skin.accent, 12, 2))
+        aiButton.imageTintList = ColorStateList.valueOf(INK); aiButton.background = pressable(box(skin.accent, 18, 4))
+        progress.progressTintList = ColorStateList.valueOf(skin.accent)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT; window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 30) {
+            val flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (skin.dark) 0 else flags, flags)
+        } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = if (skin.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR }
+        tabStripStamp = ""; paintTabStrip()
+        coverFor = "<skin-refresh>"; Browser.tab?.let(::tabChanged)
+        panels.skinChanged()
     }
     private fun findBar(): LinearLayout {
         val total = label("", 13.5f, quiet = true)
@@ -147,17 +260,48 @@ class MainActivity : Activity() {
         val session = tab.wake()
         if (view.session !== session) { if (view.session != null) view.releaseSession(); if (session != null) { view.coverUntilFirstPaint(shade(R.color.page)); view.setSession(session) } }
         session?.setActive(visible)
+        val other = Browser.splitTab
+        if (other == null) {
+            if (page.indexOfChild(splitViews) >= 0) page.removeView(splitViews)
+            if (primarySlot.parent !== page) { primarySlot.away(); page.addView(primarySlot, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+            if (secondaryView.session != null) secondaryView.releaseSession()
+        } else {
+            if (page.indexOfChild(primarySlot) >= 0) page.removeView(primarySlot)
+            if (splitViews.parent !== page) page.addView(splitViews, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (secondarySlot.parent !== splitViews) { secondarySlot.away(); splitViews.addView(secondarySlot, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)) }
+            val secondSession = other.wake()
+            if (secondaryView.session !== secondSession) { if (secondaryView.session != null) secondaryView.releaseSession(); if (secondSession != null) { secondaryView.coverUntilFirstPaint(shade(R.color.page)); secondaryView.setSession(secondSession) } }
+            secondSession?.setActive(visible)
+            if (view.session !== null) view.session?.setActive(visible)
+            paintSplitLabels(tab, other)
+        }
         if (tab.private) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         coverFor = ""
         tabChanged(tab); panels.refresh()
     }
+    private fun paintSplitLabels(active: Tab, other: Tab) {
+        fun badge(slot: FrameLayout, tab: Tab, selected: Boolean) {
+            val label = (slot.getChildAt(slot.childCount - 1) as? TextView) ?: TextView(this).also {
+                it.font(12.5f, 700); it.gravity = Gravity.CENTER; it.setTextColor(ink); it.background = pressable(box(shade(R.color.solid), 999, 1)); it.elevation = dp(5).toFloat()
+                slot.addView(it, FrameLayout.LayoutParams(WRAP_CONTENT, dp(36), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(8), dp(8), 0) })
+            }
+            label.text = if (selected) "● ${tab.title.ifBlank { hostOf(tab.url).ifBlank { "This page" } }}" else "Use ${tab.title.ifBlank { hostOf(tab.url).ifBlank { "other page" } }}"
+            label.contentDescription = if (selected) "Active split page" else "Switch browser controls to ${tab.title.ifBlank { hostOf(tab.url) }}"
+            label.isClickable = !selected
+            label.alpha = if (selected) .85f else 1f
+            label.setOnClickListener { if (!selected) Browser.show(tab) }
+        }
+        badge(primarySlot, active, true); badge(secondarySlot, other, false)
+    }
     /** While a page of LEVI is open, a screen reader must not read the website under it. */
     fun behind(hidden: Boolean) { (root.getChildAt(0)).importantForAccessibility = if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO }
-    fun release(session: GeckoSession) { if (view.session === session) view.releaseSession() }
+    fun release(session: GeckoSession) { if (view.session === session) view.releaseSession(); if (secondaryView.session === session) secondaryView.releaseSession() }
     fun refresh() { coverFor = ""; Browser.tab?.let(::tabChanged); panels.refresh() }
     fun queueChanged() { if (Browser.tab?.url == null) refresh() else panels.refresh() }
+    fun breakReminder() { say("You have been browsing for ${Browser.breakEvery} minutes.", "Take a break") { panels.breakNow() } }
     fun tabChanged(tab: Tab) {
-        if (tab !== Browser.tab) { panels.tabChanged(); return }
+        if (tab !== Browser.tab) { paintTabStrip(); panels.tabChanged(); return }
+        Browser.splitTab?.let { paintSplitLabels(tab, it) }
         // A tab that fell asleep while open comes back when it is shown again.
         val want = tab.failed ?: if (tab.url == null) "home" else ""
         if (want != coverFor || coverFor.isEmpty() && cover.visibility != View.GONE) {
@@ -169,18 +313,29 @@ class MainActivity : Activity() {
         progress.progressTintList = ColorStateList.valueOf(Browser.here.color)
         val url = tab.url
         address.text = when { url == null -> "Search or type an address"; url.startsWith("https://") || url.startsWith("http://") -> (if (url.startsWith("http://")) "Not secure · " else "") + hostOf(url); else -> url }
+        address.setTextColor(ink)
         address.contentDescription = "Address: ${address.text}"
-        val many = Browser.tabsOf(Browser.space).size
-        count.text = if (many > 99) "∞" else "$many"; (count.parent as View).contentDescription = if (many == 1) "1 tab" else "$many tabs"
+        backButton.isEnabled = tab.canBack; backButton.alpha = if (tab.canBack) 1f else .45f
+        forwardButton.isEnabled = tab.canForward; forwardButton.alpha = if (tab.canForward) 1f else .45f
+        reloadButton.setImageResource(if (tab.loading) R.drawable.ic_stop else R.drawable.ic_reload)
+        reloadButton.contentDescription = if (tab.loading) "Stop loading" else "Reload"
         spaceButton.removeAllViews(); spaceButton.addView(badge(Browser.here), FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER)); spaceButton.contentDescription = "Space: ${Browser.here.name}"
+        paintTabStrip()
         fullScreen(tab.full)
     }
     private fun scroll(inside: View) = ScrollView(this).apply { isFillViewport = true; addView(inside) }
-    private fun problem(tab: Tab, text: String) = column(heading(text, 22f), label(tab.url.orEmpty(), 14f, quiet = true, lines = 3).margins(top = 8), button("Try again", shade(R.color.yellow), R.drawable.ic_reload) { tab.go(tab.url!!) }.margins(top = 20)) { pad(24, 48); gravity = Gravity.START }
+    private fun problem(tab: Tab, text: String) = column(heading(text, 22f), label(tab.url.orEmpty(), 14f, quiet = true, lines = 3).margins(top = 8)).apply {
+        pad(24, 48); gravity = Gravity.START
+        if (text.startsWith("This site is set aside") && tab.url != null) {
+            addView(button("Open for 5 minutes", shade(R.color.yellow), R.drawable.ic_forward) { Browser.allowFocusFor(tab.url!!); tab.go(tab.url!!) }.margins(top = 20))
+            addView(button("End focus mode", shade(R.color.solid)) { Browser.setFocus(0); tab.go(tab.url!!) }.margins(top = 8))
+        } else addView(button("Try again", shade(R.color.yellow), R.drawable.ic_reload) { tab.url?.let(tab::go) }.margins(top = 20))
+    }
     private var wasFull = false
     @Suppress("DEPRECATION")
     private fun fullScreen(on: Boolean) {
         tools.visibility = if (on) View.GONE else View.VISIBLE
+        aiButton.visibility = if (on) View.GONE else View.VISIBLE
         if (on) progress.visibility = View.GONE
         if (on == wasFull) return
         wasFull = on
@@ -212,7 +367,7 @@ class MainActivity : Activity() {
     }
     fun copy(text: String) { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("LEVI", text)) }
     fun share(text: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-    fun confirm(title: String, text: String, yes: String, act: () -> Unit) { AlertDialog.Builder(this, R.style.Dialog).setTitle(title).setMessage(text).setPositiveButton(yes) { _, _ -> act() }.setNegativeButton("Cancel", null).show() }
+    fun confirm(title: String, text: String, yes: String, act: () -> Unit) { AlertDialog.Builder(this, dialogStyle).setTitle(title).setMessage(text).setPositiveButton(yes) { _, _ -> act() }.setNegativeButton("Cancel", null).show().leviAccent(this) }
     fun openElsewhere(address: String) {
         val found = runCatching { if (address.startsWith("intent:")) Intent.parseUri(address, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, Uri.parse(address)) }.getOrNull() ?: return
         val backup = found.getStringExtra("browser_fallback_url")
@@ -228,6 +383,10 @@ class MainActivity : Activity() {
             if (roles.isRoleHeld(RoleManager.ROLE_BROWSER)) say("LEVI is already your browser for links.") else result(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER)) { }
         } else runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
     }
+    fun passwordSettings() {
+        try { startActivity(Intent("android.settings.AUTOFILL_SERVICE_SETTINGS")) }
+        catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)); say("Choose your password manager under Passwords and autofill in Android Settings.") }
+    }
     fun pageMenu(tab: Tab, element: GeckoSession.ContentDelegate.ContextElement) {
         val link = element.linkUri; val source = element.srcUri; val rows = ArrayList<Pair<String, () -> Unit>>()
         if (link != null) {
@@ -241,7 +400,7 @@ class MainActivity : Activity() {
             rows += "Open $name in a new tab" to { Browser.open(source, tab.spaceId, tab.private) }; rows += "Copy address of $name" to { copy(source) }
         }
         if (rows.isEmpty()) return
-        AlertDialog.Builder(this, R.style.Dialog).setTitle(element.linkText?.trim()?.take(80)?.ifEmpty { null } ?: hostOf(link ?: source)).setItems(rows.map { it.first }.toTypedArray()) { _, at -> rows[at].second() }.show()
+        AlertDialog.Builder(this, dialogStyle).setTitle(element.linkText?.trim()?.take(80)?.ifEmpty { null } ?: hostOf(link ?: source)).setItems(rows.map { it.first }.toTypedArray()) { _, at -> rows[at].second() }.show().leviAccent(this)
     }
 
     /* ---------- Answers from Android ---------- */
@@ -254,6 +413,53 @@ class MainActivity : Activity() {
     }
     @Deprecated("The replacement needs another library")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) { results.remove(code)?.invoke(data.takeIf { result == RESULT_OK }) }
+    fun importBookmarks() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+        result(pick) { choice ->
+            val uri = choice?.data ?: return@result
+            Thread {
+                val imported = runCatching {
+                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Could not read that file.")
+                    parseBookmarks(raw)
+                }.getOrElse { error -> Browser.main.post { say("Could not import bookmarks: ${error.message ?: "check the file"}.") }; return@Thread }
+                Browser.main.post {
+                    val existing = Browser.bookmarks.filter { it.spaceId == Browser.space }.mapTo(HashSet()) { it.url }
+                    var added = 0
+                    imported.forEach { (title, address) -> if (address !in existing) { Browser.bookmarks += Bookmark(Browser.space, address, title.ifBlank { hostOf(address) }); existing += address; added++ } }
+                    Browser.save(); say(if (added == 0) "No new bookmarks found." else "Imported $added bookmark${if (added == 1) "" else "s"} into ${Browser.here.name}.")
+                    panels.refresh()
+                }
+            }.start()
+        }
+    }
+    private fun parseBookmarks(raw: String): List<Pair<String, String>> {
+        fun safe(value: String): String? = runCatching { Uri.parse(value.trim().replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")).normalizeScheme() }.getOrNull()
+            ?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString()
+        if (raw.trimStart().startsWith("{") || raw.trimStart().startsWith("[")) {
+            val rows = runCatching { JSONArray(raw) }.getOrElse { JSONObject(raw).optJSONArray("bookmarks") ?: JSONArray() }
+            return (0 until rows.length()).mapNotNull { index ->
+                val row = rows.optJSONObject(index) ?: return@mapNotNull null
+                val url = safe(row.optString("url")) ?: return@mapNotNull null
+                row.optString("title") to url
+            }
+        }
+        val link = Regex("(?is)<a\\b[^>]*href\\s*=\\s*(['\\\"])(.*?)\\1[^>]*>(.*?)</a>")
+        return link.findAll(raw).mapNotNull { match ->
+            val url = safe(match.groupValues[2]) ?: return@mapNotNull null
+            val title = match.groupValues[3].replace(Regex("(?is)<[^>]+>"), "").replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").trim()
+            title to url
+        }.toList()
+    }
+    fun exportBookmarks() {
+        val pick = Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/html").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "LEVI Bookmarks.html")
+        result(pick) { choice ->
+            val uri = choice?.data ?: return@result
+            val rows = Browser.bookmarks.filter { it.spaceId == Browser.space }
+            fun escape(text: String) = text.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+            val html = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<meta charset=\"utf-8\"><title>LEVI Bookmarks</title><h1>LEVI Bookmarks · ${escape(Browser.here.name)}</h1><dl>\n" + rows.joinToString("\n") { "<dt><a href=\"${escape(it.url)}\">${escape(it.title)}</a>" } + "\n</dl>\n"
+            Thread { val saved = runCatching { contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(html) } ?: error("Could not write to that location.") }.isSuccess; Browser.main.post { say(if (saved) "Exported ${rows.size} bookmarks." else "Could not save the bookmarks file.") } }.start()
+        }
+    }
     fun permissions(names: List<String>, done: (Boolean) -> Unit) {
         val missing = names.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         // Having the rough place is enough when the exact one was asked for too.
@@ -274,11 +480,11 @@ class MainActivity : Activity() {
         val name = (fileName(response.uri, header("Content-Disposition")) ?: URLUtil.guessFileName(response.uri, null, type)).replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trimStart('.').ifBlank { "download" }.let { if (it.length > 120) it.substringBeforeLast('.').take(100) + "." + it.substringAfterLast('.', "").take(15) else it }
         val size = header("Content-Length")?.toLongOrNull()?.let { " (${sizeText(it)})" }.orEmpty()
         var chosen = false
-        AlertDialog.Builder(this, R.style.Dialog).setTitle("Download this file?").setMessage("$name$size\nfrom ${hostOf(response.uri)}" + if (name.endsWith(".apk", true)) "\n\nThis file can install an app. Only continue if you trust the website." else "")
+        AlertDialog.Builder(this, dialogStyle).setTitle("Download this file?").setMessage("$name$size\nfrom ${hostOf(response.uri)}" + if (name.endsWith(".apk", true)) "\n\nThis file can install an app. Only continue if you trust the website." else "")
             .setPositiveButton("Download") { _, _ ->
                 chosen = true
                 if (Build.VERSION.SDK_INT >= 29) save(body, name, type) else permissions(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)) { if (it) save(body, name, type) else body.close() }
-            }.setNegativeButton("Cancel", null).setOnDismissListener { if (!chosen) Thread { body.close() }.start() }.show()
+            }.setNegativeButton("Cancel", null).setOnDismissListener { if (!chosen) Thread { body.close() }.start() }.show().leviAccent(this)
     }
     private fun save(body: InputStream, name: String, type: String?) {
         say("Downloading $name"); val context = Browser.app

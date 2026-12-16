@@ -4,9 +4,12 @@
   "version": "1.0",
   "description": "Fills in waiting prompts, reads Claude's limits and measures memory. Part of LEVI Browser.",
   "browser_specific_settings": { "gecko": { "id": "levi@levi.browser" } },
-  "permissions": ["https://claude.ai/*", "nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
+  "permissions": ["https://claude.ai/*", "http://*/*", "https://*/*", "nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
   "background": { "scripts": ["background.js"] },
-  "content_scripts": [{ "matches": ["https://claude.ai/*"], "js": ["claude.js", "content.js"], "run_at": "document_idle" }],
+  "content_scripts": [
+    { "matches": ["https://claude.ai/*"], "js": ["claude.js", "content.js"], "run_at": "document_idle" },
+    { "matches": ["http://*/*", "https://*/*"], "js": ["reader.js"], "run_at": "document_idle" }
+  ],
   "experiment_apis": {
     "leviMemory": {
       "schema": "memory.json",

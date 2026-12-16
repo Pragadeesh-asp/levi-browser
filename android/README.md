@@ -15,9 +15,13 @@ LEVI is not in the Play Store, so Android may warn about an unknown developer. T
 ## What it does
 
 - Spaces, private tabs, bookmarks, history, find in page, desktop websites, and downloads to the phone's Downloads folder.
+- Six browser skins shared with LEVI for Windows: Frosted Brutal, Sticker Lab, Night Glass, Night Watch, Last Dawn, and Neon Arcade. Pick one under Menu, Settings; the choice and motion preference stay on the phone.
+- Android-native split view, reading mode with adjustable text, saved per-site LEVI colour treatments, focus timers and browsing-time break reminders.
+- Import and export bookmarks as Netscape HTML files, per-Space history and site-data controls, keyboard shortcuts, and AI page actions including summaries, key facts, scam checks and comparing two open pages.
 - "Memory and storage" shows what each tab and each Space uses. Tabs you have not used for a while sleep: they use no memory and come back as they were.
 - Known trackers are blocked. "Block ads" adds uBlock Origin from Mozilla's add-on website.
 - Prompts for Claude that wait until later. LEVI fills in the next one on claude.ai, and you press Send. It shows when a limit is reached and tells you when it ends. The list stays on the phone; it is not shared with a computer.
+- LEVI AI uses an OpenAI-compatible service you configure, such as OpenRouter, an Ollama service on the phone, or another compatible endpoint. Page text is sent only after you choose an AI page action; private-tab chats stay in memory.
 
 ## Privacy
 
@@ -32,5 +36,7 @@ It needs JDK 17 and the Android SDK (platform 37). `./gradlew :app:assembleDebug
 ## Known limits
 
 - Passwords are filled in by the password manager chosen in Android's settings, not by LEVI.
+- Android uses a stacked split layout in portrait and side-by-side layout in landscape. The desktop's floating side panel, Google-specific window, command palette, Windows Hello vault, automatic updater, and mouse gestures do not have identical Android counterparts.
+- Reading mode extracts article text and omits inline images and rich page formatting. Site colour treatments are lightweight CSS overrides, so some sites can override them.
 - Websites cannot send notifications, and films with the strictest copy protection may not play.
 - Large downloads stop when Android closes LEVI.

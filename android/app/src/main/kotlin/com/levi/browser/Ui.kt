@@ -3,6 +3,12 @@ package com.levi.browser
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -23,20 +29,87 @@ import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
 
-// LEVI's look in plain Android views: thick outlines, flat colours and a hard shadow.
+// Native Android translation of the six LEVI desktop skins. Keep component geometry shared;
+// each skin changes its palette, type treatment, and background motif.
+
+data class LeviSkin(
+    val id: String, val name: String, val detail: String, val page: Int, val solid: Int,
+    val ink: Int, val muted: Int, val edge: Int, val accent: Int, val teal: Int,
+    val danger: Int, val titleStyle: Int = 0, val dark: Boolean = false,
+)
+
+private fun color(value: Long) = value.toInt()
+val leviSkins = listOf(
+    LeviSkin("b", "Frosted Brutal", "Frosted panels over your Space colour", color(0xFFEFEAF8), color(0xFFFFFFFF), color(0xFF121212), color(0xFF2A2733), color(0xFF121212), color(0xFFFFD84D), color(0xFF6ED3C5), color(0xFFA11B1B)),
+    LeviSkin("a", "Sticker Lab", "Cream, bold outlines, hard shadows", color(0xFFF5F1E8), color(0xFFFFFFFF), color(0xFF121212), color(0xFF3A3631), color(0xFF121212), color(0xFFFFD84D), color(0xFF6ED3C5), color(0xFFA11B1B)),
+    LeviSkin("c", "Night Glass", "Dark smoked glass, coloured shadows", color(0xFF0E0E13), color(0xFF15151C), color(0xFFF5F1E8), color(0xFFCFC9BC), color(0xFFF5F1E8), color(0xFFFFD84D), color(0xFF6ED3C5), color(0xFFFFA3A3), 1, true),
+    LeviSkin("d", "Night Watch", "A sleeping city and its quiet hero", color(0xFF0B1020), color(0xFF131A33), color(0xFFEAF0FF), color(0xFFBCC7E6), color(0xFFEAF0FF), color(0xFFFFC53D), color(0xFF71D8D0), color(0xFFFFB0B4), 0, true),
+    LeviSkin("e", "Last Dawn", "Ash, embers and warning tape", color(0xFF17100E), color(0xFF241915), color(0xFFFBEDE0), color(0xFFDCC5B4), color(0xFFFBEDE0), color(0xFFFFC53D), color(0xFFFF8A4C), color(0xFFFFB3A6), 2, true),
+    LeviSkin("f", "Neon Arcade", "Violet, cyan and pink", color(0xFF120A24), color(0xFF1E1138), color(0xFFF6EEFF), color(0xFFD3C2EE), color(0xFF6FF3FF), color(0xFFFFE14D), color(0xFF6FF3FF), color(0xFFFFB0D6), 1, true),
+)
+fun leviSkin(id: String) = leviSkins.firstOrNull { it.id == id } ?: leviSkins[0]
+
+/** Drawn behind LEVI's own pages and chrome; website views remain untouched. */
+class SkinBackdropDrawable(private val context: Context) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(canvas: Canvas) {
+        val bounds = bounds; val skin = leviSkin(Browser.skinId)
+        if (bounds.width() <= 0 || bounds.height() <= 0) return
+        canvas.drawColor(skin.page)
+        val w = bounds.width().toFloat(); val h = bounds.height().toFloat(); val density = context.resources.displayMetrics.density
+        fun glow(x: Float, y: Float, radius: Float, tint: Int, alpha: Int) {
+            paint.shader = RadialGradient(x, y, radius, intArrayOf(Color.argb(alpha, Color.red(tint), Color.green(tint), Color.blue(tint)), Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y, radius, paint); paint.shader = null
+        }
+        when (skin.id) {
+            "b" -> { glow(w * .08f, h * .04f, w * .72f, Browser.here.color, 104); glow(w * .93f, h * .87f, w * .62f, color(0xFFB7A6FF), 80) }
+            "a" -> { paint.color = color(0xFF26121212); val step = (context.dp(18)).toFloat(); var y = step / 2; while (y < h) { var x = step / 2; while (x < w) { canvas.drawCircle(x, y, density, paint); x += step }; y += step } }
+            "c" -> { glow(w * .08f, h * .06f, w * .65f, Browser.here.color, 70); glow(w, h, w * .55f, color(0xFF684BFF), 44) }
+            "d" -> {
+                paint.color = color(0x66EAF0FF); val step = context.dp(42).toFloat()
+                for (i in 0..14) { val x = ((i * 73) % maxOf(1, w.toInt())).toFloat(); val y = ((i * 131) % maxOf(1, (h * .7f).toInt())).toFloat(); canvas.drawCircle(x, y, density * if (i % 4 == 0) 1.7f else 1f, paint) }
+                paint.shader = LinearGradient(0f, h * .78f, 0f, h, color(0x00202B57), color(0xFF121A3A), android.graphics.Shader.TileMode.CLAMP)
+                val skyline = android.graphics.Path().apply { moveTo(0f, h); lineTo(0f, h * .83f); lineTo(w * .1f, h * .83f); lineTo(w * .1f, h * .76f); lineTo(w * .2f, h * .76f); lineTo(w * .2f, h * .86f); lineTo(w * .34f, h * .86f); lineTo(w * .34f, h * .72f); lineTo(w * .43f, h * .72f); lineTo(w * .43f, h * .84f); lineTo(w * .61f, h * .84f); lineTo(w * .61f, h * .75f); lineTo(w * .72f, h * .75f); lineTo(w * .72f, h * .85f); lineTo(w, h * .85f); lineTo(w, h); close() }
+                canvas.drawPath(skyline, paint); paint.shader = null
+            }
+            "e" -> { glow(w * .82f, h * .82f, w * .58f, color(0xFFFF6B35), 88); paint.color = color(0x66FFC53D); val stripe = context.dp(13).toFloat(); var x = -h; while (x < w) { val p = android.graphics.Path().apply { moveTo(x, h); lineTo(x + stripe, h); lineTo(x + h * .2f + stripe, h * .8f); lineTo(x + h * .2f, h * .8f); close() }; canvas.drawPath(p, paint); x += stripe * 2 } }
+            "f" -> { glow(w * .7f, h * .58f, w * .48f, color(0xFFFF4FD8), 80); paint.color = color(0x336FF3FF); val step = context.dp(28).toFloat(); var x = 0f; while (x < w) { canvas.drawRect(x, 0f, x + density, h, paint); x += step }; var y = h * .68f; while (y < h) { canvas.drawRect(0f, y, w, y + density, paint); y += step } }
+        }
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
+    @Deprecated("Drawable opacity is not used by the browser chrome") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+}
 
 const val INK = 0xFF121212.toInt()
 fun Context.dp(value: Number) = (value.toFloat() * resources.displayMetrics.density + .5f).toInt()
-fun Context.shade(id: Int) = getColor(id)
+fun Context.shade(id: Int): Int {
+    val skin = leviSkin(Browser.skinId)
+    return when (id) {
+        R.color.page -> skin.page; R.color.solid -> skin.solid; R.color.ink -> skin.ink; R.color.muted -> skin.muted
+        R.color.edge -> skin.edge; R.color.yellow -> skin.accent; R.color.teal -> skin.teal; R.color.danger -> skin.danger
+        else -> getColor(id)
+    }
+}
 val Context.ink get() = shade(R.color.ink)
 val Context.muted get() = shade(R.color.muted)
+val Context.dialogStyle get() = if (leviSkin(Browser.skinId).dark) R.style.DialogDark else R.style.DialogLight
+fun android.app.AlertDialog.leviAccent(context: Context) {
+    listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_NEUTRAL)
+        .forEach { getButton(it)?.setTextColor(context.shade(R.color.yellow)) }
+}
 
-private var titleFace: Typeface? = null
-private var bodyFace: Typeface? = null
 fun TextView.font(size: Float, weight: Int = 400, title: Boolean = false) = apply {
-    if (titleFace == null) { titleFace = context.resources.getFont(R.font.display); bodyFace = context.resources.getFont(R.font.body) }
-    typeface = if (title) titleFace else bodyFace
-    fontVariationSettings = "'wght' $weight"; textSize = size; setTextColor(context.ink); includeFontPadding = true
+    val skin = leviSkin(Browser.skinId)
+    typeface = when {
+        title && skin.titleStyle == 1 -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+        title && skin.titleStyle == 2 -> Typeface.MONOSPACE
+        title -> context.resources.getFont(R.font.display)
+        else -> context.resources.getFont(R.font.body)
+    }
+    if (skin.titleStyle == 0 || !title) fontVariationSettings = "'wght' $weight"
+    setTypeface(typeface, if (weight >= 650 && (title || skin.titleStyle != 2)) Typeface.BOLD else Typeface.NORMAL)
+    textSize = size; setTextColor(context.ink); includeFontPadding = true
 }
 
 /** A box with an outline, and a hard shadow under it when `lift` is more than 0. */

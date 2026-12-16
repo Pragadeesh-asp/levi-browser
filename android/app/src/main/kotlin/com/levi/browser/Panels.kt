@@ -2,6 +2,9 @@ package com.levi.browser
 
 import android.text.InputType
 import android.text.format.DateFormat
+import android.app.AlertDialog
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -20,21 +23,36 @@ class Panels(private val at: MainActivity) {
     private val title = at.heading("", 24f)
     private val head = at.row(title.sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Close") { close() }) { pad(20, 10, 10, 4) }
     private val scroller = ScrollView(at).apply { addView(column); isFillViewport = true; clipToPadding = false }
-    val layer = at.column(head, scroller.sized(MATCH_PARENT, 0, 1f)) { setBackgroundColor(at.shade(R.color.page)); isClickable = true; visibility = View.GONE }
+    val layer = at.column(head, scroller.sized(MATCH_PARENT, 0, 1f)) { background = SkinBackdropDrawable(at); isClickable = true; visibility = View.GONE }
     private var build: (() -> Unit)? = null
     private var typing = false
+    private val timer = Handler(Looper.getMainLooper())
+    private var breakRunnable: Runnable? = null
     private val isOpen get() = layer.visibility == View.VISIBLE
 
     private fun open(name: String, top: Boolean = true, content: () -> Unit) {
+        if (title.text == "Breathing break" && name != "Breathing break") stopBreak()
         layer.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         head.visibility = if (top) View.VISIBLE else View.GONE
         at.behind(true); title.text = name; typing = false; build = content; draw(); scroller.scrollTo(0, 0)
-        if (!isOpen) { layer.visibility = View.VISIBLE; layer.alpha = 0f; layer.animate().alpha(1f).setDuration(120).start() }
+        if (!isOpen) {
+            layer.visibility = View.VISIBLE
+            if (Browser.motion) { layer.alpha = 0f; layer.animate().alpha(1f).setDuration(120).start() } else layer.alpha = 1f
+        }
     }
     private fun draw() { column.removeAllViews(); column.pad(18, 8, 18, 28); build?.invoke() }
-    fun close() { at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
+    fun close() { stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
     fun back(): Boolean { if (!isOpen) return false; close(); return true }
     fun refresh() { if (isOpen && !typing) draw() }
+    fun skinChanged() {
+        layer.background = SkinBackdropDrawable(at)
+        title.font(24f, 750, true)
+        (head.getChildAt(1) as? android.widget.ImageButton)?.let {
+            it.imageTintList = android.content.res.ColorStateList.valueOf(at.ink)
+            it.background = at.pressable(at.box(at.shade(R.color.solid), 12, 0))
+        }
+        if (isOpen && !typing) draw()
+    }
     fun tabChanged() { if (isOpen && title.text == "Tabs") refresh() }
     private fun add(view: View) { column.addView(view, view.layoutParams ?: LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
     private fun head(text: String) = add(at.heading(text, 18f).margins(2, 12, 0, 8))
@@ -72,9 +90,12 @@ class Panels(private val at: MainActivity) {
     fun home(): View = at.column {
         pad(22, 34, 22, 28)
         val space = Browser.here; val tab = Browser.tab
-        addView(at.row(at.badge(space, 52), at.heading(if (tab?.private == true) "Private tab" else space.name, 28f).margins(left = 14)) { })
-        if (tab?.private == true) addView(at.label("LEVI does not save what you do in this tab. You stay signed out, and websites can still see your visit.", 15f, quiet = true).margins(top = 12))
-        addView(at.label("Search or type an address", 17f, quiet = true).apply { background = at.pressable(at.box(at.shade(R.color.solid), 14, 4)); pad(18, 15, 22, 19); setOnClickListener { address() }; asButton() }.sized(MATCH_PARENT, WRAP_CONTENT).margins(top = 24, bottom = 20))
+        addView(at.card(fill = at.shade(R.color.solid)) {
+            addView(at.row(at.badge(space, 50), at.column(at.heading("LEVI", 30f), at.label("${space.name} · ${leviSkin(Browser.skinId).name}", 14f, 600, quiet = true, lines = 1)).margins(left = 14)) { pad(0, 2, 0, 12) })
+            addView(at.label(if (tab?.private == true) "A private place to browse." else "Your browser, your Spaces.", 17f, 650).margins(2, 4, 0, 14))
+            addView(at.button("Search or type an address", at.shade(R.color.yellow), R.drawable.ic_find) { address() }.sized(MATCH_PARENT, WRAP_CONTENT))
+        }.margins(top = 4, bottom = 20))
+        if (tab?.private == true) addView(at.card(at.label("Private tab", 17f, 700), at.label("LEVI does not save what you do in this tab. You stay signed out, and websites can still see your visit.", 14.5f, quiet = true).margins(top = 4)))
         if (tab?.private == true) return@column
         val next = Browser.prompts.next(space.id); val limit = Browser.limits.of(space.id)
         if (limit != null || next != null) addView(at.card(fill = space.color) {
@@ -110,15 +131,26 @@ class Panels(private val at: MainActivity) {
         add(at.item(R.drawable.ic_plus, "New tab") { close(); Browser.open(null); address() })
         add(at.item(R.drawable.ic_private, "New private tab", "Nothing from it is saved") { close(); Browser.open(null, private = true); address() })
         val waiting = Browser.prompts.open.size; val limit = Browser.limits.of(Browser.space)
+        add(at.item(R.drawable.ic_ask, "LEVI AI", if (AiAssistant.status(at).ready) "Ask about pages or start a chat" else "Connect an AI service, then ask questions") { ai() })
         add(at.item(R.drawable.ic_list, "Prompts and limits", if (limit != null) "Claude’s limit is reached" + (limit.resetAt?.let { ", ready again in ${timeLeft(it)}" } ?: "") else if (waiting > 0) "$waiting waiting" else "Keep prompts for Claude until later") { prompts() })
         add(at.item(R.drawable.ic_meter, "Memory and storage", "What each tab and Space uses") { memory() })
         add(at.item(R.drawable.ic_library, "Bookmarks and history") { library() })
+        add(at.item(R.drawable.ic_key, "Passwords", "Use the password manager selected in Android") { close(); at.passwordSettings() })
+        add(at.item(R.drawable.ic_download, "Import bookmarks", "From a Netscape HTML bookmark file") { close(); at.importBookmarks() })
+        add(at.item(R.drawable.ic_send, "Export bookmarks", "Save this Space as an HTML file") { close(); at.exportBookmarks() })
+        if (tab?.url?.startsWith("http") == true) add(at.item(R.drawable.ic_reader, "Reading mode", "Read the article without page clutter") { close(); reader() })
         add(at.item(R.drawable.ic_download, "Downloads") { close(); at.downloads() })
+        if (Browser.splitTab != null) add(at.item(R.drawable.ic_split, "Close split view", "Return to one page") { Browser.splitWith(null); close() })
+        else add(at.item(R.drawable.ic_split, "Split view", "Show another tab beside this page") { splitPicker() })
         if (tab != null && page) {
             add(at.item(R.drawable.ic_find, "Find in page") { close(); at.find() })
+            add(at.item(R.drawable.ic_reader, "Change this website’s look", "Use a LEVI colour treatment on this site") { siteAppearance() })
             add(at.switch("Desktop website", "Ask for the version made for computers", tab.desktop) { tab.showDesktop(it); close() })
         }
         add(at.switch("Block ads", if (Browser.blocker == null) "Adds uBlock Origin from Mozilla’s add-on website" else "With uBlock Origin", Browser.blocking) { block(it) })
+        add(at.item(R.drawable.ic_privacy, "Privacy and site data", "Tracking protection, permissions and clear data") { privacy() })
+        add(at.item(R.drawable.ic_leaf, "Focus and breaks", if (Browser.focusUntil > now()) "${((Browser.focusUntil - now() + 59) / 60)} min left" else "Set distracting sites aside and rest") { focus() })
+        add(at.item(R.drawable.ic_command, "Shortcuts", "Keyboard controls for a phone or tablet") { shortcuts() })
         add(at.item(R.drawable.ic_settings, "Settings") { settings() })
     }
 
@@ -138,6 +170,145 @@ class Panels(private val at: MainActivity) {
         }.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 12))
     }
     private fun LinearLayout.children() = (0 until childCount).map(::getChildAt)
+
+    fun split() = splitPicker()
+    private fun splitPicker() {
+        val active = Browser.tab ?: return
+        val candidates = Browser.tabsOf(active.spaceId).filter { it !== active && it.private == active.private }
+        if (candidates.isEmpty()) {
+            at.confirm("Split view", "Open a second tab in this Space first. Split view keeps private tabs separate from regular tabs.", "New tab") {
+                val other = Browser.open(null, active.spaceId, active.private, false); Browser.splitWith(other); close()
+            }
+            return
+        }
+        AlertDialog.Builder(at, at.dialogStyle)
+            .setTitle("Show which tab beside this page?")
+            .setItems(candidates.map { it.title.ifBlank { hostOf(it.url).ifBlank { "New tab" } } }.toTypedArray()) { _, index -> Browser.splitWith(candidates[index]); close() }
+            .setNegativeButton("Cancel", null).show().leviAccent(at)
+    }
+
+    /* ---------- Reading mode ---------- */
+    fun reader() {
+        val tab = Browser.tab ?: return
+        if (tab.url?.startsWith("http") != true) return
+        val controls = at.row(at.button("A−") {}, at.label("19 px", 14f, 650).apply { gravity = Gravity.CENTER }, at.button("A+") {}).margins(bottom = 12)
+        val body = at.column(controls, at.label("Reading page…", 14f, quiet = true))
+        val sizeLabel = controls.getChildAt(1) as android.widget.TextView
+        var size = at.getSharedPreferences("reader", android.content.Context.MODE_PRIVATE).getInt("size", 19).coerceIn(15, 29)
+        val placeholder = body.getChildAt(1) as android.widget.TextView
+        val content = android.widget.TextView(at).apply { textSize = size.toFloat(); setTextIsSelectable(true); setTextColor(at.ink); setLineSpacing(at.dp(5).toFloat(), 1.08f); typeface = at.resources.getFont(R.font.body) }
+        fun setSize(next: Int) { size = next.coerceIn(15, 29); content.textSize = size.toFloat(); sizeLabel.text = "$size px"; at.getSharedPreferences("reader", android.content.Context.MODE_PRIVATE).edit().putInt("size", size).apply() }
+        (controls.getChildAt(0) as android.widget.Button).setOnClickListener { setSize(size - 2) }
+        (controls.getChildAt(2) as android.widget.Button).setOnClickListener { setSize(size + 2) }
+        body.addView(at.row(at.button("Copy text", at.shade(R.color.solid), R.drawable.ic_copy) { if (content.text.isNotBlank()) { at.copy(content.text.toString()); at.say("Article text copied.") } }, at.button("Share", at.shade(R.color.solid), R.drawable.ic_send) { if (content.text.isNotBlank()) at.share(content.text.toString()) }).margins(bottom = 12))
+        body.addView(at.heading("", 27f).apply { tag = "reader-title" }.margins(bottom = 6))
+        body.addView(at.label("", 13f, quiet = true).apply { tag = "reader-source" }.margins(bottom = 14))
+        body.addView(content)
+        open("Reading mode") { add(body) }
+        setSize(size)
+        AiAssistant.readPage(tab) { article ->
+            if (!isOpen || title.text != "Reading mode") return@readPage
+            if (article == null) { placeholder.text = "LEVI could not find readable page text. Try opening the article itself, or check that the page finished loading."; return@readPage }
+            placeholder.visibility = View.GONE
+            (body.findViewWithTag<android.widget.TextView>("reader-title")).text = article.title
+            (body.findViewWithTag<android.widget.TextView>("reader-source")).text = hostOf(article.url)
+            content.text = article.text
+            setSize(size)
+        }
+    }
+
+    /* ---------- Privacy and site data ---------- */
+    private fun privacy(): Unit = open("Privacy and site data") {
+        add(at.card(at.heading("Protection is on", 20f), at.label("GeckoView blocks known trackers and dangerous websites. LEVI requests Global Privacy Control and isolates third-party cookies. Certificate and browser security checks stay enabled.", 14.5f, quiet = true).margins(top = 6)))
+        add(at.item(R.drawable.ic_privacy, "Block ads and trackers", if (Browser.blocker == null) "Add free uBlock Origin from Mozilla" else if (Browser.blocking) "uBlock Origin is enabled" else "uBlock Origin is installed and paused") { block(!Browser.blocking) })
+        add(at.item(R.drawable.ic_library, "Clear this Space’s history", "Bookmarks and other Spaces are kept") {
+            at.confirm("Clear browsing history?", "This removes visited-page history from ${Browser.here.name}. It does not remove bookmarks or saved website sign-ins.", "Clear history") { Browser.history.removeAll { it.spaceId == Browser.space }; Browser.save(); privacy() }
+        })
+        add(at.item(R.drawable.ic_stop, "Sign out of websites in this Space", "Clear cookies and site storage on this phone") {
+            at.confirm("Clear website data?", "This signs you out of websites and removes their saved data in ${Browser.here.name}. Bookmarks and history stay. Other Spaces are not changed.", "Clear site data") { Browser.clearSpace(Browser.space); at.say("Website data cleared for ${Browser.here.name}."); privacy() }
+        })
+        add(at.label("LEVI asks before websites use location, camera, microphone, notifications or open another app. Change Android app permissions in Settings, Apps, LEVI Browser.", 14f, quiet = true).margins(top = 16))
+    }
+
+    fun shortcuts(): Unit = open("Shortcuts") {
+        add(at.label("Use a hardware keyboard with these shortcuts. Android’s own back gesture and touch selection continue to work on pages.", 14.5f, quiet = true).margins(bottom = 10))
+        val groups = listOf(
+            "Tabs" to listOf("Ctrl+T" to "New tab", "Ctrl+W" to "Close tab", "Ctrl+Tab" to "Next tab", "Ctrl+Shift+Tab" to "Previous tab", "Ctrl+1–8" to "Select tab", "Ctrl+9" to "Last tab", "Ctrl+Shift+N" to "New private tab"),
+            "This page" to listOf("Alt+← / →" to "Back or forward", "Ctrl+R" to "Reload", "Ctrl+F" to "Find in page", "Ctrl+D" to "Add or remove bookmark", "Alt+R" to "Reading mode", "Alt+S" to "Split view"),
+            "LEVI" to listOf("Ctrl+L" to "Address bar", "Alt+I" to "LEVI AI", "Ctrl+H" to "Bookmarks and history", "Ctrl+J" to "Downloads", "F1" to "Shortcuts")
+        )
+        groups.forEach { (name, rows) ->
+            head(name)
+            rows.forEach { (keys, description) -> add(at.row(at.label(keys, 13f, 700).sized(128, WRAP_CONTENT), at.label(description, 14.5f).sized(0, WRAP_CONTENT, 1f)) { pad(4, 5, 0, 5); minimumHeight = at.dp(42) })
+        }
+    }
+    }
+
+    private fun siteAppearance(): Unit = open("This website’s look") {
+        val tab = Browser.tab ?: return@open
+        val current = Browser.siteLook(tab)
+        add(at.label("Choose a LEVI colour treatment for ${hostOf(tab.url)}. It is remembered for this site on this phone. Some websites set their own colours over the top; choose Original to undo the treatment.", 14f, quiet = true).margins(bottom = 12))
+        val options = listOf(null to "Original website", "a" to "Sticker Lab · warm paper", "b" to "Frosted Brutal · lilac", "c" to "Night Glass · dark")
+        options.forEach { (id, name) ->
+            add(at.item(if (id == current) R.drawable.ic_check else R.drawable.ic_reader, name, if (id == current) "In use" else null) {
+                Browser.setSiteLook(tab, id); at.say(if (id == null) "${hostOf(tab.url)} looks like itself again." else "LEVI’s $name colours are applied on ${hostOf(tab.url)}."); close()
+            })
+        }
+    }
+
+    /* ---------- Focus mode and break reminders ---------- */
+    private fun focus(): Unit = open("Focus and breaks") {
+        val active = Browser.focusUntil > now()
+        add(at.card(at.heading(if (active) "Focus is on" else "Make room to focus", 20f), at.label(if (active) "${(Browser.focusUntil - now() + 59) / 60} minutes left. The pages stay where they are. A site you set aside shows a clear pause screen." else "Set aside distracting sites for a while. You can allow a blocked site for five minutes or end focus from its pause screen.", 14.5f, quiet = true).margins(top = 5)))
+        head("Sites to set aside")
+        val siteList = at.column(); add(siteList)
+        fun paintSites() {
+            siteList.removeAllViews()
+            if (Browser.focusSites.isEmpty()) siteList.addView(at.label("No sites yet. Add one such as social.example.", 14f, quiet = true).margins(bottom = 8))
+            Browser.focusSites.forEach { site -> siteList.addView(at.row(at.label(site, 15f, 600).sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Remove $site") { Browser.focusSites.remove(site); Browser.save(); paintSites() }) { pad(4, 2, 0, 4) }) }
+        }
+        paintSites()
+        val field = input("", "example.com")
+        val addSite = at.button("Add site", at.shade(R.color.solid), R.drawable.ic_plus) {
+            val site = Browser.normalizeFocusSite(field.text.toString())
+            if (site == null) at.say("Enter a site such as example.com.")
+            else if (site in Browser.focusSites) at.say("$site is already on the list.")
+            else { Browser.focusSites += site; Browser.save(); field.setText(""); paintSites() }
+        }
+        add(at.row(field.sized(0, WRAP_CONTENT, 1f), addSite.sized(WRAP_CONTENT, WRAP_CONTENT).margins(left = 8)).margins(bottom = 14))
+        head("Focus timer")
+        add(at.label("Choose how long to set the listed sites aside in every Space, including private tabs.", 14f, quiet = true).margins(bottom = 8))
+        add(buttons(*listOf(25, 50, 90).map { minutes -> at.button("$minutes min", at.shade(R.color.yellow), R.drawable.ic_leaf) {
+            if (Browser.focusSites.isEmpty()) at.say("Add at least one site before starting focus.")
+            else { Browser.setFocus(minutes); close(); at.say("Focus started for $minutes minutes.") }
+        } }.toTypedArray()))
+        if (active) add(at.button("End focus now", at.shade(R.color.solid), R.drawable.ic_stop) { Browser.setFocus(0); at.say("Focus mode ended."); focus() }.margins(top = 8))
+        head("Break reminders")
+        add(at.label("Reminders count time while LEVI is open and not in a private tab.", 14f, quiet = true).margins(bottom = 8))
+        add(buttons(*listOf(0, 25, 50, 90).map { minutes -> at.button(if (minutes == 0) "Never" else "${minutes} min", at.shade(if (Browser.breakEvery == minutes) R.color.teal else R.color.solid)) { Browser.setBreakReminder(minutes); at.say(if (minutes == 0) "Break reminders are off." else "Break reminder set for every $minutes minutes."); focus() }.apply { isSelected = Browser.breakEvery == minutes } }.toTypedArray()))
+        add(at.button("Take a breathing break now", at.shade(R.color.yellow), R.drawable.ic_leaf) { breakNow() }.margins(top = 14))
+    }
+
+    fun breakNow() {
+        val phase = at.heading("Breathe in", 28f).apply { gravity = Gravity.CENTER }
+        val left = at.label("60 seconds · 1 of 5", 15f, quiet = true).apply { gravity = Gravity.CENTER }
+        val card = at.column(phase.sized(MATCH_PARENT, 120), left.margins(bottom = 16), at.label("Let your shoulders drop. Look away from the screen.", 14f, quiet = true).apply { gravity = Gravity.CENTER }, at.button("Back to browsing", at.shade(R.color.yellow)) { close() }) { gravity = Gravity.CENTER; pad(10, 25, 10, 20) }
+        open("Breathing break") { add(card) }
+        val phases = listOf("Breathe in" to 4, "Hold" to 2, "Breathe out" to 6)
+        var elapsed = 0
+        lateinit var task: Runnable
+        task = Runnable {
+            if (!isOpen || title.text != "Breathing break") { stopBreak(); return@Runnable }
+            if (elapsed >= 60) { stopBreak(); close(); at.say("Break complete. Take a moment before returning to the page."); return@Runnable }
+            val offset = elapsed % 12
+            var passed = 0
+            phase.text = phases.first { (_, length) -> (passed + length).let { end -> val hit = offset < end; if (!hit) passed = end; hit } }.first
+            left.text = "${60 - elapsed} seconds · ${elapsed / 12 + 1} of 5"
+            elapsed++; timer.postDelayed(task, 1000)
+        }
+        breakRunnable = task; task.run()
+    }
+    private fun stopBreak() { breakRunnable?.let(timer::removeCallbacks); breakRunnable = null }
 
     /* ---------- Memory and storage ---------- */
     fun memory(): Unit = open("Memory and storage") {
@@ -182,6 +353,50 @@ class Panels(private val at: MainActivity) {
             }.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 12))
         }
         add(at.button("New Space", at.shade(R.color.yellow), R.drawable.ic_plus) { edit(null) }.margins(top = 4))
+    }
+
+    /* ---------- LEVI AI ---------- */
+    fun ai(): Unit = open("LEVI AI") {
+        add(AiChatView(at, Browser.space, Browser.tab?.private == true) { aiSettings() }.sized(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private fun aiSettings(): Unit = open("AI settings") {
+        var provider = AiAssistant.providers.firstOrNull { it.id == AiAssistant.status(at).provider } ?: AiAssistant.providers[0]
+        val current = AiAssistant.status(at)
+        val choice = Flow(at)
+        val base = input(current.baseUrl, "https://service.example/v1")
+        base.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        val key = input("", "Paste the API key").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; imeOptions = EditorInfo.IME_ACTION_NEXT }
+        if (current.hasKey) key.hint = "Saved. Paste a replacement, or choose Forget key below."
+        val model = input(current.model, "Model name")
+        val result = at.label("", 14f, quiet = true, lines = 4).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        fun paintChoices() {
+            choice.removeAllViews()
+            AiAssistant.providers.forEach { item -> choice.addView(at.button(item.name, at.shade(if (item.id == provider.id) R.color.yellow else R.color.solid)) {
+                provider = item
+                if (base.text.isBlank() || current.provider != item.id) { base.setText(item.baseUrl); model.setText(item.model); key.setText("") }
+                paintChoices()
+            }.apply { isSelected = item.id == provider.id }) }
+        }
+        paintChoices()
+        add(at.label("LEVI AI uses an OpenAI-compatible service you choose. Internet services must use HTTPS; only localhost services may use HTTP.", 14f, quiet = true).margins(bottom = 12))
+        head("AI service"); add(choice)
+        add(at.label("Service address", 14f, 650).margins(2, 12, 0, 5)); add(base)
+        add(at.label("API key", 14f, 650).margins(2, 12, 0, 5)); add(key)
+        add(at.label("The key is encrypted with Android Keystore and is not included in chat history.", 12.5f, quiet = true).margins(4, 4, 0, 4))
+        add(at.label("Model", 14f, 650).margins(2, 12, 0, 5)); add(model)
+        add(at.row(at.button("Save and test", at.shade(R.color.yellow)) {
+            result.text = "Saving connection…"
+            AiAssistant.save(at, provider.id, base.text.toString(), model.text.toString(), key.text.toString()) { issue ->
+                if (issue != null) { result.text = issue; return@save }
+                key.setText(""); result.text = "Connected. Checking available models…"
+                AiAssistant.models(at) { names, failure ->
+                    result.text = when { failure != null -> failure; names.isNullOrEmpty() -> "Connected. The service did not return a model list; the model name will still be used."; else -> "Connected. Models available: ${names.take(8).joinToString(", ")}${if (names.size > 8) "…" else ""}" }
+                }
+            }
+        }, at.button("Forget key", at.shade(R.color.solid)) { AiAssistant.forgetKey(at); key.setText(""); result.text = "Saved key forgotten." }) { pad(0, 14, 0, 8) })
+        add(result)
+        add(at.label("Page text is sent only when you choose a page action. Chats and settings stay on this phone; private-tab chats are not saved.", 13.5f, quiet = true).margins(top = 14))
     }
     private fun edit(space: Space?): Unit = open(if (space == null) "New Space" else "Change Space") {
         typing = true
@@ -263,9 +478,10 @@ class Panels(private val at: MainActivity) {
     }
 
     /* ---------- Bookmarks, history and settings ---------- */
-    private fun library(): Unit = open("Bookmarks and history") {
+    fun library(): Unit = open("Bookmarks and history") {
         val marks = Browser.bookmarks.filter { it.spaceId == Browser.space }; val visits = Browser.history.filter { it.spaceId == Browser.space }
         fun line(icon: Int, title: String, url: String, remove: () -> Unit) = add(at.row(at.item(icon, title.ifBlank { hostOf(url) }, hostOf(url)) { close(); (Browser.tab ?: Browser.open(null)).go(url); at.showTab() }.sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Remove $title") { remove(); Browser.save(); refresh() }))
+        add(buttons(at.button("Import HTML", at.shade(R.color.solid), R.drawable.ic_download) { close(); at.importBookmarks() }, at.button("Export HTML", at.shade(R.color.solid), R.drawable.ic_send) { close(); at.exportBookmarks() }).margins(bottom = 10))
         head("Bookmarks"); if (marks.isEmpty()) add(at.label("Add one from the menu while a page is open.", 14.5f, quiet = true))
         marks.forEach { line(R.drawable.ic_leaf, it.title, it.url) { Browser.bookmarks.remove(it) } }
         head("History"); if (visits.isEmpty()) add(at.label("Pages you visit in this Space appear here.", 14.5f, quiet = true))
@@ -273,12 +489,31 @@ class Panels(private val at: MainActivity) {
         visits.take(150).forEach { line(R.drawable.ic_forward, it.title, it.url) { Browser.history.remove(it) } }
     }
     private fun settings(): Unit = open("Settings") {
+        head("LEVI AI")
+        add(at.item(R.drawable.ic_ask, "AI service", if (AiAssistant.status(at).ready) "${AiAssistant.status(at).name} · ${AiAssistant.status(at).model}" else "Connect a service you choose") { aiSettings() })
+        head("Browser skin")
+        add(at.label("The same six LEVI skins as the Windows browser.", 14f, quiet = true).margins(2, 0, 0, 8))
+        for (skin in leviSkins) {
+            val selected = Browser.skinId == skin.id
+            val preview = at.row().apply {
+                val hues = listOf(skin.page, skin.solid, skin.accent, skin.teal)
+                hues.forEach { hue -> addView(View(at).apply { background = at.box(hue, 5, 0, skin.edge) }.sized(17, 34).margins(right = 4)) }
+            }.sized(86, 38)
+            val words = at.column(at.label(skin.name, 15f, 700), at.label(skin.detail, 12.5f, quiet = true, lines = 2)).sized(0, WRAP_CONTENT, 1f).margins(left = 10)
+            val mark = at.label(if (selected) "✓" else "", 19f, 800).apply { setTextColor(if (skin.dark) skin.accent else skin.ink); gravity = Gravity.CENTER }.sized(26, 40)
+            add(at.row(preview, words, mark) {
+                background = at.pressable(at.box(if (selected) skin.solid else at.shade(R.color.solid), 14, if (selected) 3 else 1, skin.edge))
+                pad(10, 8, 8, 11); minimumHeight = at.dp(62); setOnClickListener { Browser.skinId = skin.id; Browser.save(); at.applySkin() }; asButton()
+            }.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 8))
+        }
+        add(at.switch("Motion effects", "Animate panels and tab changes", Browser.motion) { Browser.motion = it; Browser.save(); refresh() })
         head("Search with"); val picks = Flow(at)
         searches.forEach { (name, url) -> picks.addView(at.button(name, at.shade(if (Browser.search == url) R.color.yellow else R.color.solid)) { Browser.search = url; Browser.save(); refresh() }.apply { isSelected = Browser.search == url }) }; add(picks)
         head("LEVI")
         add(at.item(R.drawable.ic_home, "Open links from other apps in LEVI", "Makes LEVI the browser of this phone") { at.makeDefault() })
         add(at.item(R.drawable.ic_download, "Look for an update", "This is version ${BuildConfig.VERSION_NAME}") { close(); Browser.open("https://github.com/Pragadeesh-asp/levi-browser/releases") })
         head("Privacy")
+        add(at.item(R.drawable.ic_key, "Passwords and sign-in", "Android autofill protects logins") { at.passwordSettings() })
         add(at.label("LEVI has no account and sends nothing to its makers. Tabs, prompts and limits stay on this phone. Known trackers are blocked; the page engine gets lists of dangerous websites from Mozilla.", 14.5f, quiet = true))
         head("Open source")
         add(at.label("Pages are shown by GeckoView ${org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION} from Mozilla (MPL 2.0, source at searchfox.org). Fonts: Bricolage Grotesque and Instrument Sans (SIL Open Font License). The ad blocker, when added, is uBlock Origin (GPLv3).", 14.5f, quiet = true))

@@ -8,6 +8,7 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
+import org.mozilla.geckoview.WebExtension
 
 /** One tab. It has a page only while it is awake; asleep, it is an address and a saved state. */
 class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSession.ContentDelegate, GeckoSession.NavigationDelegate, GeckoSession.ProgressDelegate, MediaSession.Delegate {
@@ -16,6 +17,8 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     var saved: String? = null
     var usedAt = now()
     var session: GeckoSession? = null; private set
+    var pagePort: WebExtension.Port? = null
+    var selectedText = ""
     var loading = false; private set
     var progress = 0; private set
     var secure = false; private set
@@ -54,6 +57,10 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
         return make().also { it.open(Browser.runtime); if (state != null && state.size > 0) it.restoreState(state) else it.loadUri(address) }
     }
     fun go(address: String) {
+        selectedText = ""
+        if (Browser.focusBlocked(address)) {
+            url = address; failed = "This site is set aside while you focus."; loading = false; progress = 0; changed(); return
+        }
         failed = null; url = address; loading = true; progress = 5
         val page = session ?: make().also { it.open(Browser.runtime) }
         page.loadUri(address); changed()
@@ -64,7 +71,7 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     fun end() {
         val page = session ?: return
         Browser.screen?.release(page)
-        session = null; loading = false; playing = false; full = false; canBack = false; canForward = false
+        session = null; pagePort = null; loading = false; playing = false; full = false; canBack = false; canForward = false
         page.close()
     }
     fun showDesktop(on: Boolean) {
@@ -83,6 +90,8 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     override fun onLocationChange(session: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
         if (url == null || url == "about:blank" && this.url != null) return
         this.url = url; page = url; failed = null
+        selectedText = ""
+        Browser.applySiteLook(this)
         Browser.visited(this, url); changed()
     }
     override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { canBack = canGoBack; changed() }
@@ -108,6 +117,10 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     }
 
     override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
+        if (Browser.focusBlocked(request.uri)) {
+            url = request.uri; failed = "This site is set aside while you focus."; loading = false; changed()
+            return GeckoResult.fromValue(AllowOrDeny.DENY)
+        }
         val scheme = Uri.parse(request.uri).scheme?.lowercase() ?: return null
         if (scheme in setOf("http", "https", "about", "data", "blob", "moz-extension", "resource", "view-source", "javascript")) return null
         // Another app opens only after a tap, and the person is asked first.

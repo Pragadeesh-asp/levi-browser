@@ -28,11 +28,11 @@ object Asker : PromptDelegate, PermissionDelegate {
     private fun ask(prompt: PromptDelegate.BasePrompt, build: MainActivity.(AlertDialog.Builder, Question) -> Unit): GeckoResult<PromptResponse> {
         val screen = Browser.screen ?: return GeckoResult.fromValue(prompt.dismiss())
         val question = Question(GeckoResult(), prompt)
-        val dialog = AlertDialog.Builder(screen, R.style.Dialog)
+        val dialog = AlertDialog.Builder(screen, screen.dialogStyle)
         prompt.title?.takeIf { it.isNotBlank() }?.let(dialog::setTitle)
         screen.build(dialog, question)
         dialog.setOnDismissListener { question.answer { prompt.dismiss() } }
-        val shown = dialog.show()
+        val shown = dialog.show().apply { leviAccent(screen) }
         prompt.setDelegate(object : PromptDelegate.PromptInstanceDelegate { override fun onPromptDismiss(prompt: PromptDelegate.BasePrompt) { shown.dismiss() } })
         return question.result
     }
@@ -97,15 +97,15 @@ object Asker : PromptDelegate, PermissionDelegate {
         val question = Question(GeckoResult(), prompt); val old = prompt.defaultValue.orEmpty(); val at = Calendar.getInstance()
         Regex("(\\d{4})-(\\d{2})-(\\d{2})").find(old)?.destructured?.let { (year, month, day) -> at.set(year.toInt(), month.toInt() - 1, day.toInt()) }
         Regex("(\\d{2}):(\\d{2})").find(old)?.destructured?.let { (hour, minute) -> at.set(Calendar.HOUR_OF_DAY, hour.toInt()); at.set(Calendar.MINUTE, minute.toInt()) }
-        fun time(before: String) = TimePickerDialog(screen, R.style.Dialog, { _, hour, minute -> question.answer { prompt.confirm(before + String.format(Locale.ROOT, "%02d:%02d", hour, minute)) } },
-            at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(screen)).apply { setOnDismissListener { question.answer { prompt.dismiss() } } }.show()
+        fun time(before: String) = TimePickerDialog(screen, screen.dialogStyle, { _, hour, minute -> question.answer { prompt.confirm(before + String.format(Locale.ROOT, "%02d:%02d", hour, minute)) } },
+            at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(screen)).apply { setOnDismissListener { question.answer { prompt.dismiss() } } }.also { it.show(); it.leviAccent(screen) }
         if (prompt.type == PromptDelegate.DateTimePrompt.Type.TIME) { time(""); return question.result }
         var chosen = false
-        DatePickerDialog(screen, R.style.Dialog, { _, year, month, day ->
+        DatePickerDialog(screen, screen.dialogStyle, { _, year, month, day ->
             chosen = true
             val date = String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, day)
             if (prompt.type == type) question.answer { prompt.confirm(date) } else time("${date}T")
-        }, at.get(Calendar.YEAR), at.get(Calendar.MONTH), at.get(Calendar.DAY_OF_MONTH)).apply { setOnDismissListener { if (!chosen) question.answer { prompt.dismiss() } } }.show()
+        }, at.get(Calendar.YEAR), at.get(Calendar.MONTH), at.get(Calendar.DAY_OF_MONTH)).apply { setOnDismissListener { if (!chosen) question.answer { prompt.dismiss() } } }.also { it.show(); it.leviAccent(screen) }
         return question.result
     }
     override fun onFilePrompt(session: GeckoSession, prompt: PromptDelegate.FilePrompt): GeckoResult<PromptResponse> {
@@ -148,9 +148,9 @@ object Asker : PromptDelegate, PermissionDelegate {
     private fun question(text: String, answer: (Boolean) -> Unit) {
         val screen = Browser.screen ?: return answer(false)
         var said = false
-        AlertDialog.Builder(screen, R.style.Dialog).setMessage(text)
+        AlertDialog.Builder(screen, screen.dialogStyle).setMessage(text)
             .setPositiveButton("Allow") { _, _ -> said = true; answer(true) }.setNegativeButton("Don’t allow", null)
-            .setOnDismissListener { if (!said) { said = true; answer(false) } }.show()
+            .setOnDismissListener { if (!said) { said = true; answer(false) } }.show().leviAccent(screen)
     }
     override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int>? {
         val host = hostOf(perm.uri)
