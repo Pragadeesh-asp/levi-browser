@@ -266,7 +266,7 @@ class MainActivity : Activity() {
         } else {
             if (page.indexOfChild(primarySlot) >= 0) page.removeView(primarySlot)
             if (splitViews.parent !== page) page.addView(splitViews, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            if (primarySlot.parent !== splitViews) { primarySlot.away(); splitViews.addView(primarySlot, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)) }
+            if (primarySlot.parent !== splitViews) { primarySlot.away(); splitViews.addView(primarySlot, 0, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)) }
             if (secondarySlot.parent !== splitViews) { secondarySlot.away(); splitViews.addView(secondarySlot, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)) }
             val secondSession = other.wake()
             if (secondaryView.session !== secondSession) { if (secondaryView.session != null) secondaryView.releaseSession(); if (secondSession != null) { secondaryView.coverUntilFirstPaint(shade(R.color.page)); secondaryView.setSession(secondSession) } }
