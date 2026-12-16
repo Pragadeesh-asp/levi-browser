@@ -122,7 +122,7 @@ class MainActivity : Activity() {
             addView(findBar); addView(toolbar())
         })
         aiButton = iconButton(R.drawable.ic_ask, "Open LEVI AI", shade(R.color.yellow)) { panels.ai() }.apply { elevation = dp(8).toFloat() }
-        root.addView(aiButton, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(16), dp(110)) })
+        root.addView(aiButton, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(16), dp(142)) })
         root.addView(panels.layer)
         setContentView(root)
         applySkin()

@@ -84,7 +84,7 @@ def main():
     assert find(r'LEVI memory usage.*'), f'memory use stays visible while browsing\n{words()}'; ok('keeps memory use visible in the browser')
 
     visit('/cookie'); until(lambda: seen['cookies'], 'a page opens', 90); time.sleep(3); shot('2-page'); ok('opens a link from another app')
-    until(lambda: re.search(r'LEVI memory usage: .*?\d+ (?:MB|GB)', words()), 'the live memory figure appears', 60); ok('shows a live memory figure')
+    until(lambda: re.search(r'Memory · .*?\d+ (?:MB|GB)', words()), 'the live memory figure appears', 60); ok('shows a live memory figure')
     visit('/cookie'); until(lambda: len(seen['cookies']) > 1, 'a page opens twice'); assert 'who=first' in seen['cookies'][-1], seen; ok('keeps cookies in a Space')
     tap('Space: Main'); shot('3-spaces'); tap('New Space'); shell('input text Work'); tap('Create'); until(lambda: find('Space: Work'), 'the new Space is open')
     visit('/cookie'); until(lambda: len(seen['cookies']) > 2, 'a page opens in the new Space'); assert seen['cookies'][-1] == '', seen; ok('a Space has its own cookies')
