@@ -59,11 +59,27 @@ def find(name):
         if name in ((node.get('text') or ''), (node.get('content-desc') or '')) or re.fullmatch(name, node.get('content-desc') or node.get('text') or ''): return node
 def tap(name, limit=40):
     def look():
-        node = find(name)
-        if node is None: return None
-        left, top, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
-        return (left + right) // 2, (top + bottom) // 2
-    x, y = until(look, f'"{name}" is not on the screen', limit)
+        for _ in range(4):
+            shell('uiautomator dump /sdcard/ui.xml')
+            try: root = xml.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml'))
+            except xml.ParseError: time.sleep(1); continue
+            parents = {child: parent for parent in root.iter() for child in parent}
+            for node in root.iter('node'):
+                value = node.get('content-desc') or node.get('text') or ''
+                if value not in (name,) and not re.fullmatch(name, value): continue
+                if node.get('visible-to-user') == 'false': continue
+                target = node
+                ancestor = parents.get(node)
+                while ancestor is not None and ancestor is not root:
+                    if ancestor.get('clickable') == 'true': target = ancestor; break
+                    ancestor = parents.get(ancestor)
+                bounds = re.findall(r'\d+', target.get('bounds') or '')
+                if len(bounds) == 4:
+                    left, top, right, bottom = map(int, bounds)
+                    return (left + right) // 2, (top + bottom) // 2, value, target.get('class'), target.get('clickable')
+        return None
+    x, y, matched, target_class, clickable = until(look, f'"{name}" is not on the screen', limit)
+    print(f'     tap {name!r}: matched {matched!r}, target {target_class}, clickable={clickable}, at ({x},{y})', flush=True)
     shell(f'input tap {x} {y}'); time.sleep(1.2)
 def saved(name):
     try: return json.loads(shell(f'run-as {APP} cat files/levi/{name}'))
@@ -101,7 +117,8 @@ def main():
     limit = until(lambda: saved('usage-limits.json').get('signals'), 'the limit is seen', 90); assert len(limit) == 1 and limit[0]['resetAtUnix'], limit; shot('8-limit'); ok('sees a limit and when it ends')
     page['notice'] = ''; visit('/settings/usage'); until(lambda: saved('usage-limits.json').get('usage'), 'the usage page is read', 60); ok('reads the usage page')
 
-    tap('Menu'); shot('9-menu'); tap('Memory and storage'); until(lambda: re.search(r'\d+ MB for open pages', words()), 'memory is measured', 60); time.sleep(2); shot('10-memory')
+    tap('Menu'); shot('9-menu'); tap('Memory and storage')
+    until(lambda: find('Storage on this phone') and re.search(r'\d+ MB for open pages', words()), 'memory panel opens and usage is measured', 60); time.sleep(2); shot('10-memory')
     text = words(); print('     ' + text.replace('\n', ' | ')); assert re.search(r'(Claude|Cookie page|Usage)\n\d+ MB', text), 'a tab shows its own memory'; ok('shows the memory of each tab')
     tap('Let other tabs sleep'); time.sleep(3); shot('11-asleep'); assert 'asleep, 0 MB' in words(); ok('lets tabs sleep'); tap('Close')
 
