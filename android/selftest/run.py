@@ -59,27 +59,17 @@ def find(name):
         if name in ((node.get('text') or ''), (node.get('content-desc') or '')) or re.fullmatch(name, node.get('content-desc') or node.get('text') or ''): return node
 def tap(name, limit=40):
     def look():
-        for _ in range(4):
-            shell('uiautomator dump /sdcard/ui.xml')
-            try: root = xml.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml'))
-            except xml.ParseError: time.sleep(1); continue
-            parents = {child: parent for parent in root.iter() for child in parent}
-            for node in root.iter('node'):
-                value = node.get('content-desc') or node.get('text') or ''
-                if value not in (name,) and not re.fullmatch(name, value): continue
-                if node.get('visible-to-user') == 'false': continue
-                target = node
-                ancestor = parents.get(node)
-                while ancestor is not None and ancestor is not root:
-                    if ancestor.get('clickable') == 'true': target = ancestor; break
-                    ancestor = parents.get(ancestor)
-                bounds = re.findall(r'\d+', target.get('bounds') or '')
-                if len(bounds) == 4:
-                    left, top, right, bottom = map(int, bounds)
-                    return (left + right) // 2, (top + bottom) // 2, value, target.get('class'), target.get('clickable')
+        for node in nodes():
+            value = node.get('content-desc') or node.get('text') or ''
+            if value not in (name,) and not re.fullmatch(name, value): continue
+            if node.get('visible-to-user') == 'false': continue
+            bounds = re.findall(r'\d+', node.get('bounds') or '')
+            if len(bounds) == 4:
+                left, top, right, bottom = map(int, bounds)
+                return (left + right) // 2, (top + bottom) // 2, value, node.get('class'), node.get('clickable'), node.get('bounds')
         return None
-    x, y, matched, target_class, clickable = until(look, f'"{name}" is not on the screen', limit)
-    print(f'     tap {name!r}: matched {matched!r}, target {target_class}, clickable={clickable}, at ({x},{y})', flush=True)
+    x, y, matched, target_class, clickable, bounds = until(look, f'"{name}" is not on the screen', limit)
+    print(f'     tap {name!r}: matched {matched!r}, node {target_class}, clickable={clickable}, bounds={bounds}', flush=True)
     shell(f'input tap {x} {y}'); time.sleep(1.2)
 def saved(name):
     try: return json.loads(shell(f'run-as {APP} cat files/levi/{name}'))
