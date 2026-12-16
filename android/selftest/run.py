@@ -75,9 +75,16 @@ def main():
     server = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), Site); threading.Thread(target=server.serve_forever, daemon=True).start()
     print(adb('install', '-r', sys.argv[1]).strip()); adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); shell(f'pm grant {APP} android.permission.POST_NOTIFICATIONS'); adb('logcat', '-c')
     shell(f'am start -W {APP}/com.levi.browser.MainActivity')
-    until(lambda: find('Search or type an address'), 'the start page opens', 120); shot('1-start'); ok('starts')
+    until(lambda: find('Choose a Space') and find('Open Space Main'), 'the Space and skin launcher opens', 120)
+    assert find('LEVI memory usage'), 'memory use is visible on the launcher'; shot('1-launcher'); ok('opens the Space and skin launcher with memory use')
+    tap('Use skin Sticker Lab'); until(lambda: find('Use skin Sticker Lab, selected'), 'skin selection updates in the launcher')
+    assert saved('state.json').get('settings', {}).get('skin') == 'a', 'the chosen skin is saved'; tap('Use skin Frosted Brutal')
+    tap('Open Space Main')
+    until(lambda: find('Search or type an address'), 'the start page opens', 120); shot('2-start'); ok('opens the selected Space')
+    assert find('LEVI memory usage'), 'memory use stays visible while browsing'; ok('keeps memory use visible in the browser')
 
     visit('/cookie'); until(lambda: seen['cookies'], 'a page opens', 90); time.sleep(3); shot('2-page'); ok('opens a link from another app')
+    until(lambda: re.search(r'LEVI memory usage: .*?\d+ (?:MB|GB)', words()), 'the live memory figure appears', 60); ok('shows a live memory figure')
     visit('/cookie'); until(lambda: len(seen['cookies']) > 1, 'a page opens twice'); assert 'who=first' in seen['cookies'][-1], seen; ok('keeps cookies in a Space')
     tap('Space: Main'); shot('3-spaces'); tap('New Space'); shell('input text Work'); tap('Create'); until(lambda: find('Space: Work'), 'the new Space is open')
     visit('/cookie'); until(lambda: len(seen['cookies']) > 2, 'a page opens in the new Space'); assert seen['cookies'][-1] == '', seen; ok('a Space has its own cookies')
@@ -103,7 +110,8 @@ def main():
 
     shell('input keyevent KEYCODE_HOME'); until(lambda: 'Claude is ready again in Work' in shell('dumpsys notification --noredact'), 'a notification says the limit is over', 260); ok('tells you when the limit is over')
 
-    before = len(saved('state.json')['tabs']); shell(f'am force-stop {APP}'); shell(f'am start -W {APP}/com.levi.browser.MainActivity'); until(lambda: find('Space: Work'), 'it starts again in the same Space', 90)
+    before = len(saved('state.json')['tabs']); shell(f'am force-stop {APP}'); shell(f'am start -W {APP}/com.levi.browser.MainActivity')
+    until(lambda: find('Open Space Work'), 'the startup Space chooser returns', 90); tap('Open Space Work'); until(lambda: find('Space: Work'), 'it opens the same Space', 90)
     assert len(saved('state.json')['tabs']) == before; shot('13-again'); ok('brings tabs back')
 
     tap('Menu'); shell('input swipe 540 2000 540 600'); time.sleep(1); tap('Block ads')

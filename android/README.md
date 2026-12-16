@@ -4,10 +4,10 @@ A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are 
 
 ## Install
 
-1. On the phone, open the [LEVI Android 0.3.1 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.1) and download one file:
-   - `LEVI-0.3.1-Android-arm64.apk`: nearly every phone sold since 2017.
-   - `LEVI-0.3.1-Android-arm32.apk`: older phones, when arm64 says the app is not compatible.
-   - `LEVI-0.3.1-Android-x86_64.apk`: Chromebooks and emulators.
+1. On the phone, open the [LEVI Android 0.3.2 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2) and download one file:
+   - `LEVI-0.3.2-Android-arm64.apk`: nearly every phone sold since 2017.
+   - `LEVI-0.3.2-Android-arm32.apk`: older phones, when arm64 says the app is not compatible.
+   - `LEVI-0.3.2-Android-x86_64.apk`: Chromebooks and emulators.
 2. Open the file. Android asks once whether your browser may install apps; allow it for this file.
 
 LEVI is not in the Play Store, so Android may show its normal warning for an app installed from a website. Review the release and SHA-256 checksum, then allow your browser or Files app to install this APK if Android asks. Never turn off Play Protect or other security protections. The app does not update itself: Menu, Settings, "Look for an update" opens the releases page. A newer file installs over the old one and keeps your data.
@@ -15,10 +15,10 @@ LEVI is not in the Play Store, so Android may show its normal warning for an app
 ## What it does
 
 - Spaces, private tabs, bookmarks, history, find in page, desktop websites, and downloads to the phone's Downloads folder.
-- Six browser skins shared with LEVI for Windows: Frosted Brutal, Sticker Lab, Night Glass, Night Watch, Last Dawn, and Neon Arcade. Pick one under Menu, Settings; the choice and motion preference stay on the phone.
+- On launch, choose a Space and preview any of the six browser skins shared with LEVI for Windows: Frosted Brutal, Sticker Lab, Night Glass, Night Watch, Last Dawn, and Neon Arcade. The skin and motion choices stay on the phone.
 - Android-native split view, reading mode with adjustable text, saved per-site LEVI colour treatments, focus timers and browsing-time break reminders.
 - Import and export bookmarks as Netscape HTML files, per-Space history and site-data controls, keyboard shortcuts, and AI page actions including summaries, key facts, scam checks and comparing two open pages.
-- "Memory and storage" shows what each tab and each Space uses. Tabs you have not used for a while sleep: they use no memory and come back as they were.
+- Live total browser memory and current-page memory stay visible in the toolbar and LEVI panels. "Memory and storage" breaks usage down by tab and Space. Tabs you have not used for a while sleep: they use no memory and come back as they were.
 - Known trackers are blocked. "Block ads" adds uBlock Origin from Mozilla's add-on website.
 - Prompts for Claude that wait until later. LEVI fills in the next one on claude.ai, and you press Send. It shows when a limit is reached and tells you when it ends. The list stays on the phone; it is not shared with a computer.
 - LEVI AI uses an OpenAI-compatible service you configure, such as OpenRouter, an Ollama service on the phone, or another compatible endpoint. Page text is sent only after you choose an AI page action; private-tab chats stay in memory.

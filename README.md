@@ -4,7 +4,7 @@ LEVI is a standalone browser for Windows and Linux, built with Electron and bund
 
 ## Android
 
-The Android app follows LEVI's six-skin design language with touch-first controls. It includes Spaces, private tabs, bookmarks and history, downloads, GeckoView tracking protection, optional uBlock Origin, adjustable reading mode, split view, per-site colour treatments, focus and break reminders, bookmark HTML import/export, and hardware-keyboard shortcuts. LEVI AI can summarize pages, explain selected text, check page text for scam signs, and compare two pages using an OpenAI-compatible service that you configure. See the [Android guide](android/README.md) for setup, privacy details and platform-specific limits.
+The Android app follows LEVI's six-skin design language with touch-first controls. It starts with the same Space and skin chooser as Windows, and keeps live browser and current-page memory figures visible in its toolbar and LEVI panels. It includes private tabs, bookmarks and history, downloads, GeckoView tracking protection, optional uBlock Origin, adjustable reading mode, split view, per-site colour treatments, focus and break reminders, bookmark HTML import/export, and hardware-keyboard shortcuts. LEVI AI can summarize pages, explain selected text, check page text for scam signs, and compare two pages using an OpenAI-compatible service that you configure. See the [Android guide](android/README.md) for setup, privacy details and platform-specific limits.
 
 Android uses its selected system autofill provider for passwords. The Windows-only side panel, Google window, Windows Hello vault, command palette, automatic updater and mouse gestures do not have direct Android counterparts. Android split view stacks pages in portrait and places them side by side in landscape.
 
@@ -20,7 +20,7 @@ Android uses its selected system autofill provider for passwords. The Windows-on
 - A password manager for each Space, and bookmark import and export.
 - LEVI AI, which connects to a service you choose.
 - Split view, a side panel, reading and focus modes, and mouse gestures.
-- Optional memory and storage figures for each tab and Space.
+- Live browser and current-page memory figures in the Android toolbar, with per-tab and per-Space details in Memory and storage.
 - A list of prompts for Claude: LEVI fills in the next one on claude.ai and you press Send. It shows when a usage limit is reached, and tells you when it ends.
 - Six skins: Frosted Brutal, Sticker Lab, Night Glass, Night Watch, Last Dawn, and Neon Arcade.
 - Automatic updates for the installed Windows app.
@@ -32,7 +32,7 @@ Download LEVI for Windows from the [latest release](https://github.com/Pragadees
 - `LEVI-0.3.0-Windows-x64-Setup.exe` — per-user NSIS installer.
 - `LEVI-0.3.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
 
-For Android 8 or newer, download LEVI [Android 0.3.1](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.1): `LEVI-0.3.1-Android-arm64.apk` fits nearly every phone sold since 2017; choose `arm32` for older phones or `x86_64` for Chromebooks and emulators. See [the Android guide](android/README.md).
+For Android 8 or newer, download LEVI [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2): `LEVI-0.3.2-Android-arm64.apk` fits nearly every phone sold since 2017; choose `arm32` for older phones or `x86_64` for Chromebooks and emulators. See [the Android guide](android/README.md).
 
 See [installation instructions](docs/INSTALLATION.md) for Windows and Linux. Neither Windows package requires Edge WebView2 or another browser installation. The unsigned Windows installer may receive a Microsoft Defender SmartScreen reputation warning; see the installation guide.
 

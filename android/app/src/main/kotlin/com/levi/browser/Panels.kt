@@ -21,7 +21,11 @@ import java.util.Date
 class Panels(private val at: MainActivity) {
     private val column = LinearLayout(at).apply { orientation = LinearLayout.VERTICAL }
     private val title = at.heading("", 24f)
-    private val head = at.row(title.sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Close") { close() }) { pad(20, 10, 10, 4) }
+    private val memoryStatus = at.label("Memory · measuring…", 12f, 600, quiet = true, lines = 1).apply { contentDescription = "LEVI memory usage; measuring" }
+    private val head = at.column(
+        at.row(title.sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Close") { close() }) { pad(20, 8, 10, 2) },
+        memoryStatus.apply { pad(22, 0, 10, 6) },
+    )
     private val scroller = ScrollView(at).apply { addView(column); isFillViewport = true; clipToPadding = false }
     val layer = at.column(head, scroller.sized(MATCH_PARENT, 0, 1f)) { background = SkinBackdropDrawable(at); isClickable = true; visibility = View.GONE }
     private var build: (() -> Unit)? = null
@@ -29,6 +33,11 @@ class Panels(private val at: MainActivity) {
     private val timer = Handler(Looper.getMainLooper())
     private var breakRunnable: Runnable? = null
     private val isOpen get() = layer.visibility == View.VISIBLE
+
+    fun memoryChanged(text: String) {
+        memoryStatus.text = text
+        memoryStatus.contentDescription = "LEVI memory usage: ${text.removePrefix("Memory · ").removePrefix("Memory usage · ")}"
+    }
 
     private fun open(name: String, top: Boolean = true, content: () -> Unit) {
         if (title.text == "Breathing break" && name != "Breathing break") stopBreak()
@@ -47,7 +56,8 @@ class Panels(private val at: MainActivity) {
     fun skinChanged() {
         layer.background = SkinBackdropDrawable(at)
         title.font(24f, 750, true)
-        (head.getChildAt(1) as? android.widget.ImageButton)?.let {
+        memoryStatus.font(12f, 600); memoryStatus.setTextColor(at.muted)
+        ((head.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? android.widget.ImageButton)?.let {
             it.imageTintList = android.content.res.ColorStateList.valueOf(at.ink)
             it.background = at.pressable(at.box(at.shade(R.color.solid), 12, 0))
         }
@@ -57,6 +67,54 @@ class Panels(private val at: MainActivity) {
     private fun add(view: View) { column.addView(view, view.layoutParams ?: LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
     private fun head(text: String) = add(at.heading(text, 18f).margins(2, 12, 0, 8))
     private fun buttons(vararg views: View) = Flow(at).apply { views.forEach(::addView) }
+
+    /** The Android start page follows the Windows launcher: pick a Space, then a skin. */
+    fun launcher(): Unit = open("Choose a Space") {
+        add(at.label("Your Spaces keep their own tabs, sign-ins and history. Choose where you want to browse.", 14.5f, quiet = true, lines = 3).margins(2, 0, 0, 4))
+        head("Your Spaces")
+        for (space in Browser.spaces) {
+            val selected = space.id == Browser.space
+            val tabs = Browser.tabsOf(space.id).count { it.url != null }
+            val details = if (selected) "Current Space · ${if (tabs == 1) "1 tab" else "$tabs tabs"}" else "${if (tabs == 1) "1 tab" else "$tabs tabs"} · Separate sign-ins"
+            val words = at.column(
+                at.label(space.name, 17f, 750, lines = 1),
+                at.label(details, 13f, quiet = !selected, lines = 1),
+            ).sized(0, WRAP_CONTENT, 1f).margins(left = 14)
+            val enter = at.label("OPEN  ›", 11f, 750).apply { setTextColor(if (selected) INK else at.shade(R.color.muted)); gravity = Gravity.CENTER }
+            val tile = at.row(at.badge(space, 48), words, enter) {
+                background = at.pressable(at.box(if (selected) space.color else at.shade(R.color.solid), 17, if (selected) 3 else 1))
+                pad(13, 12, 12, 15); minimumHeight = at.dp(76)
+                contentDescription = "Open Space ${space.name}"
+                setOnClickListener { close(); Browser.switch(space.id) }; asButton()
+            }.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 10)
+            if (selected) tile.children().forEach { child -> (child as? android.widget.TextView)?.setTextColor(INK); (child as? LinearLayout)?.children()?.forEach { (it as? android.widget.TextView)?.setTextColor(INK) } }
+            add(tile)
+        }
+        add(at.button("New Space", at.shade(R.color.solid), R.drawable.ic_plus) { edit(null) }.margins(bottom = 2))
+
+        head("Choose a skin")
+        add(at.label("The same six browser skins as LEVI for Windows. You can change this any time.", 13.5f, quiet = true, lines = 2).margins(2, 0, 0, 10))
+        val grid = Flow(at)
+        for (skin in leviSkins) {
+            val selected = Browser.skinId == skin.id
+            val preview = at.row().apply {
+                listOf(skin.page, skin.solid, skin.accent, skin.teal).forEach { hue ->
+                    addView(View(at).apply { background = at.box(hue, 5, 0, skin.edge) }.sized(26, 12).margins(right = 4))
+                }
+            }.sized(MATCH_PARENT, 16)
+            val name = at.label(skin.name, 14f, 750, lines = 1)
+            val detail = at.label(skin.detail, 11.5f, quiet = true, lines = 2)
+            val state = at.label(if (selected) "✓ Selected" else "Tap to preview", 11f, 650, quiet = !selected, lines = 1)
+            val tile = at.column(preview, name.margins(top = 8), detail.margins(top = 2), state.margins(top = 5)) {
+                background = at.pressable(at.box(at.shade(R.color.solid), 14, if (selected) 3 else 1))
+                pad(10, 10, 10, 12); minimumHeight = at.dp(106)
+                contentDescription = "Use skin ${skin.name}${if (selected) ", selected" else ""}"
+                setOnClickListener { Browser.skinId = skin.id; Browser.save(); at.applySkin() }; asButton()
+            }.sized(146, WRAP_CONTENT)
+            grid.addView(tile)
+        }
+        add(grid.margins(bottom = 4))
+    }
 
     /* ---------- Address ---------- */
     fun address(): Unit = open("Address", false) {

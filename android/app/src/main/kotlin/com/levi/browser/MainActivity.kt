@@ -10,10 +10,13 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
@@ -63,11 +66,37 @@ class MainActivity : Activity() {
     private lateinit var menuButton: ImageButton
     private lateinit var addTabButton: ImageButton
     private lateinit var aiButton: ImageButton
+    private lateinit var memoryButton: ImageButton
+    private lateinit var memoryStatus: TextView
     private lateinit var findBar: LinearLayout
     lateinit var panels: Panels private set
     private var note: View? = null
     private var coverFor = ""
     private var tabStripStamp = ""
+    private val memoryHandler = Handler(Looper.getMainLooper())
+    private var memoryInFlight = false
+    private val memoryTicker = object : Runnable {
+        override fun run() {
+            if (!visible) return
+            if (memoryInFlight) { memoryHandler.postDelayed(this, 1200); return }
+            memoryInFlight = true
+            Browser.measure { use -> runOnUiThread {
+                memoryInFlight = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val text = if (use == null) "Memory usage · waiting for Gecko" else {
+                    val total = use.tabs.values.sum() + use.engine
+                    val current = Browser.tab?.let { use.tabs[it.id] } ?: 0L
+                    "Memory · ${sizeText(total)} total · ${sizeText(current)} this tab"
+                }
+                if (::memoryStatus.isInitialized) {
+                    memoryStatus.text = text
+                    memoryStatus.contentDescription = "LEVI memory usage: ${text.removePrefix("Memory · ").removePrefix("Memory usage · ")}; tap for details"
+                    panels.memoryChanged(text)
+                }
+                if (visible) memoryHandler.postDelayed(this, 3500)
+            } }
+        }
+    }
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
@@ -105,10 +134,16 @@ class MainActivity : Activity() {
         }
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         Browser.ensureTab()
+        val showLauncher = saved == null && intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND && intent.getStringExtra(LimitAlarm.SPACE) == null
         if (saved == null) take(intent)
         showTab()
+        if (showLauncher) panels.launcher()
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.categories?.contains(Intent.CATEGORY_LAUNCHER) == true) panels.launcher()
+        else take(intent)
+    }
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return super.dispatchKeyEvent(event)
         val ctrl = event.isCtrlPressed; val shift = event.isShiftPressed
@@ -145,9 +180,9 @@ class MainActivity : Activity() {
         val index = tabs.indexOf(Browser.tab).let { if (it < 0) 0 else it }
         Browser.show(tabs[(index + direction + tabs.size) % tabs.size])
     }
-    override fun onStart() { super.onStart(); visible = true; Browser.screen = this; Browser.tab?.session?.setActive(true); Browser.splitTab?.session?.setActive(true) }
-    override fun onStop() { super.onStop(); visible = false; if (!isChangingConfigurations) { Browser.tab?.takeIf { !it.playing }?.session?.setActive(false); Browser.splitTab?.takeIf { !it.playing }?.session?.setActive(false) }; Browser.tab?.session?.flushSessionState(); Browser.splitTab?.session?.flushSessionState(); Browser.saveAtOnce() }
-    override fun onDestroy() { if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
+    override fun onStart() { super.onStart(); visible = true; Browser.screen = this; Browser.tab?.session?.setActive(true); Browser.splitTab?.session?.setActive(true); memoryHandler.removeCallbacks(memoryTicker); memoryHandler.post(memoryTicker) }
+    override fun onStop() { super.onStop(); visible = false; memoryHandler.removeCallbacks(memoryTicker); if (!isChangingConfigurations) { Browser.tab?.takeIf { !it.playing }?.session?.setActive(false); Browser.splitTab?.takeIf { !it.playing }?.session?.setActive(false) }; Browser.tab?.session?.flushSessionState(); Browser.splitTab?.session?.flushSessionState(); Browser.saveAtOnce() }
+    override fun onDestroy() { memoryHandler.removeCallbacks(memoryTicker); if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
 
     /** Links from other apps, shared text, and a tap on "Claude is ready again". */
     private fun take(intent: Intent) {
@@ -180,7 +215,15 @@ class MainActivity : Activity() {
         reloadButton = iconButton(R.drawable.ic_reload, "Reload") { Browser.tab?.let { if (it.loading) it.session?.stop() else if (it.session == null) showTab() else it.session?.reload() } }.sized(40, 40)
         menuButton = iconButton(R.drawable.ic_library, "Menu") { panels.menu() }.sized(40, 40)
         val navigation = row(backButton, forwardButton, address.sized(0, 42, 1f).margins(4, 3, 2, 3), reloadButton, menuButton) { pad(4, 1, 4, 3); setBackgroundColor(shade(R.color.page)) }
-        tools = column(strip.sized(MATCH_PARENT, 48), navigation.sized(MATCH_PARENT, 48)) { setBackgroundColor(shade(R.color.page)); elevation = dp(4).toFloat() }
+        memoryStatus = label("Memory · measuring…", 12f, 650, quiet = true, lines = 1).apply {
+            gravity = Gravity.CENTER_VERTICAL; ellipsize = android.text.TextUtils.TruncateAt.END
+            contentDescription = "LEVI memory usage; measuring"
+        }
+        memoryButton = iconButton(R.drawable.ic_meter, "Memory and storage") { panels.memory() }.sized(34, 27)
+        val memoryRow = row(memoryButton, memoryStatus.sized(0, 30, 1f)) {
+            pad(8, 0, 12, 0); background = pressable(box(shade(R.color.solid), 999, 0)); setOnClickListener { panels.memory() }; asButton()
+        }.sized(MATCH_PARENT, 32)
+        tools = column(strip.sized(MATCH_PARENT, 48), navigation.sized(MATCH_PARENT, 48), memoryRow) { setBackgroundColor(shade(R.color.page)); elevation = dp(4).toFloat() }
         return tools
     }
 
@@ -212,9 +255,12 @@ class MainActivity : Activity() {
         root.background = SkinBackdropDrawable(this); cover.background = SkinBackdropDrawable(this)
         page.setBackgroundColor(skin.page); tools.setBackgroundColor(skin.page)
         if (tools.childCount >= 2) { tools.getChildAt(0).setBackgroundColor(skin.page); tools.getChildAt(1).setBackgroundColor(skin.page) }
+        if (tools.childCount >= 3) tools.getChildAt(2).background = pressable(box(skin.solid, 999, 0, skin.edge))
         address.setTextColor(skin.ink); address.background = pressable(box(skin.solid, 999, 2))
         count.setTextColor(skin.ink); count.background = box(skin.solid, 9, 0)
         listOf(backButton, forwardButton, reloadButton, menuButton).forEach { it.imageTintList = ColorStateList.valueOf(skin.ink); it.background = pressable(box(skin.solid, 12, 2)) }
+        memoryButton.imageTintList = ColorStateList.valueOf(skin.muted); memoryButton.background = RippleDrawable(ColorStateList.valueOf(0x33808080), null, null)
+        memoryStatus.setTextColor(skin.muted)
         addTabButton.imageTintList = ColorStateList.valueOf(INK); addTabButton.background = pressable(box(skin.accent, 12, 2))
         aiButton.imageTintList = ColorStateList.valueOf(INK); aiButton.background = pressable(box(skin.accent, 18, 4))
         progress.progressTintList = ColorStateList.valueOf(skin.accent)
