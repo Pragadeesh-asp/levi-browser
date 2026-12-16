@@ -59,6 +59,7 @@ def find(name):
         if name in ((node.get('text') or ''), (node.get('content-desc') or '')) or re.fullmatch(name, node.get('content-desc') or node.get('text') or ''): return node
 def tap(name, limit=40):
     def look():
+        matches = []
         for node in nodes():
             value = node.get('content-desc') or node.get('text') or ''
             if value not in (name,) and not re.fullmatch(name, value): continue
@@ -66,7 +67,11 @@ def tap(name, limit=40):
             bounds = re.findall(r'\d+', node.get('bounds') or '')
             if len(bounds) == 4:
                 left, top, right, bottom = map(int, bounds)
-                return (left + right) // 2, (top + bottom) // 2, value, node.get('class'), node.get('clickable'), node.get('bounds')
+                text_node = node.get('class') == 'android.widget.TextView' and node.get('text') == name
+                matches.append((0 if text_node else 1, (left + right) // 2, (top + bottom) // 2, value, node.get('class'), node.get('clickable'), node.get('bounds')))
+        if matches:
+            _, x, y, value, node_class, clickable, bounds = min(matches, key=lambda item: item[0])
+            return x, y, value, node_class, clickable, bounds
         return None
     x, y, matched, target_class, clickable, bounds = until(look, f'"{name}" is not on the screen', limit)
     print(f'     tap {name!r}: matched {matched!r}, node {target_class}, clickable={clickable}, bounds={bounds}', flush=True)
