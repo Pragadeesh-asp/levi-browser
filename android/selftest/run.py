@@ -78,7 +78,7 @@ def main():
     until(lambda: find('Choose a Space') and find('Open Space Main'), 'the Space and skin launcher opens', 120)
     assert find(r'LEVI memory usage.*'), f'memory use is visible on the launcher\n{words()}'; shot('1-launcher'); ok('opens the Space and skin launcher with memory use')
     tap('Use skin Sticker Lab'); until(lambda: find('Use skin Sticker Lab, selected'), 'skin selection updates in the launcher')
-    assert saved('state.json').get('settings', {}).get('skin') == 'a', 'the chosen skin is saved'; tap('Use skin Frosted Brutal')
+    assert saved('state.json').get('settings', {}).get('skin') == 'a', 'the chosen skin is saved'
     tap('Open Space Main')
     until(lambda: find('Search or type an address'), 'the start page opens', 120); shot('2-start'); ok('opens the selected Space')
     assert find(r'LEVI memory usage.*'), f'memory use stays visible while browsing\n{words()}'; ok('keeps memory use visible in the browser')
