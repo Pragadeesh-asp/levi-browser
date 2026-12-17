@@ -114,12 +114,14 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
     const mode = radios.find(input => input.checked)?.value
     if (mode !== 'transfer' && mode !== 'erase') return
     confirmButton.disabled = true; error.textContent = ''
+    confirmButton.textContent = mode === 'transfer' ? 'Moving information…' : 'Deleting Space…'
+    backButton.disabled = true
     try {
       const result = await invoke<{ downloadsRemoved: number; transferred: boolean }>('delete_profile', { profileId: editingId, mode, targetProfileId: mode === 'transfer' ? destination.value : null })
       dialog.close()
       window.dispatchEvent(new CustomEvent('levi:profiles-changed'))
       window.dispatchEvent(new CustomEvent('levi:space-deleted', { detail: result }))
-    } catch (cause) { error.textContent = String(cause); updateDeleteChoice() }
+    } catch (cause) { error.textContent = String(cause); updateDeleteChoice(); backButton.disabled = false }
   })
   const closeWindow = dialog.querySelector<HTMLButtonElement>('[data-close-window]')!
   closeWindow.addEventListener('click', async () => {

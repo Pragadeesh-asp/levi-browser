@@ -26,6 +26,7 @@ import { createFilterStore, pageScript } from './filters.mjs'
 import { bookmarkSources, mergeBookmarks, readBookmarkFile, writeBookmarkFile } from './import.mjs'
 import { createUpdates, releasePage } from './updates.mjs'
 import { afterGoogle, forgetEdgeWindow, openEdgeWindow } from './edge-window.mjs'
+import { createRemovals } from './removals.mjs'
 import { adultLists, isAdultHost, safeSearch } from './adult.mjs'
 import { helloAsk, helloReady } from './hello.mjs'
 import { imitatedSite, listedScam, parseScamList, scamLists } from './scam.mjs'
@@ -58,6 +59,7 @@ const chromeContexts = new Map()
 const contentOwners = new Map()
 const contexts = new Set()
 const regularWindows = new Map()
+const deletingProfiles = new Set()
 const sessionsConfigured = new WeakSet()
 const requestLogs = new Map()
 const allowOnce = new Map()
@@ -68,6 +70,7 @@ const pendingExtensionInstalls = new Map()
 let filterEngine
 let dataRoot
 let profilesFile
+let removals
 let profiles = []
 let appSettings = {}
 let launchQueue = new Map()
@@ -1169,7 +1172,7 @@ function createWindow(profileId = null, privateMode = false, privacyState = null
   win.on('maximize', () => { updatePageBounds(ctx); win.webContents.send('levi:window:resized', true) })
   win.on('unmaximize', () => { updatePageBounds(ctx); win.webContents.send('levi:window:resized', false) })
   win.on('close', () => {
-    if (ctx.profileId && !ctx.private) void saveLastSession(ctx)
+    if (ctx.profileId && !ctx.private && !deletingProfiles.has(ctx.profileId)) void saveLastSession(ctx)
   })
   win.on('closed', () => {
     if (picker) organiser.forgetPending()
@@ -1197,7 +1200,7 @@ async function disposeContext(ctx) {
     contentOwners.delete(tab.wcId)
     try { tab.view.webContents?.destroy() } catch { /* Already disposed with the parent. */ }
   }
-  if (ctx.profileId && !ctx.private) await clearSitesOnClose(ctx, allPages(ctx))
+  if (ctx.profileId && !ctx.private && !deletingProfiles.has(ctx.profileId)) await clearSitesOnClose(ctx, allPages(ctx))
   if (ctx.private) {
     try { await ctx.session.clearStorageData(); await ctx.session.clearCache() } catch { /* Session is temporary and will be discarded. */ }
     for (const item of activeDownloads.values()) if (item.ctx.id === ctx.id) {
@@ -2360,23 +2363,21 @@ async function eraseTrackedDownloads(profileId) {
   const root = await realpath(appSettings.downloadDirectory).catch(() => null)
   if (!root) return 0
   let removed = 0
-  for (const entry of rows) {
-    if (typeof entry?.path !== 'string' || !entry.path) continue
-    const actual = await realpath(entry.path).catch(() => null)
-    if (!actual) continue
-    const rel = relative(root, actual)
-    if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) continue
-    const info = await stat(actual).catch(() => null)
-    if (!info?.isFile()) continue
-    await unlink(actual); removed++
+  const paths = [...new Set(rows.map(entry => entry?.path).filter(file => typeof file === 'string' && file))]
+  for (let index = 0; index < paths.length; index += 16) {
+    const results = await Promise.all(paths.slice(index, index + 16).map(async file => {
+      const actual = await realpath(file).catch(() => null)
+      if (!actual) return false
+      const rel = relative(root, actual)
+      if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) return false
+      const info = await stat(actual).catch(() => null)
+      if (!info?.isFile()) return false
+      try { await unlink(actual); return true }
+      catch (error) { if (error?.code === 'ENOENT') return false; throw error }
+    }))
+    removed += results.filter(Boolean).length
   }
   return removed
-}
-
-async function removeProfileDataDirectory(profileId) {
-  const root = resolve(join(dataRoot, 'profiles')), target = resolve(pathForProfile(profileId)), rel = relative(root, target)
-  if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) throw new Error('LEVI refused to remove a path outside this Space’s data folder.')
-  await rm(target, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })
 }
 
 async function deleteProfile(ctx, args) {
@@ -2395,9 +2396,11 @@ async function deleteProfile(ctx, args) {
   const openBefore = new Set(affectedContexts.map(item => item.profileId))
   const affectedIds = affectedContexts.map(item => item.id)
   let downloadsRemoved = 0
+  deletingProfiles.add(sourceId)
   try {
     await stopProfileDownloads([sourceId, ...(targetId ? [targetId] : [])])
     if (mode === 'transfer') cookies = await sourceSession.cookies.get({})
+    // Keep enough state to restore the Space if any later cleanup step fails.
     for (const item of affectedContexts) if (!item.private && !item.closed) await saveLastSession(item)
     const closing = affectedContexts.filter(item => !item.closed)
     await Promise.all(closing.map(ctx => new Promise(resolveClosed => {
@@ -2407,7 +2410,8 @@ async function deleteProfile(ctx, args) {
     for (const extension of sourceSession.extensions.getAllExtensions()) sourceSession.extensions.removeExtension(extension.id)
     await Promise.all([...pendingDisposals]); await filesSaved()
     // A live Microsoft Edge companion may still hold its profile files open.
-    const storagePath = sourceSession.storagePath
+    // Done first, so that a failure here leaves the Space's information untouched.
+    await forgetEdgeWindow(pathForProfile(sourceId))
     if (mode === 'transfer') {
       await copySpaceCookies(cookies, targetSession)
       await transferProfileRecords(sourceId, targetId)
@@ -2417,16 +2421,9 @@ async function deleteProfile(ctx, args) {
       await prompts.changeSpace(sourceId)
       await organiser.changeSpace(sourceId)
     }
-    await forgetEdgeWindow(pathForProfile(sourceId))
     if (mode === 'erase') downloadsRemoved = await eraseTrackedDownloads(sourceId)
-    await sourceSession.clearStorageData(); await sourceSession.clearCache(); await sourceSession.cookies.flushStore()
-    if (storagePath) {
-      const sessionRoot = resolve(join(dataRoot, 'session-data'))
-      const rel = relative(sessionRoot, resolve(storagePath))
-      if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) throw new Error('LEVI refused to remove Chromium data outside this Space.')
-      await rm(storagePath, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })
-    }
-    await removeProfileDataDirectory(sourceId)
+    // The queued folder removal owns Chromium's full cache/site-data cleanup. Waiting for
+    // clearStorageData and clearCache here duplicates that work and can stall on Windows locks.
     profiles = profiles.filter(item => item.id !== sourceId)
     appSettings.windows = { ...appSettings.windows }; delete appSettings.windows[sourceId]
     if (appSettings.lastSpace === sourceId) appSettings.lastSpace = targetId
@@ -2435,12 +2432,16 @@ async function deleteProfile(ctx, args) {
     for (const key of [...allowOnce.keys()]) if (affectedIds.some(id => key.startsWith(`${id}|`))) allowOnce.delete(key)
     passwords.forgetSpace(sourceId)
     await saveSettings(); await saveProfiles()
+    // Only after the Space is off the list: a locked file must not stop the deletion.
+    await removals.queue(sourceId).catch(error => console.error('[LEVI] Space folders:', error?.message))
     if (targetId && openBefore.has(targetId)) await openProfile(targetId).catch(error => console.error('[LEVI] destination Space could not be reopened:', error?.message))
     return { removed: sourceId, transferred: mode === 'transfer', downloadsRemoved }
   } catch (error) {
     // Restore any windows that were open before an unsuccessful attempt.
     for (const id of openBefore) if (profileById(id)) await openProfile(id).catch(() => undefined)
     throw error
+  } finally {
+    deletingProfiles.delete(sourceId)
   }
 }
 
@@ -2644,8 +2645,8 @@ function registerIpc() {
         if (!name || !avatar || !/^#[0-9A-F]{6}$/.test(accent)) throw new Error('Enter a name, an initial and a valid colour.')
         if (profiles.some(profile => profile.name.toLowerCase() === name.toLowerCase())) throw new Error('A Space with that name already exists.')
         const baseId = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'space'
-        let id = baseId
-        while (profiles.some(profile => profile.id === id)) id = `${baseId}-${randomUUID().slice(0, 6)}`
+        let id = removals.has(baseId) ? `${baseId}-${randomUUID().slice(0, 6)}` : baseId
+        while (profiles.some(profile => profile.id === id) || removals.has(id)) id = `${baseId}-${randomUUID().slice(0, 6)}`
         const profile = { id, name, avatar, accent }
         profiles.push(profile); await mkdir(pathForProfile(id), { recursive: true }); await saveProfiles()
         return profile
@@ -3052,6 +3053,8 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null)
   await mkdir(dataRoot, { recursive: true })
   await initializeProfiles()
+  removals = createRemovals(dataRoot)
+  await removals.sweep(profiles.map(profile => profile.id)).catch(error => console.error('[LEVI] Space folders:', error?.message))
   for (const directory of [dataRoot, ...profiles.map(profile => pathForProfile(profile.id))]) await clearLeftovers(directory)
   await initializeSettings()
   if (!/^[a-f\d]{64}$/.test(appSettings.fileKey ?? '')) { appSettings.fileKey = randomBytes(32).toString('hex'); await saveSettings() }
