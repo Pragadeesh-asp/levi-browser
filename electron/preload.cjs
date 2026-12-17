@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 const commands = new Set([
-  'open_profile', 'close_profile', 'profile_directory', 'profile_open_folder', 'list_profiles', 'create_profile', 'update_profile', 'show_profile_manager',
+  'open_profile', 'close_profile', 'profile_directory', 'profile_open_folder', 'list_profiles', 'create_profile', 'update_profile', 'delete_profile', 'show_profile_manager',
   'browser_navigate', 'browser_state', 'browser_tabs_state', 'browser_new_tab', 'browser_select_tab', 'browser_close_tab',
   'browser_back', 'browser_forward', 'browser_reload', 'browser_stop', 'browser_history', 'browser_clear_history',
   'browser_bookmarks', 'browser_suggest_local', 'browser_suggest_remote', 'browser_toggle_bookmark', 'browser_is_bookmarked', 'browser_last_session', 'browser_set_overlay',
@@ -16,7 +16,8 @@ const commands = new Set([
   'ai_status', 'ai_save', 'ai_models', 'ai_chats', 'ai_chat', 'ai_ask', 'ai_ask_mini', 'ai_stop', 'ai_retry',
   'ai_delete', 'ai_tabs', 'ai_mini', 'ai_drag', 'ai_page', 'ai_link', 'ai_copy', 'ai_button',
   'browser_edit_bookmark', 'browser_bookmark_menu', 'browser_split', 'browser_peek', 'browser_panel', 'browser_run',
-  'browser_restore', 'browser_group', 'browser_tidied', 'browser_rules', 'browser_pick', 'browser_default', 'browser_calm', 'browser_reader', 'browser_look', 'browser_ask', 'browser_import', 'browser_update', 'browser_google', 'browser_usage', 'browser_prompts', 'passwords', 'browser_mute_tab',
+  'browser_restore', 'browser_group', 'browser_tidied', 'browser_rules', 'browser_pick', 'browser_default', 'browser_calm', 'browser_reader', 'browser_look', 'browser_ask', 'browser_import', 'browser_update', 'browser_google', 'browser_usage', 'browser_prompts',
+  'browser_extensions_list', 'browser_extensions_choose', 'browser_extensions_cancel', 'browser_extensions_install', 'browser_extensions_toggle', 'browser_extensions_remove', 'passwords', 'browser_mute_tab',
 ])
 
 const events = new Set([
@@ -24,7 +25,7 @@ const events = new Set([
   'browser:permission-request', 'browser:download-changed', 'browser:privacy-changed',
   'browser:shortcut', 'browser:notice', 'browser:find-result', 'browser:page-snapshot', 'browser:select-tab',
   'browser:layout', 'browser:panel', 'browser:edit-bookmark', 'browser:edit-site', 'browser:bookmarks-changed',
-  'browser:edit-group', 'browser:rules-changed', 'browser:pick-changed', 'browser:calm', 'browser:break', 'browser:update', 'browser:usage', 'browser:prompts', 'browser:usage-card',
+  'browser:edit-group', 'browser:rules-changed', 'browser:pick-changed', 'browser:calm', 'browser:break', 'browser:update', 'browser:usage', 'browser:prompts', 'browser:usage-card', 'browser:extensions-changed',
   'ai:status', 'ai:chats', 'ai:chat', 'ai:text', 'ai:mini', 'ai:page', 'ai:problem',
   'passwords:box', 'passwords:changed', 'passwords:search',
 ])

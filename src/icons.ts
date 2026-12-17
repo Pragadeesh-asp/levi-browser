@@ -29,6 +29,7 @@ const shapes = {
   reader: '<path d="M4 5h12M4 8.500h12M4 12h12M4 15.500h7"/>',
   key: '<circle cx="7" cy="10" r="3.500"/><path d="M10.500 10H17v3M14 10v2.500"/>',
   tools: '<rect x="3.5" y="3.5" width="5" height="5" rx="1.2"/><rect x="11.5" y="3.5" width="5" height="5" rx="1.2"/><rect x="3.5" y="11.5" width="5" height="5" rx="1.2"/><rect x="11.5" y="11.5" width="5" height="5" rx="1.2"/>',
+  extensions: '<path d="M8 3.5h1.4v2a1.8 1.8 0 1 0 3.6 0v-2H16a1 1 0 0 1 1 1v3h-2a1.8 1.8 0 1 0 0 3.6h2v3.4a1 1 0 0 1-1 1h-3v-2a1.8 1.8 0 1 0-3.6 0v2H5a1 1 0 0 1-1-1v-3.4h2a1.8 1.8 0 1 0 0-3.6H4v-3a1 1 0 0 1 1-1h3Z"/>',
   find: '<circle cx="8.8" cy="8.8" r="5"/><path d="m12.6 12.6 3.9 3.9"/>',
   keyboard: '<rect x="2.5" y="5" width="15" height="10" rx="2"/><path d="M6 8.5h.1M10 8.5h.1M14 8.5h.1M7 12h6"/>',
   sound: '<path d="M4 8v4h2.5L10 15V5L6.5 8H4Z" fill="currentColor"/><path d="M13 7.5a3.5 3.5 0 0 1 0 5"/>',

@@ -51,6 +51,11 @@ async function openProfile(profileId: string) {
 }
 
 const dialog = createProfileDialog(null, id => void openProfile(id))
+window.addEventListener('levi:space-deleted', event => {
+  const result = (event as CustomEvent<{ downloadsRemoved: number; transferred: boolean }>).detail
+  announce(result.transferred ? 'Space deleted. Its saved information was moved to the selected Space.'
+    : `Space deleted and its information erased.${result.downloadsRemoved ? ` ${result.downloadsRemoved} downloaded file${result.downloadsRemoved === 1 ? '' : 's'} removed.` : ''}`)
+})
 
 const opening = ['Shall we open it?', 'Nice colour.', 'Its sign-ins stay in there.', 'One click and it’s open.']
 
@@ -140,7 +145,7 @@ async function renderProfiles() {
       if (profile.open) { const mark = document.createElement('i'); mark.className = 'space-live'; mark.title = 'Its window is open'; open.querySelector('.space-square')!.append(mark) }
       edit.type = 'button'; edit.className = 'neo-btn lift space-edit'; edit.innerHTML = `${icon('edit')}<span>Edit</span>`
       edit.setAttribute('aria-label', `Edit ${profile.name}`)
-      edit.addEventListener('click', () => dialog.open(profile))
+      edit.addEventListener('click', () => dialog.open(profile, [], profiles))
       const uses = document.createElement('small')
       uses.className = 'space-uses'; uses.dataset.space = profile.id; uses.hidden = true
       open.append(uses); cell.append(open, edit)

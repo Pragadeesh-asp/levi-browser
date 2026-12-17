@@ -42,6 +42,28 @@ export function createPrompts(host) {
     prompts = await changePrompts(folder, edit); problem = ''
     stamp = await written(); tell()
   }
+  async function changeSpace(sourceId, targetId = null) {
+    prompts = await readPrompts(folder)
+    await change(rows => rows.flatMap(row => {
+      if (row.spaceId !== sourceId) return [row]
+      return targetId ? [{ ...row, spaceId: targetId, changedAtUnix: seconds() }] : []
+    }))
+    limits = await readLimits(folder)
+    const migrate = rows => {
+      const moved = rows.filter(row => row.spaceId === sourceId).map(row => ({ ...row, ...(targetId ? { spaceId: targetId, spaceName: name(targetId) ?? targetId } : {}) }))
+      const kept = rows.filter(row => row.spaceId !== sourceId)
+      if (!targetId) return kept
+      for (const row of moved) {
+        const at = kept.findIndex(item => item.spaceId === targetId)
+        if (at < 0) kept.push(row)
+        else if (row.seenAtUnix > kept[at].seenAtUnix) kept[at] = row
+      }
+      return kept
+    }
+    limits.signals = migrate(limits.signals); limits.usage = migrate(limits.usage)
+    await writeLimits(folder, limits)
+    tell()
+  }
   const written = () => stat(join(folder, promptsName)).then(info => info.mtimeMs, () => 0)
   /** Command Center may have changed the list. */
   async function follow() {
@@ -210,6 +232,7 @@ export function createPrompts(host) {
   return {
     command, openPrompt, run,
     spacesChanged: () => introduce().then(tell).catch(error => console.error('[LEVI] shared folder:', error?.message)),
+    changeSpace,
     async start() {
       limits = await readLimits(folder)
       await introduce().catch(error => console.error('[LEVI] shared folder:', error?.message))

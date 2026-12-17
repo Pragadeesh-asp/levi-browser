@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LEVI Browser · redesign options</title>
+<!-- Mockup only: these OFL fonts get bundled into the app locally (its CSP blocks web fonts). -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Unbounded:wght@600;800&family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
+/* =====================================================================
+   Shared structure. Each theme only swaps the variables below.
+   ===================================================================== */
+:root { --space: #FF7A6B; --space-ink: #121212; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 500 14px/1.45 var(--font-body); color: var(--ink); background: var(--page); min-height: 100vh; transition: background .4s; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- theme A · Sticker Lab (brutal 80 / glass 20) ---------- */
+[data-theme="a"] {
+  --page: #E9E3D5; --bg: #F5F1E8; --ink: #121212; --muted: #3A3631; --focus: #2B59FF;
+  --font-body: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; --font-display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --line: 2.5px; --edge: #121212; --radius: 12px; --pill: 999px;
+  --shadow-c: #121212; --sh: 4px;
+  --strip-bg: #F5F1E8; --bar-bg: #FFFDF7; --ctl-bg: #FFFFFF; --tab-bg: #FFFFFF; --tab-ink: #121212;
+  --glass: rgba(255,253,247,.62); --glass-edge: #121212; --blur: 14px;
+  --panel-bg: #FFFDF7; --chip-bg: #FFFFFF;
+  --c1: #FF7A6B; --c2: #B7A6FF; --c3: #6ED3C5; --c4: #FFD84D; --c5: #F7C6C6; --c6: #8EC5FF;
+}
+/* ---------- theme B · Frosted Brutal (brutal 50 / glass 50) ---------- */
+[data-theme="b"] {
+  --page: #D9D2EC; --bg: #EFEAF8; --ink: #121212; --muted: #2A2733; --focus: #2B59FF;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif; --font-display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --line: 2.5px; --edge: #121212; --radius: 20px; --pill: 999px;
+  --shadow-c: #121212; --sh: 5px;
+  --strip-bg: rgba(255,255,255,.26); --bar-bg: rgba(255,255,255,.4); --ctl-bg: rgba(255,255,255,.7); --tab-bg: rgba(255,255,255,.42); --tab-ink: #121212;
+  --glass: rgba(255,255,255,.4); --glass-edge: #121212; --blur: 22px;
+  --panel-bg: rgba(255,255,255,.66); --chip-bg: rgba(255,255,255,.7);
+  --c1: #FF7A6B; --c2: #B7A6FF; --c3: #6ED3C5; --c4: #FFD84D; --c5: #F7C6C6; --c6: #8EC5FF;
+}
+/* B: real glass edge highlight under the ink outline, glass tiles, saturated moving colour field */
+[data-theme="b"] .glass, [data-theme="b"] .tile, [data-theme="b"] .pop { box-shadow: var(--sh) var(--sh) 0 var(--shadow-c), inset 0 2px 0 rgba(255,255,255,.95), inset 0 -10px 24px rgba(255,255,255,.25); }
+[data-theme="b"] .tile { background: rgba(255,255,255,.36); backdrop-filter: blur(16px) saturate(1.4); }
+[data-theme="b"] .blob { opacity: 1; filter: blur(38px); }
+[data-theme="b"] .blob.b1 { width: 720px; height: 460px; left: -120px; top: -160px; }
+[data-theme="b"] .blob.b2 { width: 600px; height: 520px; right: -120px; top: 60px; }
+[data-theme="b"] .blob.b3 { width: 640px; height: 380px; left: 26%; bottom: -150px; }
+[data-theme="b"] .blob.b4 { opacity: 1; }
+[data-theme="b"] .dots { opacity: 0; }
+[data-theme="b"] .tab, [data-theme="b"] .space-chip, [data-theme="b"] .new-tab { box-shadow: 3px 3px 0 var(--edge), inset 0 1.5px 0 rgba(255,255,255,.9); }
+[data-theme="b"] .window { box-shadow: 10px 10px 0 var(--shadow-c); }
+/* ---------- theme C · Night Glass (brutal 30 / glass 70) ---------- */
+[data-theme="c"] {
+  --page: #07070A; --bg: #0E0E13; --ink: #F5F1E8; --muted: #CFC9BC; --focus: #FFD84D;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif; --font-display: "Unbounded", "Segoe UI", sans-serif;
+  --line: 2px; --edge: rgba(245,241,232,.92); --radius: 14px; --pill: 999px;
+  --shadow-c: var(--space); --sh: 4px;
+  --strip-bg: rgba(14,14,19,.55); --bar-bg: rgba(22,22,30,.62); --ctl-bg: rgba(10,10,14,.7); --tab-bg: rgba(30,30,40,.6); --tab-ink: #F5F1E8;
+  --glass: rgba(20,20,28,.6); --glass-edge: rgba(245,241,232,.92); --blur: 24px;
+  --panel-bg: rgba(18,18,25,.92); --chip-bg: rgba(10,10,14,.8);
+  --c1: #FF8A7C; --c2: #C3B5FF; --c3: #7FE0D2; --c4: #FFDD5C; --c5: #F9CFCF; --c6: #9DCDFF;
+}
+
+/* ---------- page frame ---------- */
+.top { max-width: 1320px; margin: 0 auto; padding: 22px 20px 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.top h1 { margin: 0; font: 800 26px/1.1 var(--font-display); letter-spacing: -.01em; }
+.top p { margin: 4px 0 0; color: var(--muted); max-width: 720px; }
+.picker { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+.opt { display: grid; gap: 2px; min-width: 190px; padding: 10px 14px; text-align: left; border: var(--line) solid var(--edge); border-radius: var(--radius); background: var(--chip-bg); box-shadow: var(--sh) var(--sh) 0 var(--shadow-c); transition: transform .14s, box-shadow .14s, background .2s; }
+.opt b { font: 800 15px/1.2 var(--font-display); }
+.opt span { font-size: 13px; color: var(--muted); }
+.opt[aria-pressed="true"] { background: var(--space); color: var(--space-ink); }
+.opt[aria-pressed="true"] span { color: var(--space-ink); }
+
+.stage { max-width: 1320px; margin: 0 auto; padding: 14px 20px 30px; }
+
+/* ---------- the window ---------- */
+.window { position: relative; height: 760px; border: 3px solid var(--edge); border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 8px 8px 0 var(--shadow-c); isolation: isolate; transition: box-shadow .4s; }
+/* Windows 11 lets us tint the window border itself in the Space colour (DWMWA_BORDER_COLOR) */
+.window::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--space); border-radius: 11px; pointer-events: none; z-index: 50; opacity: .0; }
+[data-theme="c"] .window::before { opacity: .9; }
+
+/* backdrop the glass blurs over */
+.backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; filter: blur(46px); opacity: .0; transition: background .6s, opacity .4s; }
+.blob.b1 { width: 520px; height: 360px; left: -80px; top: -120px; background: var(--space); animation: drift1 18s ease-in-out infinite alternate; }
+.blob.b2 { width: 460px; height: 380px; right: -60px; top: 160px; background: var(--c2); animation: drift2 22s ease-in-out infinite alternate; }
+.blob.b4 { width: 380px; height: 320px; left: 8%; top: 300px; background: var(--c3); opacity: 0; animation: drift2 20s ease-in-out infinite alternate-reverse; }
+.blob.b3 { width: 420px; height: 300px; left: 34%; bottom: -120px; background: var(--c4); animation: drift1 26s ease-in-out infinite alternate-reverse; }
+[data-theme="b"] .blob { opacity: .75; }
+[data-theme="c"] .blob { opacity: .42; }
+[data-theme="c"] .blob.b2 { background: var(--space); opacity: .22; }
+[data-theme="c"] .blob.b3 { background: #2B59FF; opacity: .2; }
+@keyframes drift1 { to { transform: translate(120px, 60px) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(-140px, -40px) scale(.9); } }
+.dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(18,18,18,.16) 1.4px, transparent 1.6px); background-size: 22px 22px; opacity: 0; }
+[data-theme="a"] .dots { opacity: 1; }
+[data-theme="b"] .dots { opacity: .45; }
+[data-theme="c"] .dots { background-image: radial-gradient(rgba(245,241,232,.08) 1.2px, transparent 1.4px); opacity: 1; }
+/* reference-style corner panels (theme A) */
+.corner { position: absolute; border: var(--line) solid var(--edge); opacity: 0; transition: opacity .3s; }
+.corner.y { right: -3px; top: 150px; width: 250px; height: 250px; background: var(--c4); border-radius: 0 0 0 36px; }
+.corner.p { left: -3px; bottom: -3px; width: 230px; height: 210px; background: var(--c5); border-radius: 0 36px 0 0; }
+[data-theme="a"] .corner { opacity: 1; }
+
+/* ---------- tab strip (40 px) ---------- */
+.strip { height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 0 0 10px; background: var(--strip-bg); border-bottom: var(--line) solid var(--edge); backdrop-filter: blur(var(--blur)) saturate(1.4); position: relative; z-index: 5; }
+.space-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 6px; border: var(--line) solid var(--edge); border-radius: var(--pill); background: var(--space); color: var(--space-ink); font: 800 13px/1 var(--font-display); letter-spacing: .02em; box-shadow: 3px 3px 0 var(--edge); transition: transform .14s, box-shadow .14s, background .4s; }
+.space-chip .av { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--space-ink); color: var(--space); font-size: 13px; }
+.tabs { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; overflow: hidden; padding: 4px 4px 6px 2px; }
+.tab { position: relative; flex: 0 1 200px; min-width: 76px; height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 4px 0 10px; border: var(--line) solid var(--edge); border-radius: var(--pill); background: var(--tab-bg); color: var(--tab-ink); font-size: 13px; font-weight: 600; overflow: hidden; backdrop-filter: blur(10px); transition: transform .14s, box-shadow .14s, background .25s; white-space: nowrap; }
+.tab .fav { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 2px solid currentColor; display: grid; place-items: center; font-size: 13px; line-height: 1; font-weight: 800; }
+.tab .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab .x { flex: none; width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+.tab .x:hover { background: var(--ink); color: var(--bg); }
+.tab.active { background: var(--space); color: var(--space-ink); box-shadow: 3px 3px 0 var(--edge); }
+[data-theme="b"] .tab.active { background: #fff; box-shadow: 3px 3px 0 var(--edge), inset 0 -5px 0 var(--space); color: #121212; }
+.tab.active .x:hover { background: var(--space-ink); color: var(--space); }
+[data-theme="b"] .tab.active .x:hover { background: #121212; color: #fff; }
+.tab:not(.active):hover { transform: translate(-1px,-1px); box-shadow: 3px 3px 0 var(--edge); }
+/* loading ring + bar on the tab itself */
+.tab.loading .fav { border-color: transparent; border-top-color: currentColor; border-right-color: currentColor; border-radius: 50%; animation: spin .7s linear infinite; }
+.tab.loading::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--space-ink), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: sweep 1s linear infinite; opacity: .55; }
+.tab:not(.active).loading::after { background-image: linear-gradient(90deg, transparent, var(--space), transparent); opacity: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }
+.tab.enter { animation: tabIn .26s cubic-bezier(.3,1.5,.5,1) both; }
+.tab.leave { animation: tabOut .18s ease-in both; pointer-events: none; }
+@keyframes tabIn { from { max-width: 0; min-width: 0; opacity: 0; transform: translateY(8px) scale(.8); } to { max-width: 200px; opacity: 1; } }
+@keyframes tabOut { to { max-width: 0; min-width: 0; padding: 0; margin: 0 -4px; opacity: 0; transform: translateY(6px) scale(.7); } }
+.new-tab { flex: none; width: 32px; height: 32px; border: var(--line) solid var(--edge); border-radius: 50%; background: var(--c4); color: #121212; font-size: 20px; font-weight: 800; line-height: 1; box-shadow: 3px 3px 0 var(--edge); transition: transform .14s, box-shadow .14s; }
+[data-theme="c"] .new-tab { background: var(--ctl-bg); color: var(--ink); }
+.drag { flex: 1; align-self: stretch; }
+.wc { display: flex; align-self: stretch; }
+.wc button { width: 46px; border: 0; border-left: var(--line) solid var(--edge); background: transparent; font-size: 15px; font-weight: 700; }
+.wc button:hover { background: var(--ink); color: var(--bg); }
+.wc button.close:hover { background: #E5484D; color: #fff; }
+
+/* ---------- toolbar (50 px) ---------- */
+.bar { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bar-bg); border-bottom: var(--line) solid var(--edge); backdrop-filter: blur(var(--blur)) saturate(1.4); position: relative; z-index: 4; }
+.ib { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: var(--line) solid var(--edge); border-radius: 10px; background: var(--ctl-bg); font-size: 17px; font-weight: 800; line-height: 1; box-shadow: 2px 2px 0 var(--edge); transition: transform .14s, box-shadow .14s, background .2s; }
+.ib[disabled] { box-shadow: none; border-style: dashed; color: var(--muted); cursor: default; }
+.nav { display: flex; gap: 7px; }
+.address { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 5px 0 6px; border: var(--line) solid var(--edge); border-radius: var(--pill); background: var(--ctl-bg); box-shadow: 3px 3px 0 var(--edge); transition: box-shadow .16s, transform .16s; }
+.address:focus-within { box-shadow: 3px 3px 0 var(--edge), 0 0 0 4px color-mix(in srgb, var(--space) 55%, transparent); }
+.lock { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--pill); background: var(--space); color: var(--space-ink); font: 700 13px/1 var(--font-body); border: 2px solid var(--edge); transition: background .4s; }
+.address input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 500 14px/1 "JetBrains Mono", Consolas, monospace; }
+.address input::placeholder { color: var(--muted); opacity: 1; }
+.engine { flex: none; height: 28px; padding: 0 8px; border: 2px solid var(--edge); border-radius: var(--pill); background: transparent; font-size: 13px; font-weight: 600; }
+[data-theme="c"] .engine option { background: #15151c; }
+.star { flex: none; width: 30px; height: 30px; border: 0; background: transparent; font-size: 18px; border-radius: 50%; }
+.star.on { color: var(--space); text-shadow: 0 0 0 var(--edge); -webkit-text-stroke: 1px var(--edge); }
+.star.pop { animation: pop .34s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { 0% { transform: scale(.5) rotate(-20deg); } 60% { transform: scale(1.3) rotate(8deg); } 100% { transform: none; } }
+.go { flex: none; height: 30px; padding: 0 14px; border: 2px solid var(--edge); border-radius: var(--pill); background: var(--ink); color: var(--bg); font-weight: 800; font-size: 13px; transition: transform .14s; }
+.tools { display: flex; gap: 7px; }
+.ib.theme-btn { background-color: var(--c4); background-image: conic-gradient(var(--c1) 0 25%, var(--c2) 0 50%, var(--c3) 0 75%, var(--c4) 0); color: #121212; }
+
+/* progress bar under the toolbar, in the Space colour */
+.progress { position: absolute; left: 0; right: 0; top: 102px; height: 5px; z-index: 6; pointer-events: none; }
+.progress i { display: block; height: 100%; width: 0; background: var(--space); border-right: var(--line) solid var(--edge); box-shadow: 0 0 14px var(--space); transition: width .25s ease-out, opacity .3s; opacity: 0; }
+.progress.run i { opacity: 1; }
+
+/* ---------- interaction physics: lift on hover, press on click ---------- */
+.lift:hover { transform: translate(-2px,-2px); box-shadow: calc(var(--sh) + 2px) calc(var(--sh) + 2px) 0 var(--shadow-c); }
+.ib.lift:hover:not([disabled]), .new-tab.lift:hover, .space-chip.lift:hover { box-shadow: 5px 5px 0 var(--edge); }
+.lift:active:not([disabled]) { transform: translate(3px,3px); box-shadow: 0 0 0 var(--shadow-c) !important; transition-duration: .05s; }
+
+/* ---------- new-tab page ---------- */
+.content { position: absolute; inset: 104px 0 0 0; padding: 34px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 26px; align-content: start; }
+.glass { position: relative; border: var(--line) solid var(--glass-edge); border-radius: calc(var(--radius) + 6px); background: var(--glass); backdrop-filter: blur(var(--blur)) saturate(1.5); box-shadow: var(--sh) var(--sh) 0 var(--shadow-c); overflow: hidden; }
+/* animated sheen */
+.glass::after { content: ""; position: absolute; inset: -40% -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.38) 50%, transparent 58%); transform: translateX(-60%); animation: sheen 7s ease-in-out infinite; pointer-events: none; }
+[data-theme="c"] .glass::after { background: linear-gradient(105deg, transparent 44%, rgba(255,255,255,.10) 50%, transparent 56%); }
+@keyframes sheen { 0%, 60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+.hero { padding: 30px 32px 28px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 700 13px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; }
+.live { width: 10px; height: 10px; border-radius: 50%; background: var(--space); border: 2px solid var(--edge); animation: pulse 2s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--space) 70%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.hero h2 { margin: 12px 0 6px; font: 800 52px/1.02 var(--font-display); letter-spacing: -.02em; }
+[data-theme="c"] .hero h2 { font-size: 42px; letter-spacing: -.01em; }
+.hero h2 em { font-style: normal; background: var(--space); color: var(--space-ink); padding: 0 10px; border: var(--line) solid var(--edge); border-radius: 12px; display: inline-block; transform: rotate(-2deg); box-shadow: 3px 3px 0 var(--edge); transition: background .4s; }
+.hero p { margin: 0 0 20px; color: var(--muted); font-size: 15px; max-width: 540px; }
+.big-search { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 8px 0 18px; border: var(--line) solid var(--edge); border-radius: var(--pill); background: var(--ctl-bg); box-shadow: 4px 4px 0 var(--edge); }
+.big-search span { font-size: 20px; }
+.big-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 16px; }
+.big-search input::placeholder { color: var(--muted); opacity: 1; }
+.big-search button { height: 38px; padding: 0 18px; border: var(--line) solid var(--edge); border-radius: var(--pill); background: var(--space); color: var(--space-ink); font-weight: 800; box-shadow: 2px 2px 0 var(--edge); transition: transform .14s, box-shadow .14s, background .4s; }
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 22px; }
+.tile { display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; border: var(--line) solid var(--edge); border-radius: 16px; background: var(--ctl-bg); font-size: 13px; font-weight: 700; box-shadow: 3px 3px 0 var(--edge); transition: transform .14s, box-shadow .14s; }
+.tile .ic { width: 40px; height: 40px; display: grid; place-items: center; border: var(--line) solid var(--edge); border-radius: 12px; font: 800 17px/1 var(--font-display); color: #121212; }
+.side { display: grid; gap: 18px; align-content: start; }
+.card { padding: 16px 18px; }
+.card h3 { margin: 0 0 10px; font: 800 15px/1.2 var(--font-display); display: flex; justify-content: space-between; align-items: center; }
+.row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; font-weight: 600; }
+.row + .row { border-top: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+.row .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--edge); flex: none; }
+.row .n { margin-left: auto; font-variant-numeric: tabular-nums; padding: 2px 8px; border: 2px solid var(--edge); border-radius: 999px; background: var(--ctl-bg); }
+.restore { width: 100%; height: 42px; border: var(--line) solid var(--edge); border-radius: 12px; background: var(--c3); color: #121212; font-weight: 800; box-shadow: 3px 3px 0 var(--edge); transition: transform .14s, box-shadow .14s; }
+.kbd-row { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
+kbd { display: inline-block; min-width: 26px; padding: 3px 7px; border: 2px solid var(--edge); border-radius: 7px; background: var(--ctl-bg); color: var(--ink); font: 700 13px/1.2 var(--font-body); text-align: center; box-shadow: 2px 2px 0 var(--edge); }
+/* floating stickers (reference shapes) */
+.sticker { position: absolute; border: var(--line) solid var(--edge); z-index: 0; animation: bob 5s ease-in-out infinite; }
+.sticker.s1 { width: 18px; height: 18px; background: var(--c1); left: 46%; top: 70px; transform: rotate(12deg); }
+.sticker.s2 { width: 16px; height: 16px; background: var(--c3); left: 6%; top: 360px; transform: rotate(45deg); animation-delay: -1.5s; }
+.sticker.s3 { width: 14px; height: 14px; background: var(--c2); right: 340px; bottom: 60px; animation-delay: -3s; border-radius: 3px; }
+.sticker.s4 { width: 20px; height: 20px; border-radius: 50%; background: var(--c4); left: 60%; bottom: 120px; animation-delay: -2s; }
+@keyframes bob { 50% { translate: 0 -10px; } }
+[data-theme="c"] .sticker { opacity: .0; }
+
+/* ---------- popovers (pages are hidden while one is open, so they blur the chrome backdrop) ---------- */
+.pop { position: absolute; z-index: 30; width: 330px; padding: 12px; border: var(--line) solid var(--edge); border-radius: 16px; background: var(--panel-bg); backdrop-filter: blur(26px) saturate(1.5); box-shadow: 6px 6px 0 var(--shadow-c); transform-origin: top left; animation: popIn .2s cubic-bezier(.3,1.4,.5,1); }
+.pop[hidden] { display: none; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+.pop h4 { margin: 2px 4px 10px; font: 700 13px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.space-menu { left: 10px; top: 48px; }
+.sp { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin-bottom: 6px; border: 2px solid transparent; border-radius: 12px; background: transparent; text-align: left; font-weight: 700; font-size: 14px; }
+.sp:hover { border-color: var(--edge); background: var(--ctl-bg); }
+.sp[aria-current="true"] { border-color: var(--edge); background: var(--ctl-bg); box-shadow: 3px 3px 0 var(--edge); }
+.sp .av { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--edge); color: #121212; font: 800 13px/1 var(--font-display); }
+.sp small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); }
+.sp .tick { margin-left: auto; font-size: 13px; }
+.swatches { display: flex; gap: 7px; flex-wrap: wrap; padding: 6px 4px 4px; }
+.sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--edge); transition: transform .12s; }
+.sw:hover { transform: scale(1.15); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5.5px var(--edge); }
+.menu-actions { display: flex; gap: 8px; margin-top: 8px; }
+.btn { flex: 1; height: 36px; border: var(--line) solid var(--edge); border-radius: 10px; background: var(--ctl-bg); font-weight: 700; font-size: 13px; box-shadow: 3px 3px 0 var(--edge); transition: transform .14s, box-shadow .14s; }
+.btn.primary { background: var(--c4); color: #121212; }
+.theme-pop { right: 12px; top: 104px; width: 360px; transform-origin: top right; }
+.tcard { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: center; width: 100%; padding: 8px; margin-bottom: 8px; border: 2px solid var(--edge); border-radius: 12px; background: var(--ctl-bg); text-align: left; transition: transform .14s, box-shadow .14s; }
+.tcard[aria-pressed="true"] { box-shadow: 4px 4px 0 var(--shadow-c); outline: 3px solid var(--space); outline-offset: -6px; }
+.tcard b { display: block; font: 800 14px/1.2 var(--font-display); }
+.tcard small { font-size: 13px; color: var(--muted); }
+.thumb { height: 50px; border: 2px solid #121212; border-radius: 8px; position: relative; overflow: hidden; }
+.thumb.a { background: radial-gradient(#12121233 1px, transparent 1.4px) 0 0/8px 8px, #F5F1E8; }
+.thumb.a::before { content: ""; position: absolute; left: 6px; top: 8px; width: 30px; height: 10px; border: 2px solid #121212; border-radius: 9px; background: #FF7A6B; box-shadow: 2px 2px 0 #121212; }
+.thumb.b { background: radial-gradient(circle at 20% 30%, #FF7A6B, transparent 60%), radial-gradient(circle at 80% 70%, #B7A6FF, transparent 60%), #F3EFFA; }
+.thumb.b::before { content: ""; position: absolute; inset: 10px 8px auto; height: 14px; border: 2px solid #121212; border-radius: 9px; background: rgba(255,255,255,.6); box-shadow: 2px 2px 0 #121212; }
+.thumb.c { background: radial-gradient(circle at 25% 20%, #FF7A6B88, transparent 60%), #0E0E13; }
+.thumb.c::before { content: ""; position: absolute; inset: 10px 8px auto; height: 14px; border: 2px solid #F5F1E8; border-radius: 9px; background: rgba(20,20,28,.6); box-shadow: 2px 2px 0 #FF7A6B; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 6px 2px; font-size: 13px; font-weight: 700; }
+.toggle { position: relative; width: 50px; height: 28px; flex: none; border: 2px solid var(--edge); border-radius: 999px; background: var(--ctl-bg); }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border: 2px solid var(--edge); border-radius: 50%; background: var(--muted); transition: transform .18s cubic-bezier(.3,1.5,.5,1), background .2s; }
+.toggle[aria-checked="true"] { background: var(--c3); }
+.toggle[aria-checked="true"]::after { transform: translateX(22px); background: #121212; }
+.toggle-label { display: flex; gap: 8px; align-items: center; }
+.toggle-label em { font-style: normal; font-size: 13px; padding: 1px 7px; border: 2px solid var(--edge); border-radius: 6px; }
+
+/* status toast */
+.toast { position: absolute; left: 50%; bottom: 22px; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: var(--line) solid var(--edge); border-radius: 999px; background: var(--panel-bg); backdrop-filter: blur(20px); font-weight: 700; font-size: 14px; box-shadow: 4px 4px 0 var(--shadow-c); transform: translate(-50%, 140%); opacity: 0; visibility: hidden; transition: transform .3s cubic-bezier(.3,1.4,.5,1), opacity .2s, visibility .3s; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+.toast i { width: 12px; height: 12px; border-radius: 50%; background: var(--space); border: 2px solid var(--edge); }
+
+/* ---------- Spaces launcher ---------- */
+.launcher { margin-top: 30px; }
+.launcher h2 { margin: 0 0 4px; font: 800 22px/1.2 var(--font-display); }
+.launcher > p { margin: 0 0 14px; color: var(--muted); }
+.spaces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.scard { padding: 0; }
+.scard .band { height: 70px; background: var(--sc); border-bottom: var(--line) solid var(--edge); position: relative; transition: background .4s; }
+.scard .band .av { position: absolute; left: 16px; bottom: -22px; width: 48px; height: 48px; display: grid; place-items: center; border: var(--line) solid var(--edge); border-radius: 14px; background: var(--ctl-bg); font: 800 20px/1 var(--font-display); box-shadow: 3px 3px 0 var(--edge); }
+[data-theme="c"] .scard .band .av { background: #121218; }
+.scard .body { padding: 30px 16px 16px; }
+.scard h3 { margin: 0; font: 800 17px/1.2 var(--font-display); }
+.scard .meta { margin: 2px 0 10px; font-size: 13px; color: var(--muted); }
+.scard .acts { display: flex; gap: 8px; }
+.scard .acts .btn.open { background: var(--sc); color: #121212; }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 2px 9px; border: 2px solid var(--edge); border-radius: 999px; font-size: 13px; font-weight: 700; }
+.status-pill i { width: 8px; height: 8px; border-radius: 50%; background: #1E9E5A; }
+.status-pill.off i { background: var(--muted); }
+
+.notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; }
+.note { padding: 16px 18px; }
+.note h3 { margin: 0 0 6px; font: 800 15px/1.2 var(--font-display); }
+.note ul { margin: 0; padding-left: 18px; color: var(--ink); font-size: 14px; }
+.note li { margin: 3px 0; }
+
+/* ---------- reduced motion ---------- */
+[data-motion="off"], [data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation: none !important; transition-duration: 0s !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0s !important; }
+}
+</style>
+</head>
+<body data-theme="a">
+<header class="top">
+  <div>
+    <h1>LEVI Browser, three directions</h1>
+    <p>Neo-brutalism and glass in three different amounts. Everything is live: hover and press the buttons, open and close tabs, switch Spaces, recolour a Space, and use the palette button for the theme picker the app would have.</p>
+  </div>
+  <div class="picker" role="group" aria-label="Design option">
+    <button class="opt lift" data-pick="a" aria-pressed="true"><b>A · Sticker Lab</b><span>80% brutal, 20% glass, cream</span></button>
+    <button class="opt lift" data-pick="b" aria-pressed="false"><b>B · Frosted Brutal</b><span>50 / 50, frosted over colour</span></button>
+    <button class="opt lift" data-pick="c" aria-pressed="false"><b>C · Night Glass</b><span>30% brutal, 70% glass, dark</span></button>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="window" id="win">
+    <div class="backdrop" aria-hidden="true">
+      <div class="dots"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+      <div class="corner y"></div><div class="corner p"></div>
+    </div>
+
+    <nav class="strip" aria-label="Tabs">
+      <button class="space-chip lift" id="space-btn" aria-haspopup="true" aria-expanded="false"><span class="av" id="space-av">A</span><span id="space-name">Alpha</span><span aria-hidden="true">▾</span></button>
+      <div class="tabs" id="tabs"></div>
+      <button class="new-tab lift" id="new-tab" aria-label="New tab" title="New tab (Ctrl+T)">+</button>
+      <div class="drag"></div>
+      <div class="wc" aria-hidden="true"><button tabindex="-1">—</button><button tabindex="-1">▢</button><button tabindex="-1" class="close">✕</button></div>
+    </nav>
+
+    <header class="bar">
+      <div class="nav">
+        <button class="ib lift" aria-label="Back">‹</button>
+        <button class="ib" aria-label="Forward" disabled>›</button>
+        <button class="ib lift" aria-label="Reload" id="reload">↻</button>
+      </div>
+      <div class="address">
+        <span class="lock" id="lock">🔒 <span id="host">levi.dev</span></span>
+        <input id="addr" value="https://levi.dev/browser/spaces" aria-label="Search or enter address" spellcheck="false" />
+        <select class="engine" aria-label="Search engine"><option>DuckDuckGo</option><option>Google</option><option>Bing</option></select>
+        <button class="star" id="star" aria-label="Bookmark" aria-pressed="false">☆</button>
+        <button class="go lift">Go →</button>
+      </div>
+      <div class="tools">
+        <button class="ib lift" aria-label="Search open tabs" title="Find a tab (Ctrl+Shift+F)">⧉</button>
+        <button class="ib lift" aria-label="History and bookmarks" title="Library (Ctrl+H)">☰</button>
+        <button class="ib lift theme-btn" id="theme-btn" aria-label="Theme" aria-haspopup="true" aria-expanded="false" title="Theme">◐</button>
+      </div>
+    </header>
+    <div class="progress" id="progress"><i></i></div>
+
+    <section class="content">
+      <div class="sticker s1"></div><div class="sticker s2"></div><div class="sticker s3"></div><div class="sticker s4"></div>
+      <div>
+        <div class="glass hero">
+          <span class="eyebrow"><span class="live"></span><span id="eyebrow">Alpha Space · signed in separately</span></span>
+          <h2>Where to,<br /><em id="hero-name">Alpha</em>?</h2>
+          <p>Every tab in this Space keeps its own sign-ins, cookies and history, apart from your other Spaces.</p>
+          <form class="big-search" onsubmit="event.preventDefault(); newTab(this.q.value || 'Search')">
+            <span aria-hidden="true">⌕</span><input name="q" placeholder="Search or type an address" aria-label="Search" /><button class="lift">Search</button>
+          </form>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+      <aside class="side">
+        <div class="glass card">
+          <h3>Running Spaces <span class="eyebrow" style="font-size:13px"><span class="live"></span>live</span></h3>
+          <div id="running"></div>
+        </div>
+        <div class="glass card">
+          <h3>Last session</h3>
+          <button class="restore lift" onclick="restore()">↺ Restore 3 tabs</button>
+          <div class="kbd-row"><kbd>Ctrl</kbd><kbd>L</kbd> address bar</div>
+          <div class="kbd-row"><kbd>Ctrl</kbd><kbd>⇧</kbd><kbd>F</kbd> find any tab</div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="pop space-menu" id="space-menu" hidden aria-label="Spaces">
+      <h4>Switch Space</h4>
+      <div id="space-list"></div>
+      <h4 style="margin-top:12px">Colour for <span id="sw-for">Alpha</span></h4>
+      <div class="swatches" id="swatches"></div>
+      <div class="menu-actions"><button class="btn primary lift">＋ Add Space</button><button class="btn lift">Manage</button></div>
+    </section>
+
+    <section class="pop theme-pop" id="theme-pop" hidden aria-label="Theme">
+      <h4>Theme</h4>
+      <button class="tcard lift" data-pick="a"><span class="thumb a"></span><span><b>Sticker Lab</b><small>Cream, bold outlines, hard shadows</small></span></button>
+      <button class="tcard lift" data-pick="b"><span class="thumb b"></span><span><b>Frosted Brutal</b><small>Frosted panels over Space colour</small></span></button>
+      <button class="tcard lift" data-pick="c"><span class="thumb c"></span><span><b>Night Glass</b><small>Dark smoked glass, coloured shadows</small></span></button>
+      <div class="switch"><span class="toggle-label">Motion effects</span><button class="toggle" id="motion" role="switch" aria-checked="true" aria-label="Motion effects"></button></div>
+    </section>
+
+    <div class="toast" id="toast" role="status"><i></i><span id="toast-text"></span></div>
+  </div>
+
+  <section class="launcher">
+    <h2>Spaces window</h2>
+    <p>The window that lists your Spaces. Each one keeps its colour everywhere: chip, active tab, load bar, window border.</p>
+    <div class="spaces" id="spaces"></div>
+  </section>
+
+  <section class="notes">
+    <div class="glass note"><h3>Where the glass goes</h3><ul><li>Tab strip and toolbar blur a slow moving Space-coloured backdrop.</li><li>New-tab page, Space menu, theme picker, Library and tab search.</li><li>Websites are native views under the toolbar, so glass can't blur a website itself. That's why panels hide the page while open, as they do now.</li></ul></div>
+    <div class="glass note"><h3>Alive</h3><ul><li>Controls lift on hover and press flat on click.</li><li>Tabs pop in and fold away. A spinner and a bar appear on loading tabs.</li><li>A load bar in the Space colour, a glass sheen, a pulsing live dot, star pop, toasts.</li><li>All of it turns off with reduced motion, or with the switch in the theme picker.</li></ul></div>
+    <div class="glass note"><h3>Rules kept</h3><ul><li>No text under 13px, and every text colour at least 7:1 against its surface.</li><li>Every control has a visible outline and a visible state, so buttons don't look like toggles.</li><li>The search field is one pill with its text centred vertically.</li></ul></div>
+  </section>
+</main>
+
+<script>
+const palette = ['#FF7A6B', '#6ED3C5', '#B7A6FF', '#FFD84D', '#8EC5FF', '#F7C6C6', '#A6E36E', '#FFB067'];
+const spaces = [
+  { id: 'alpha', name: 'Alpha', av: 'A', color: '#FF7A6B', open: true, tabs: [
+    { t: 'LEVI · Spaces', f: 'L', active: true }, { t: 'Inbox (3)', f: 'M' }, { t: 'Design references', f: 'D', loading: true }, { t: 'Docs · Tauri 2', f: 'T' } ] },
+  { id: 'beta', name: 'Beta', av: 'B', color: '#6ED3C5', open: true, tabs: [ { t: 'Claude', f: 'C', active: true }, { t: 'GitHub · LEVI', f: 'G' } ] },
+  { id: 'work', name: 'Work', av: 'W', color: '#B7A6FF', open: false, tabs: [ { t: 'Calendar', f: 'C', active: true } ] },
+  { id: 'studio', name: 'Studio', av: 'S', color: '#FFD84D', open: false, tabs: [ { t: 'Moodboard', f: 'M', active: true } ] },
+];
+let current = spaces[0];
+const $ = s => document.querySelector(s);
+const tabsEl = $('#tabs');
+const reduce = () => document.body.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function inkFor(hex) { return '#121212'; } // every palette colour is light enough for black text (checked 7:1+)
+
+function applySpace() {
+  document.documentElement.style.setProperty('--space', current.color);
+  document.documentElement.style.setProperty('--space-ink', inkFor(current.color));
+  $('#space-name').textContent = current.name; $('#space-av').textContent = current.av;
+  $('#hero-name').textContent = current.name; $('#sw-for').textContent = current.name;
+  $('#eyebrow').textContent = `${current.name} Space · signed in separately`;
+  renderTabs(); renderSpaces(); renderMenu(); renderTiles(); renderRunning();
+}
+
+function renderTabs(enterIndex) {
+  tabsEl.replaceChildren();
+  current.tabs.forEach((tab, i) => {
+    const el = document.createElement('div');
+    el.className = 'tab' + (tab.active ? ' active' : '') + (tab.loading ? ' loading' : '') + (i === enterIndex && !reduce() ? ' enter' : '');
+    el.innerHTML = `<span class="fav">${tab.loading ? '' : tab.f}</span><span class="t"></span><button class="x" aria-label="Close tab">×</button>`;
+    el.querySelector('.t').textContent = tab.t;
+    el.addEventListener('click', e => { if (e.target.closest('.x')) return; current.tabs.forEach(t => t.active = false); tab.active = true; renderTabs(); load(); });
+    el.querySelector('.x').addEventListener('click', () => closeTab(tab, el));
+    tabsEl.append(el);
+  });
+}
+function closeTab(tab, el) {
+  const done = () => {
+    const i = current.tabs.indexOf(tab); current.tabs.splice(i, 1);
+    if (!current.tabs.length) current.tabs.push({ t: 'New tab', f: '+' });
+    if (tab.active) current.tabs[Math.max(0, i - 1)].active = true;
+    renderTabs(); renderRunning();
+  };
+  if (reduce()) return done();
+  el.classList.add('leave'); setTimeout(done, 180);
+}
+function newTab(title = 'New tab') {
+  current.tabs.forEach(t => t.active = false);
+  const tab = { t: title, f: title[0].toUpperCase(), active: true, loading: true };
+  current.tabs.push(tab); renderTabs(current.tabs.length - 1); renderRunning();
+  load(() => { tab.loading = false; renderTabs(); toast(`Opened in ${current.name}`); });
+}
+let loadTimer;
+function load(after) {
+  const bar = $('#progress'), fill = bar.querySelector('i');
+  clearInterval(loadTimer); bar.classList.add('run'); let w = 8; fill.style.width = w + '%';
+  loadTimer = setInterval(() => {
+    w += (100 - w) * 0.18 + 2;
+    if (w >= 99) { clearInterval(loadTimer); fill.style.width = '100%'; setTimeout(() => { bar.classList.remove('run'); fill.style.width = '0'; }, 300); after && after(); return; }
+    fill.style.width = w + '%';
+  }, 140);
+}
+function renderMenu() {
+  const list = $('#space-list'); list.replaceChildren();
+  for (const s of spaces) {
+    const b = document.createElement('button'); b.className = 'sp'; b.setAttribute('aria-current', String(s === current));
+    b.innerHTML = `<span class="av" style="background:${s.color}">${s.av}</span><span>${s.name}<small>${s.tabs.length} tab${s.tabs.length === 1 ? '' : 's'} · ${s.open ? 'open' : 'closed'}</small></span><span class="tick">${s === current ? '●' : ''}</span>`;
+    b.addEventListener('click', () => { current = s; s.open = true; applySpace(); load(); toggleMenu(false); toast(`Switched to ${s.name}`); });
+    list.append(b);
+  }
+  const sw = $('#swatches'); sw.replaceChildren();
+  for (const c of palette) {
+    const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.setAttribute('aria-pressed', String(c === current.color));
+    b.addEventListener('click', () => { current.color = c; applySpace(); });
+    sw.append(b);
+  }
+}
+function renderTiles() {
+  const items = [['M', 'Mail'], ['G', 'GitHub'], ['C', 'Claude'], ['Y', 'YouTube'], ['L', 'Leveling']];
+  const cols = ['var(--c1)', 'var(--c3)', 'var(--c2)', 'var(--c4)', 'var(--c6)'];
+  $('#tiles').innerHTML = items.map(([i, n], k) => `<button class="tile lift"><span class="ic" style="background:${cols[k]}">${i}</span>${n}</button>`).join('');
+}
+function renderRunning() {
+  $('#running').innerHTML = spaces.map(s => `<div class="row"><span class="dot" style="background:${s.open ? s.color : 'transparent'}"></span>${s.name}<span class="n">${s.open ? s.tabs.length + ' tabs' : 'closed'}</span></div>`).join('');
+}
+function renderSpaces() {
+  $('#spaces').innerHTML = spaces.map(s => `<article class="glass scard" style="--sc:${s.color}"><div class="band"><span class="av">${s.av}</span></div><div class="body"><span class="status-pill ${s.open ? '' : 'off'}"><i></i>${s.open ? 'Window open' : 'Closed'}</span><h3>${s.name}</h3><p class="meta">${s.tabs.length} saved tab${s.tabs.length === 1 ? '' : 's'} · own storage</p><div class="acts"><button class="btn open lift" data-open="${s.id}">Open ↗</button><button class="btn lift">Manage</button></div></div></article>`).join('');
+  document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { current = spaces.find(s => s.id === b.dataset.open); current.open = true; applySpace(); load(); toast(`${current.name} window focused`); }));
+}
+function restore() { ['Notes', 'Music', 'Maps'].forEach((t, i) => setTimeout(() => newTab(t), i * 260)); }
+let toastTimer;
+function toast(text) { $('#toast-text').textContent = text; $('#toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2200); }
+
+function toggleMenu(open) { $('#space-menu').hidden = !open; $('#space-btn').setAttribute('aria-expanded', String(open)); if (open) toggleTheme(false); }
+function toggleTheme(open) { $('#theme-pop').hidden = !open; $('#theme-btn').setAttribute('aria-expanded', String(open)); if (open) toggleMenu(false); }
+$('#space-btn').addEventListener('click', e => { e.stopPropagation(); toggleMenu($('#space-menu').hidden); });
+$('#theme-btn').addEventListener('click', e => { e.stopPropagation(); toggleTheme($('#theme-pop').hidden); });
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) { toggleMenu(false); toggleTheme(false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); toggleTheme(false); } if (e.ctrlKey && e.key.toLowerCase() === 't') { e.preventDefault(); newTab(); } });
+$('#new-tab').addEventListener('click', () => newTab());
+$('#reload').addEventListener('click', () => load());
+$('#star').addEventListener('click', e => { const b = e.currentTarget; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); toast(on ? 'Bookmarked' : 'Bookmark removed'); });
+$('#motion').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true'; e.currentTarget.setAttribute('aria-checked', String(on)); document.body.dataset.motion = on ? 'on' : 'off'; });
+
+function pickTheme(t) {
+  document.body.dataset.theme = t; try { localStorage.setItem('levi-mock-theme', t); } catch {}
+  document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pick === t)));
+}
+document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => pickTheme(b.dataset.pick)));
+const q = new URLSearchParams(location.search);
+let saved = null; try { saved = localStorage.getItem('levi-mock-theme'); } catch {}
+pickTheme(q.get('theme') || saved || 'a');
+if (q.get('motion') === 'off') document.body.dataset.motion = 'off';
+applySpace();
+if (q.get('open') === 'space') toggleMenu(true);
+if (q.get('open') === 'theme') toggleTheme(true);
+</script>
+</body>
+</html>

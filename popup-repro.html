@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LEVI popup repro</title>
+</head>
+<body>
+  <h1>Popup repro</h1>
+  <p>Use this page after enabling pop-ups in Privacy Center.</p>
+  <p>
+    <button id="tab">Open tab popup</button>
+    <button id="window">Open window popup</button>
+  </p>
+  <p id="status"></p>
+  <script>
+    function report(kind, handle) {
+      document.getElementById('status').textContent = handle
+        ? `${kind} handle returned (closed=${handle.closed})`
+        : `${kind} handle was null (blocked or denied)`
+    }
+    document.getElementById('tab').addEventListener('click', () => {
+      report('tab', window.open('https://example.com/', 'leviTab', 'popup=false'))
+    })
+    document.getElementById('window').addEventListener('click', () => {
+      report('window', window.open('https://example.com/', 'leviWindow', 'popup=true,width=480,height=360'))
+    })
+  </script>
+</body>
+</html>

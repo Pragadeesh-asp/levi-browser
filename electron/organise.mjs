@@ -166,6 +166,18 @@ export function createOrganiser(host) {
     host.broadcast('browser:rules-changed', rules)
     return site
   }
+  async function changeSpace(sourceId, targetId = null) {
+    const before = JSON.stringify(rules)
+    const targetSites = new Set(targetId ? rules.filter(rule => rule.profileId === targetId).map(rule => rule.site) : [])
+    rules = rules.flatMap(rule => {
+      if (rule.profileId !== sourceId) return [rule]
+      return targetId && !targetSites.has(rule.site) ? [{ ...rule, profileId: targetId }] : []
+    })
+    if (JSON.stringify(rules) !== before) {
+      await writeJsonAtomic(rulesFile, rules)
+      host.broadcast('browser:rules-changed', rules)
+    }
+  }
   async function rulesCommand(_ctx, args) {
     if (args.action === 'set') await setRule(args.site, args.profileId || null)
     return rules
@@ -229,5 +241,5 @@ export function createOrganiser(host) {
   }
   const forgetPending = () => { pending = [] }
 
-  return { settle, joinOpener, tabRows, groupCommand, sessionRows, readRows, restore, tidy, tidiedCommand, load, rulesCommand, ruleRows, elsewhere, openOutside, pickCommand, forgetPending }
+  return { settle, joinOpener, tabRows, groupCommand, sessionRows, readRows, restore, tidy, tidiedCommand, load, rulesCommand, ruleRows, elsewhere, openOutside, pickCommand, changeSpace, forgetPending }
 }

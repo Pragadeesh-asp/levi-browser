@@ -4,8 +4,8 @@ import {
 import { FiltersEngine, Request as AdRequest } from '@ghostery/adblocker'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, basename, extname, resolve } from 'node:path'
+import { copyFile, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { dirname, join, basename, extname, relative, resolve, isAbsolute } from 'node:path'
 import { domainToUnicode, fileURLToPath, pathToFileURL } from 'node:url'
 import {
   canSleep, canTryHttp, chromeUserAgent, clearLeftovers, describeNavigationError, filesSaved, inDirectory, pageUrl, popupAction, readJson, resolveAddress, resolveAddressWithIntent, safeHttpUrl, sameSite, siteOf, updateJson, validProfileId, writeJsonAtomic,
@@ -64,6 +64,7 @@ const allowOnce = new Map()
 const permissionOnce = new Set()
 const activeDownloads = new Map()
 const pendingDisposals = new Set()
+const pendingExtensionInstalls = new Map()
 let filterEngine
 let dataRoot
 let profilesFile
@@ -84,6 +85,8 @@ let consentRules = null
 
 function epochSeconds() { return Math.floor(Date.now() / 1000) }
 function pathForProfile(id) { if (!validProfileId(id)) throw new Error('Invalid Space identifier.'); return join(dataRoot, 'profiles', id) }
+function extensionRoot(id) { return join(pathForProfile(id), 'extensions') }
+function extensionRegistryFile(id) { return join(pathForProfile(id), 'extensions.json') }
 function historyFile(id) { return join(pathForProfile(id), 'history.json') }
 function passwordsFile(id) { return join(pathForProfile(id), 'passwords.json') }
 function bookmarksFile(id) { return join(pathForProfile(id), 'bookmarks.json') }
@@ -129,6 +132,248 @@ async function initializeProfiles() {
     await writeJsonAtomic(profilesFile, profiles)
   }
   for (const profile of profiles) await mkdir(pathForProfile(profile.id), { recursive: true })
+}
+
+const extensionFolderId = /^[0-9a-f-]{36}$/i
+const extensionIdPattern = /^[a-z0-9_-]{1,160}$/i
+const extensionMaxBytes = 120 * 1024 * 1024
+const extensionMaxFiles = 12_000
+const extensionManifestMaxBytes = 1024 * 1024
+const extensionCandidateLifetime = 10 * 60_000
+
+function manifestStrings(value) {
+  return Array.isArray(value) ? [...new Set(value.filter(item => typeof item === 'string' && item.length <= 300))].slice(0, 120) : []
+}
+
+function extensionManifestSummary(manifest) {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('This folder does not contain a valid Chrome extension manifest.')
+  const manifestVersion = Number(manifest.manifest_version)
+  if (![2, 3].includes(manifestVersion)) throw new Error('LEVI can only try Manifest V2 or V3 extensions.')
+  const name = typeof manifest.name === 'string' ? manifest.name.trim().slice(0, 200) : ''
+  const version = typeof manifest.version === 'string' ? manifest.version.trim().slice(0, 80) : ''
+  if (!name || !version) throw new Error('The extension manifest needs a name and version.')
+  return {
+    name, version, manifestVersion,
+    permissions: manifestStrings(manifest.permissions),
+    optionalPermissions: manifestStrings(manifest.optional_permissions),
+    hostPermissions: manifestStrings(manifest.host_permissions),
+    optionalHostPermissions: manifestStrings(manifest.optional_host_permissions),
+    contentScriptMatches: Array.isArray(manifest.content_scripts)
+      ? [...new Set(manifest.content_scripts.flatMap(script => manifestStrings(script?.matches)))].slice(0, 120) : [],
+  }
+}
+
+async function inspectExtensionFolder(folder) {
+  const totals = { bytes: 0, files: 0 }
+  async function inspect(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const child = join(directory, entry.name), info = await lstat(child)
+      if (entry.isSymbolicLink() || info.isSymbolicLink()) throw new Error('Extensions containing symbolic links are not supported.')
+      if (info.isDirectory()) await inspect(child)
+      else if (info.isFile()) {
+        totals.files++
+        totals.bytes += info.size
+        if (totals.files > extensionMaxFiles || totals.bytes > extensionMaxBytes) throw new Error('This extension folder is too large for LEVI to install safely.')
+      } else throw new Error('This extension folder contains an unsupported file type.')
+    }
+  }
+  const root = await lstat(folder)
+  if (!root.isDirectory() || root.isSymbolicLink()) throw new Error('Choose a folder containing the unpacked extension.')
+  await inspect(folder)
+  const manifestFile = join(folder, 'manifest.json'), manifestStat = await lstat(manifestFile).catch(() => null)
+  if (!manifestStat?.isFile() || manifestStat.size > extensionManifestMaxBytes) throw new Error('Choose the extension folder that directly contains manifest.json.')
+  let manifest
+  try { manifest = JSON.parse(await readFile(manifestFile, 'utf8')) }
+  catch { throw new Error('LEVI could not read this extension’s manifest.json.') }
+  return extensionManifestSummary(manifest)
+}
+
+async function copyExtensionFolder(source, destination) {
+  const totals = { bytes: 0, files: 0 }
+  async function copy(from, to) {
+    await mkdir(to, { recursive: false })
+    for (const entry of await readdir(from, { withFileTypes: true })) {
+      const src = join(from, entry.name), dest = join(to, entry.name), info = await lstat(src)
+      if (entry.isSymbolicLink() || info.isSymbolicLink()) throw new Error('Extensions containing symbolic links are not supported.')
+      if (info.isDirectory()) await copy(src, dest)
+      else if (info.isFile()) {
+        totals.files++
+        totals.bytes += info.size
+        if (totals.files > extensionMaxFiles || totals.bytes > extensionMaxBytes) throw new Error('This extension folder is too large for LEVI to install safely.')
+        await copyFile(src, dest)
+      } else throw new Error('This extension folder contains an unsupported file type.')
+    }
+  }
+  await copy(source, destination)
+}
+
+async function readExtensionRegistry(profileId) {
+  const saved = await readJson(extensionRegistryFile(profileId), [])
+  if (!Array.isArray(saved)) return []
+  return saved.filter(row => row && typeof row === 'object' && extensionIdPattern.test(row.id ?? '') && extensionFolderId.test(row.folder ?? '') && typeof row.name === 'string')
+    .map(row => ({
+      id: row.id, folder: row.folder, name: row.name.slice(0, 200), version: String(row.version ?? '').slice(0, 80),
+      manifestVersion: row.manifestVersion === 2 ? 2 : 3,
+      permissions: manifestStrings(row.permissions), optionalPermissions: manifestStrings(row.optionalPermissions),
+      hostPermissions: manifestStrings(row.hostPermissions), optionalHostPermissions: manifestStrings(row.optionalHostPermissions),
+      contentScriptMatches: manifestStrings(row.contentScriptMatches),
+      enabled: row.enabled !== false, installedAt: Number(row.installedAt) || Date.now(), lastError: typeof row.lastError === 'string' ? row.lastError.slice(0, 500) : null,
+    }))
+}
+
+async function saveExtensionRegistry(profileId, rows) {
+  await writeJsonAtomic(extensionRegistryFile(profileId), rows)
+}
+
+function profileExtensionSession(profileId) {
+  return session.fromPartition(`persist:levi-space-${profileId}`)
+}
+
+async function clearPendingExtensionFolders(profileId) {
+  const root = extensionRoot(profileId)
+  await mkdir(root, { recursive: true })
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^\.pending-[0-9a-f-]{36}$/i.test(entry.name)) continue
+    await rm(join(root, entry.name), { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })
+  }
+}
+
+async function loadProfileExtensions(profileId) {
+  await clearPendingExtensionFolders(profileId).catch(error => console.error(`[LEVI] extension staging cleanup failed for Space ${profileId}:`, error?.message))
+  const ses = profileExtensionSession(profileId), rows = await readExtensionRegistry(profileId)
+  let changed = false
+  for (const row of rows) {
+    if (!row.enabled) continue
+    const folder = join(extensionRoot(profileId), row.folder)
+    try {
+      let loaded = ses.extensions.getAllExtensions().find(extension => resolve(extension.path) === resolve(folder))
+      if (!loaded) loaded = await ses.extensions.loadExtension(folder)
+      if (row.id !== loaded.id || row.lastError) { row.id = loaded.id; row.lastError = null; changed = true }
+    } catch (error) {
+      row.lastError = String(error?.message ?? error).slice(0, 500)
+      changed = true
+      console.error(`[LEVI] extension ${row.name} could not be loaded in Space ${profileId}:`, error?.stack ?? error)
+    }
+  }
+  if (changed) await saveExtensionRegistry(profileId, rows).catch(error => console.error(`[LEVI] extension state could not be saved for Space ${profileId}:`, error?.message))
+}
+
+function emitExtensionsChanged(profileId) {
+  for (const ctx of contexts) if (!ctx.private && ctx.profileId === profileId && !ctx.closed) sendEvent(ctx, 'browser:extensions-changed', { profileId })
+}
+
+function extensionRowsFor(owner, rows) {
+  const loaded = owner.session.extensions.getAllExtensions()
+  return rows.map(row => {
+    const extension = loaded.find(item => item.id === row.id || resolve(item.path) === resolve(join(extensionRoot(owner.profileId), row.folder)))
+    return {
+      id: row.id, name: extension?.name ?? row.name, version: extension?.version ?? row.version,
+      manifestVersion: row.manifestVersion, enabled: Boolean(extension), lastError: row.lastError,
+      permissions: row.permissions, optionalPermissions: row.optionalPermissions,
+      hostPermissions: row.hostPermissions, optionalHostPermissions: row.optionalHostPermissions, contentScriptMatches: row.contentScriptMatches,
+    }
+  })
+}
+
+async function chooseExtensionFolder(owner) {
+  if (owner.private || !owner.profileId) throw new Error('Extensions are available only in regular Spaces, not private windows.')
+  const choice = await dialog.showOpenDialog(owner.win, { title: 'Choose an unpacked extension folder', buttonLabel: 'Review extension', properties: ['openDirectory'] })
+  if (choice.canceled || !choice.filePaths[0]) return null
+  const source = await realpath(choice.filePaths[0])
+  const sourceInfo = await lstat(source)
+  if (!sourceInfo.isDirectory() || sourceInfo.isSymbolicLink()) throw new Error('Choose the extension folder that directly contains manifest.json.')
+  const pendingId = randomUUID(), pendingPath = join(extensionRoot(owner.profileId), `.pending-${pendingId}`)
+  await mkdir(extensionRoot(owner.profileId), { recursive: true })
+  try {
+    await copyExtensionFolder(source, pendingPath)
+    const details = await inspectExtensionFolder(pendingPath)
+    const token = randomUUID()
+    pendingExtensionInstalls.set(token, { contextId: owner.id, profileId: owner.profileId, pendingId, pendingPath, details, createdAt: Date.now() })
+    return { token, ...details }
+  } catch (error) {
+    await rm(pendingPath, { recursive: true, force: true, maxRetries: 2, retryDelay: 60 }).catch(() => undefined)
+    throw error
+  }
+}
+
+async function discardExtensionCandidate(owner, token) {
+  if (typeof token !== 'string') return null
+  const candidate = pendingExtensionInstalls.get(token)
+  if (!candidate || candidate.contextId !== owner.id) return null
+  pendingExtensionInstalls.delete(token)
+  await rm(candidate.pendingPath, { recursive: true, force: true, maxRetries: 2, retryDelay: 60 }).catch(error => console.error('[LEVI] extension review folder could not be removed:', error?.message))
+  return null
+}
+
+async function installExtensionCandidate(owner, token) {
+  if (owner.private || !owner.profileId) throw new Error('Extensions are available only in regular Spaces, not private windows.')
+  const candidate = typeof token === 'string' ? pendingExtensionInstalls.get(token) : null
+  if (!candidate || candidate.contextId !== owner.id || candidate.profileId !== owner.profileId) throw new Error('The extension review expired. Choose its folder again.')
+  pendingExtensionInstalls.delete(token)
+  if (Date.now() - candidate.createdAt > extensionCandidateLifetime) {
+    await rm(candidate.pendingPath, { recursive: true, force: true }).catch(() => undefined)
+    throw new Error('The extension review expired. Choose its folder again.')
+  }
+  const root = extensionRoot(owner.profileId), folderId = randomUUID(), destination = join(root, folderId)
+  await rename(candidate.pendingPath, destination)
+  try {
+    const confirmedDetails = await inspectExtensionFolder(destination)
+    if (JSON.stringify(confirmedDetails) !== JSON.stringify(candidate.details)) throw new Error('The extension changed during review. Choose its folder again.')
+    const extension = await owner.session.extensions.loadExtension(destination)
+    const rows = await readExtensionRegistry(owner.profileId)
+    if (rows.some(row => row.id === extension.id)) throw new Error('This extension is already installed in this Space.')
+    const row = { ...confirmedDetails, id: extension.id, folder: folderId, enabled: true, installedAt: Date.now(), lastError: null }
+    await saveExtensionRegistry(owner.profileId, [...rows, row])
+    emitExtensionsChanged(owner.profileId)
+    return extensionRowsFor(owner, [...rows, row])
+  } catch (error) {
+    const loaded = owner.session.extensions.getAllExtensions().find(extension => resolve(extension.path) === resolve(destination))
+    if (loaded) owner.session.extensions.removeExtension(loaded.id)
+    await rm(destination, { recursive: true, force: true, maxRetries: 2, retryDelay: 60 }).catch(() => undefined)
+    console.error(`[LEVI] extension install failed in Space ${owner.profileId}:`, error?.stack ?? error)
+    throw new Error(`LEVI could not install this extension: ${String(error?.message ?? error).slice(0, 350)}`)
+  }
+}
+
+async function setExtensionEnabled(owner, rawId, enabled) {
+  if (owner.private || !owner.profileId) throw new Error('Extensions are available only in regular Spaces, not private windows.')
+  const id = inputString(rawId, 'Extension identifier', 160)
+  const rows = await readExtensionRegistry(owner.profileId), row = rows.find(item => item.id === id)
+  if (!row) throw new Error('That extension is no longer installed in this Space.')
+  if (enabled) {
+    try {
+      const folder = join(extensionRoot(owner.profileId), row.folder)
+      const extension = owner.session.extensions.getAllExtensions().find(item => resolve(item.path) === resolve(folder)) ?? await owner.session.extensions.loadExtension(folder)
+      row.id = extension.id; row.enabled = true; row.lastError = null
+    } catch (error) {
+      row.enabled = false; row.lastError = String(error?.message ?? error).slice(0, 500)
+      await saveExtensionRegistry(owner.profileId, rows)
+      throw new Error(`LEVI could not enable this extension: ${row.lastError}`)
+    }
+  } else {
+    owner.session.extensions.removeExtension(id); row.enabled = false; row.lastError = null
+  }
+  await saveExtensionRegistry(owner.profileId, rows)
+  emitExtensionsChanged(owner.profileId)
+  return extensionRowsFor(owner, rows)
+}
+
+async function removeExtension(owner, rawId) {
+  if (owner.private || !owner.profileId) throw new Error('Extensions are available only in regular Spaces, not private windows.')
+  const id = inputString(rawId, 'Extension identifier', 160)
+  const rows = await readExtensionRegistry(owner.profileId), row = rows.find(item => item.id === id)
+  if (!row) throw new Error('That extension is no longer installed in this Space.')
+  owner.session.extensions.removeExtension(id)
+  const folder = join(extensionRoot(owner.profileId), row.folder)
+  try { await rm(folder, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 }) }
+  catch (error) {
+    if (row.enabled) await owner.session.extensions.loadExtension(folder).catch(restoreError => console.error('[LEVI] removed extension could not be restored:', restoreError?.message))
+    throw error
+  }
+  const next = rows.filter(item => item.id !== id)
+  await saveExtensionRegistry(owner.profileId, next)
+  emitExtensionsChanged(owner.profileId)
+  return extensionRowsFor(owner, next)
 }
 
 async function initializeSettings() {
@@ -1567,6 +1812,7 @@ async function openProfile(profileId, privateMode = false) {
   if (!privateMode) {
     const existing = regularWindows.get(profileId)
     if (existing && !existing.win.isDestroyed()) { if (existing.win.isMinimized()) existing.win.restore(); existing.win.show(); existing.win.focus(); return { profileId, windowLabel: profileId, dataDirectory: pathForProfile(profileId), reusedWindow: true } }
+    await loadProfileExtensions(profileId).catch(error => console.error(`[LEVI] extensions could not be prepared for Space ${profileId}:`, error?.stack ?? error))
   }
   const ctx = createWindow(profileId, privateMode, privateMode ? defaultPrivacy() : await loadPrivacy(profileId))
   return { profileId, windowLabel: ctx.id, dataDirectory: pathForProfile(profileId), reusedWindow: false }
@@ -2017,6 +2263,187 @@ async function setJavascriptForContext(ctx, tab) {
 
 async function saveProfiles() { await writeJsonAtomic(profilesFile, profiles); broadcast('browser:profiles-changed', profiles); void prompts.spacesChanged() }
 
+async function readProfileData(file, label, fallback) {
+  let text
+  try { text = await readFile(file, 'utf8') }
+  catch (error) { if (error?.code === 'ENOENT') return fallback; throw new Error(`Could not read ${label}; the Space was left in place.`, { cause: error }) }
+  try { return JSON.parse(text) }
+  catch (error) { throw new Error(`${label} is damaged; the Space was left in place.`, { cause: error }) }
+}
+
+function mergeRows(first, second, keyOf, max = Infinity) {
+  const rows = [], seen = new Set()
+  for (const row of [...first, ...second]) {
+    const key = keyOf(row)
+    if (key === null || seen.has(key)) continue
+    seen.add(key); rows.push(row)
+  }
+  return rows.slice(0, max)
+}
+const rowUrl = row => typeof row === 'string' ? row : typeof row?.url === 'string' ? row.url : null
+
+async function transferProfileRecords(sourceId, targetId) {
+  const targetDir = pathForProfile(targetId)
+  const read = async (id, name, fallback) => readProfileData(join(pathForProfile(id), name), name, fallback)
+  const [sourceHistory, targetHistory, sourceMarks, targetMarks, sourceSession, targetSession, sourcePrivacy, targetPrivacy,
+    sourceChats, targetChats, sourceTidy, targetTidy, sourcePanel, targetPanel, sourceDownloads, targetDownloads] = await Promise.all([
+    read(sourceId, 'history.json', []), read(targetId, 'history.json', []),
+    read(sourceId, 'bookmarks.json', []), read(targetId, 'bookmarks.json', []),
+    read(sourceId, 'last-session.json', []), read(targetId, 'last-session.json', []),
+    read(sourceId, 'privacy.json', defaultPrivacy()), read(targetId, 'privacy.json', defaultPrivacy()),
+    read(sourceId, 'ai-chats.json', []), read(targetId, 'ai-chats.json', []),
+    read(sourceId, 'tidied-tabs.json', []), read(targetId, 'tidied-tabs.json', []),
+    read(sourceId, 'side-panel.json', null), read(targetId, 'side-panel.json', null),
+    read(sourceId, 'downloads.json', []), read(targetId, 'downloads.json', []),
+  ])
+  for (const [label, value] of [['history', sourceHistory], ['history', targetHistory], ['bookmarks', sourceMarks], ['bookmarks', targetMarks],
+    ['saved tabs', sourceSession], ['saved tabs', targetSession], ['AI chats', sourceChats], ['AI chats', targetChats],
+    ['tidied tabs', sourceTidy], ['tidied tabs', targetTidy], ['downloads', sourceDownloads], ['downloads', targetDownloads]]) {
+    if (!Array.isArray(value)) throw new Error(`The ${label} data could not be combined; the Space was left in place.`)
+  }
+  if (!sourcePrivacy || typeof sourcePrivacy !== 'object' || Array.isArray(sourcePrivacy) || !targetPrivacy || typeof targetPrivacy !== 'object' || Array.isArray(targetPrivacy)) throw new Error('Privacy settings could not be combined; the Space was left in place.')
+  if (sourcePanel !== null && (typeof sourcePanel !== 'object' || Array.isArray(sourcePanel)) || targetPanel !== null && (typeof targetPanel !== 'object' || Array.isArray(targetPanel))) throw new Error('Side panel data could not be combined; the Space was left in place.')
+
+  const histories = mergeRows(sourceHistory, targetHistory, row => row?.url ? `${row.url}\n${row.visitedAt ?? ''}` : null, 5000)
+  const bookmarks = mergeBookmarks(targetMarks, sourceMarks, epochSeconds()).list
+  const sessions = mergeRows(organiser.readRows([...sourceSession, ...targetSession]), [], rowUrl, 100)
+  const tidy = mergeRows(sourceTidy, targetTidy, row => rowUrl(row), 500)
+  const chats = mergeRows([...targetChats, ...sourceChats], [], row => row?.id ?? null).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+  const downloads = mergeRows([...targetDownloads, ...sourceDownloads], [], row => row?.id ?? null, 300)
+  const sourceSites = sourcePrivacy.sites && typeof sourcePrivacy.sites === 'object' ? sourcePrivacy.sites : {}
+  const targetSites = targetPrivacy.sites && typeof targetPrivacy.sites === 'object' ? targetPrivacy.sites : {}
+  const privacy = { ...sourcePrivacy, ...targetPrivacy, settings: { ...(sourcePrivacy.settings ?? {}), ...(targetPrivacy.settings ?? {}) }, sites: { ...sourceSites, ...targetSites } }
+  const sourcePanelSites = Array.isArray(sourcePanel?.sites) ? sourcePanel.sites : []
+  const targetPanelSites = Array.isArray(targetPanel?.sites) ? targetPanel.sites : []
+  const panelSites = mergeRows([...targetPanelSites, ...sourcePanelSites], [], row => row?.url ?? null, 30)
+  const panel = sourcePanel || targetPanel ? {
+    ...(sourcePanel ?? {}), ...(targetPanel ?? {}), sites: panelSites,
+    current: targetPanel?.current && panelSites.some(item => item.id === targetPanel.current) ? targetPanel.current
+      : sourcePanel?.current && panelSites.some(item => item.id === sourcePanel.current) ? sourcePanel.current : null,
+  } : null
+
+  // Each write is idempotent; if a later operation fails the source remains available for retry.
+  await Promise.all([
+    writeJsonAtomic(join(targetDir, 'history.json'), histories), writeJsonAtomic(join(targetDir, 'bookmarks.json'), bookmarks),
+    writeJsonAtomic(join(targetDir, 'last-session.json'), sessions), writeJsonAtomic(join(targetDir, 'privacy.json'), privacy),
+    writeJsonAtomic(join(targetDir, 'ai-chats.json'), chats), writeJsonAtomic(join(targetDir, 'tidied-tabs.json'), tidy),
+    ...(panel ? [writeJsonAtomic(join(targetDir, 'side-panel.json'), panel)] : []),
+    writeJsonAtomic(join(targetDir, 'downloads.json'), downloads),
+  ])
+  await passwords.transferSpace(sourceId, targetId)
+}
+
+async function copySpaceCookies(cookies, targetSession) {
+  for (const cookie of cookies) {
+    const domain = String(cookie.domain ?? '').replace(/^\./, '')
+    if (!domain) continue
+    const url = `${cookie.secure ? 'https' : 'http'}://${domain}${cookie.path || '/'}`
+    const details = { url, name: cookie.name, value: cookie.value, path: cookie.path || '/', secure: cookie.secure, httpOnly: cookie.httpOnly, ...(String(cookie.domain ?? '').startsWith('.') ? { domain: cookie.domain } : {}), ...(cookie.sameSite && cookie.sameSite !== 'unspecified' ? { sameSite: cookie.sameSite } : {}), ...(Number.isFinite(cookie.expirationDate) ? { expirationDate: cookie.expirationDate } : {}) }
+    await targetSession.cookies.set(details)
+  }
+}
+
+async function stopProfileDownloads(profileIds) {
+  const active = [...activeDownloads.values()].filter(item => profileIds.includes(item.ctx.profileId))
+  await Promise.all(active.map(({ item }) => new Promise(resolveDone => {
+    let finished = false
+    const done = () => { if (finished) return; finished = true; clearTimeout(timer); resolveDone() }
+    const timer = setTimeout(done, 5000)
+    item.once('done', done)
+    try { item.cancel() } catch { done() }
+  })))
+}
+
+async function eraseTrackedDownloads(profileId) {
+  const rows = await readProfileData(downloadsFile(profileId), 'download list', [])
+  if (!Array.isArray(rows)) throw new Error('The download list is damaged; the Space was left in place.')
+  const root = await realpath(appSettings.downloadDirectory).catch(() => null)
+  if (!root) return 0
+  let removed = 0
+  for (const entry of rows) {
+    if (typeof entry?.path !== 'string' || !entry.path) continue
+    const actual = await realpath(entry.path).catch(() => null)
+    if (!actual) continue
+    const rel = relative(root, actual)
+    if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) continue
+    const info = await stat(actual).catch(() => null)
+    if (!info?.isFile()) continue
+    await unlink(actual); removed++
+  }
+  return removed
+}
+
+async function removeProfileDataDirectory(profileId) {
+  const root = resolve(join(dataRoot, 'profiles')), target = resolve(pathForProfile(profileId)), rel = relative(root, target)
+  if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) throw new Error('LEVI refused to remove a path outside this Space’s data folder.')
+  await rm(target, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })
+}
+
+async function deleteProfile(ctx, args) {
+  if (ctx.profileId || ctx.picker || ctx.passwordsFor) throw new Error('Manage Spaces from the LEVI launcher to delete a Space.')
+  const sourceId = inputString(args.profileId, 'Space identifier', 80), mode = args.mode
+  if (!validProfileId(sourceId) || !profileById(sourceId)) throw new Error('That Space no longer exists.')
+  if (mode !== 'erase' && mode !== 'transfer') throw new Error('Choose whether to move the data or erase it.')
+  if (profiles.length < 2) throw new Error('LEVI must keep at least one Space.')
+  const targetId = mode === 'transfer' ? inputString(args.targetProfileId, 'Destination Space', 80) : null
+  if (mode === 'transfer' && (!validProfileId(targetId) || targetId === sourceId || !profileById(targetId))) throw new Error('Choose another Space to receive the saved information.')
+
+  const sourceSession = session.fromPartition(`persist:levi-space-${sourceId}`)
+  let cookies = []
+  const targetSession = mode === 'transfer' ? session.fromPartition(`persist:levi-space-${targetId}`) : null
+  const affectedContexts = [...contexts].filter(item => !item.closed && (item.profileId === sourceId || (targetId && item.profileId === targetId)))
+  const openBefore = new Set(affectedContexts.map(item => item.profileId))
+  const affectedIds = affectedContexts.map(item => item.id)
+  let downloadsRemoved = 0
+  try {
+    await stopProfileDownloads([sourceId, ...(targetId ? [targetId] : [])])
+    if (mode === 'transfer') cookies = await sourceSession.cookies.get({})
+    for (const item of affectedContexts) if (!item.private && !item.closed) await saveLastSession(item)
+    const closing = affectedContexts.filter(item => !item.closed)
+    await Promise.all(closing.map(ctx => new Promise(resolveClosed => {
+      if (ctx.win.isDestroyed()) { resolveClosed(); return }
+      ctx.win.once('closed', resolveClosed); ctx.win.close()
+    })))
+    for (const extension of sourceSession.extensions.getAllExtensions()) sourceSession.extensions.removeExtension(extension.id)
+    await Promise.all([...pendingDisposals]); await filesSaved()
+    // A live Microsoft Edge companion may still hold its profile files open.
+    const storagePath = sourceSession.storagePath
+    if (mode === 'transfer') {
+      await copySpaceCookies(cookies, targetSession)
+      await transferProfileRecords(sourceId, targetId)
+      await prompts.changeSpace(sourceId, targetId)
+      await organiser.changeSpace(sourceId, targetId)
+    } else {
+      await prompts.changeSpace(sourceId)
+      await organiser.changeSpace(sourceId)
+    }
+    await forgetEdgeWindow(pathForProfile(sourceId))
+    if (mode === 'erase') downloadsRemoved = await eraseTrackedDownloads(sourceId)
+    await sourceSession.clearStorageData(); await sourceSession.clearCache(); await sourceSession.cookies.flushStore()
+    if (storagePath) {
+      const sessionRoot = resolve(join(dataRoot, 'session-data'))
+      const rel = relative(sessionRoot, resolve(storagePath))
+      if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) throw new Error('LEVI refused to remove Chromium data outside this Space.')
+      await rm(storagePath, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })
+    }
+    await removeProfileDataDirectory(sourceId)
+    profiles = profiles.filter(item => item.id !== sourceId)
+    appSettings.windows = { ...appSettings.windows }; delete appSettings.windows[sourceId]
+    if (appSettings.lastSpace === sourceId) appSettings.lastSpace = targetId
+    launchQueue.delete(sourceId); requestLogs.delete(sourceId)
+    for (const key of [...permissionOnce]) if (affectedIds.some(id => key.startsWith(`${id}|`))) permissionOnce.delete(key)
+    for (const key of [...allowOnce.keys()]) if (affectedIds.some(id => key.startsWith(`${id}|`))) allowOnce.delete(key)
+    passwords.forgetSpace(sourceId)
+    await saveSettings(); await saveProfiles()
+    if (targetId && openBefore.has(targetId)) await openProfile(targetId).catch(error => console.error('[LEVI] destination Space could not be reopened:', error?.message))
+    return { removed: sourceId, transferred: mode === 'transfer', downloadsRemoved }
+  } catch (error) {
+    // Restore any windows that were open before an unsuccessful attempt.
+    for (const id of openBefore) if (profileById(id)) await openProfile(id).catch(() => undefined)
+    throw error
+  }
+}
+
 function ensureArray(value) { return Array.isArray(value) ? value : [] }
 function currentUrl(ctx) { return tabAddress(activeTab(ctx)) }
 function getRequestLog(ctx) { return requestLogs.get(ctx.private ? ctx.id : ctx.profileId) ?? [] }
@@ -2236,6 +2663,7 @@ function registerIpc() {
         Object.assign(profile, { name, avatar, accent }); await saveProfiles()
         return profile
       }
+      case 'delete_profile': return await deleteProfile(ctx, args)
       case 'show_profile_manager': {
         showLauncher()
         return null
@@ -2406,6 +2834,16 @@ function registerIpc() {
       case 'browser_import': return await importCommand(ctx, args)
       case 'browser_update': return await updateCommand(args)
       case 'browser_usage': if (ctx.profileId) needProfile(ctx, args.profileId); return await usage.command(ctx, args)
+      case 'browser_extensions_list': {
+        const owner = needProfile(ctx, args.profileId)
+        if (owner.private) return []
+        return extensionRowsFor(owner, await readExtensionRegistry(owner.profileId))
+      }
+      case 'browser_extensions_choose': return await chooseExtensionFolder(needProfile(ctx, args.profileId))
+      case 'browser_extensions_cancel': return await discardExtensionCandidate(needProfile(ctx, args.profileId), args.token)
+      case 'browser_extensions_install': return await installExtensionCandidate(needProfile(ctx, args.profileId), args.token)
+      case 'browser_extensions_toggle': return await setExtensionEnabled(needProfile(ctx, args.profileId), args.id, args.enabled === true)
+      case 'browser_extensions_remove': return await removeExtension(needProfile(ctx, args.profileId), args.id)
       case 'browser_prompts': return await prompts.command(needProfile(ctx, args.profileId), args)
       case 'browser_google': { const owner = needProfile(ctx, args.profileId); await edgeWindow(owner, 'https://www.google.com/'); return null }
       case 'browser_default': return await defaultBrowser(args.action)

@@ -27,3 +27,23 @@
 .space-storage .neo-btn { flex: none; }
 
 .profile-dialog [data-close-window] { margin-right: auto; }
+.profile-dialog-card > section[data-edit-step], .profile-delete-step { display: grid; gap: 14px; }
+.profile-dialog-card [hidden] { display: none !important; }
+.profile-delete-step h3 { margin: 0; font: 800 18px/1.2 var(--font-display); }
+.profile-delete-step p { margin: 0; color: var(--muted); font: 500 14px/1.55 var(--font-body); }
+.profile-delete-step .delete-note { padding: 12px; border: 1px solid color-mix(in srgb, var(--space-fill) 65%, var(--edge)); border-radius: 12px; background: color-mix(in srgb, var(--space-fill) 18%, var(--panel-bg)); font-size: 13px; }
+.delete-mark { display: grid; place-items: center; width: 42px; height: 42px; border: 2px solid var(--danger-text); border-radius: 14px; color: var(--danger-text); font: 900 23px/1 var(--font-display); box-shadow: 3px 3px 0 var(--edge); }
+.delete-choice { display: flex !important; grid-template-columns: auto 1fr; align-items: flex-start; gap: 12px !important; padding: 13px; border: var(--line) solid var(--edge); border-radius: 14px; background: var(--solid); cursor: pointer; }
+.delete-choice input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--danger-text); }
+.profile-dialog .delete-choice input[type="radio"] { height: 17px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; }
+.delete-choice strong, .delete-choice small { display: block; }
+.delete-choice strong { font: 800 14px/1.3 var(--font-display); }
+.delete-choice small { margin-top: 4px; color: var(--muted); font: 500 12px/1.5 var(--font-body); }
+.profile-delete-step [data-destination-wrap] { display: grid; gap: 6px; }
+.profile-delete-step select { min-height: 40px; padding: 0 12px; border: var(--line) solid var(--edge); border-radius: 12px; background: var(--solid); color: var(--ink); font: 600 14px/1 var(--font-body); }
+.profile-dialog [data-delete-confirm]:disabled { opacity: .5; cursor: not-allowed; }
+.profile-dialog-card { width: 100%; min-width: 0; }
+.profile-dialog-card > * { min-width: 0; }
+.profile-dialog-card footer { min-width: 0; flex-wrap: wrap; }
+.profile-dialog-card footer [data-delete] { margin-right: auto; }
+.profile-dialog [data-close-window] { margin-right: 0; }

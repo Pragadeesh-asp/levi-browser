@@ -3,6 +3,8 @@
 /dist/
 /.vite/
 /coverage/
+/__pycache__/
+*.py[cod]
 /release/
 /build/icons/
 /.local-test-data/

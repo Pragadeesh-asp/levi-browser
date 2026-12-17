@@ -11,6 +11,41 @@
 .tool-row small { margin-top: 2px; color: var(--muted); font: 500 13px/1.25 var(--font-body); }
 .tool-row[aria-expanded="true"] small, .tool-row.is-focusing small { color: #121212; }
 .tool-row kbd, .keys-panel kbd { flex: none; padding: 4px 7px; border: 2px solid var(--edge); border-radius: 7px; background: var(--solid); color: var(--ink); font: 700 13px/1 var(--font-body); white-space: nowrap; }
+.extensions-panel { width: min(900px, calc(100vw - 32px)); }
+.extensions-scroll { display: grid; gap: 14px; }
+.extension-callout { padding: 13px 15px; border: 2px solid var(--edge); border-radius: 14px; background: color-mix(in srgb, var(--space-fill) 38%, var(--solid)); box-shadow: 3px 3px 0 var(--shadow-c); }
+.extension-callout strong { font: 800 15px/1.25 var(--font-display); }
+.extension-callout p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.extension-heading, .extension-card-head, .extension-review-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.extension-heading h3, .extension-review-head h3 { margin: 0; font: 750 16px/1.2 var(--font-display); }
+.extension-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.extension-heading .neo-btn { flex: none; }
+.extension-list { display: grid; gap: 10px; }
+.extension-card { min-width: 0; padding: 13px 14px; border: 2px solid var(--edge); border-radius: 14px; background: var(--solid); box-shadow: 3px 3px 0 var(--shadow-c); }
+.extension-card-head { align-items: flex-start; }
+.extension-identity { display: grid; gap: 4px; min-width: 0; }
+.extension-identity strong { overflow: hidden; color: var(--ink); font: 800 15px/1.25 var(--font-display); text-overflow: ellipsis; }
+.extension-identity small, .extension-version { color: var(--muted); font: 600 12px/1.3 var(--mono); }
+.extension-controls { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.extension-controls .neo-btn { padding: 6px 9px; font-size: 12px; }
+.extension-permission-line { display: grid; grid-template-columns: 155px minmax(0, 1fr); gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.extension-permission-line strong { color: var(--ink); font-weight: 750; }
+.extension-permission-line span { min-width: 0; overflow-wrap: anywhere; }
+.extension-item-error { margin: 9px 0 0; color: var(--danger-text); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.extension-item-note { margin: 9px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.extension-message { padding: 9px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--ctl-bg); color: var(--ink); font-size: 13px; line-height: 1.4; }
+.extension-message.is-error { border-color: var(--danger-text); color: var(--danger-text); }
+.extension-empty { margin: 0; padding: 14px; border: 1px dashed var(--edge); border-radius: 12px; text-align: center; }
+.extension-review { padding: 14px; border: 2px solid var(--edge); border-radius: 14px; background: var(--ctl-bg); }
+.extension-review-head { align-items: flex-start; margin-bottom: 10px; }
+.extension-review-head > div { min-width: 0; }
+.extension-review-head h3 { margin-top: 5px; overflow-wrap: anywhere; }
+.extension-review .extension-permission-line:first-child { margin-top: 0; }
+.extension-review-warning { margin: 12px 0 8px; color: var(--danger-text); font-size: 13px; line-height: 1.45; }
+.extension-trust { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0; color: var(--ink); font-size: 13px; line-height: 1.4; }
+.extension-trust input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--space); }
+.extension-review-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.extension-review-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .keys-panel .tools-head .icon-button { margin-left: auto; }
 .keys-panel .tools-scroll { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; padding: 16px; }
 .keys-panel h3 { margin: 4px 0 10px; font: 750 16px/1.2 var(--font-display); }
@@ -35,6 +70,12 @@
   .named-button span { display: none; }
   .icon-button.named-button { width: 36px; padding: 0; justify-content: center; }
   .keys-panel .tools-scroll { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .extension-heading, .extension-card-head { align-items: flex-start; flex-direction: column; }
+  .extension-controls { justify-content: flex-start; }
+  .extension-permission-line { grid-template-columns: 1fr; gap: 2px; }
+  .extension-review-head { flex-direction: column; }
 }
 
 /* Bookmarks from another browser */

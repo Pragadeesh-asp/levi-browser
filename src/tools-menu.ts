@@ -3,7 +3,7 @@
 import { invoke } from './runtime'
 import { icon } from './icons'
 
-type Host = { root: HTMLElement; profileId: string; setOverlay: (name: string, open: boolean) => void; closePanels: () => void; find: () => void; importBookmarks: () => void; usageOn: () => boolean; showMessage: (text: string) => void }
+type Host = { root: HTMLElement; profileId: string; privateMode: boolean; setOverlay: (name: string, open: boolean) => void; closePanels: () => void; find: () => void; importBookmarks: () => void; openExtensions: () => void; usageOn: () => boolean; showMessage: (text: string) => void }
 type Entry = [id: string, name: string, about: string, keys?: string]
 const groups: [string, Entry[]][] = [
   ['Your things', [
@@ -33,7 +33,9 @@ const keys: [string, [string, string][]][] = [
 ]
 const gestures: [string, string][] = [['←', 'Back'], ['→', 'Forward'], ['↑', 'Reload'], ['↓', 'New tab'], ['↓ →', 'Close tab'], ['↓ ←', 'Reopen closed tab']]
 
-export function installToolsMenu({ root, profileId, setOverlay, closePanels, find, importBookmarks, usageOn, showMessage }: Host) {
+export function installToolsMenu({ root, profileId, privateMode, setOverlay, closePanels, find, importBookmarks, openExtensions, usageOn, showMessage }: Host) {
+  const menuGroups = groups.map(([title, entries]) => [title, [...entries]] as [string, Entry[]])
+  if (!privateMode) menuGroups[0][1].push(['extensions-button', 'Extensions', 'Add compatible extensions to this Space'])
   root.querySelector('.toolbar-tools')!.insertAdjacentHTML('beforeend', `<button class="icon-button lift named-button" id="tools-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tools-menu" title="Passwords, history, split view and more">${icon('tools')}<span>Tools</span></button>`)
   root.insertAdjacentHTML('beforeend', `<section class="pop-panel tools-menu" id="tools-menu" aria-label="Tools" hidden></section>
     <section class="overlay-panel tools-panel keys-panel" id="keys-panel" aria-label="Shortcuts and gestures" hidden>
@@ -42,12 +44,12 @@ export function installToolsMenu({ root, profileId, setOverlay, closePanels, fin
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const menu = $('#tools-menu'), button = $<HTMLButtonElement>('#tools-button'), keysPanel = $('#keys-panel')
 
-  for (const [title, entries] of groups) {
+  for (const [title, entries] of menuGroups) {
     const heading = document.createElement('h3')
     heading.textContent = title; menu.append(heading)
     for (const [id, name, about, key] of entries) {
       let row = root.querySelector<HTMLButtonElement>(`#${id}`)
-      if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = id; row.innerHTML = icon(({ 'find-button': 'find', 'import-button': 'download', 'google-button': 'window', 'usage-button': 'meter', 'prompts-button': 'list' } as const)[id] ?? 'keyboard') }
+      if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = id; row.innerHTML = icon(({ 'find-button': 'find', 'import-button': 'download', 'google-button': 'window', 'usage-button': 'meter', 'prompts-button': 'list', 'extensions-button': 'extensions' } as const)[id] ?? 'keyboard') }
       row.className = 'tool-row'; row.removeAttribute('aria-label')
       const words = document.createElement('span'), strong = document.createElement('strong'), small = document.createElement('small')
       strong.textContent = name; small.textContent = about; words.append(strong, small); row.append(words)
@@ -113,6 +115,7 @@ export function installToolsMenu({ root, profileId, setOverlay, closePanels, fin
   $('#keys-close').addEventListener('click', () => showKeys(false))
   $('#find-button').addEventListener('click', () => { set(false); find() })
   $('#import-button').addEventListener('click', () => { set(false); importBookmarks() })
+  root.querySelector<HTMLButtonElement>('#extensions-button')?.addEventListener('click', () => { set(false); openExtensions() })
   $('#google-button').addEventListener('click', () => void invoke('browser_google', { profileId }).catch(error => showMessage(String(error))))
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return

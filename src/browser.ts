@@ -10,6 +10,7 @@ import { createAddressDialog } from './address-dialog'
 import { installCommandBar, type Row } from './command-bar'
 import { installCalm } from './calm-ui'
 import { installToolsMenu } from './tools-menu'
+import { installExtensionsUI } from './extensions-ui'
 import { installUsage } from './usage'
 import { installPrompts } from './prompts-ui'
 import './page-browser.css'
@@ -213,6 +214,7 @@ let tabsState: TabsState | null = null
 let renderedTabIds: Set<string> | null = null
 let browserTools: ReturnType<typeof installBrowserTools> | null = null
 let toolsMenu: ReturnType<typeof installToolsMenu> | null = null
+let extensionsUi: ReturnType<typeof installExtensionsUI> | null = null
 const restoreButton = root.querySelector<HTMLButtonElement>('#restore-session')!
 const suggestKey = 'levi-browser-suggest-remote'
 const suggestIcons: Record<SuggestRow['kind'], string> = { site: '↗', search: '⌕', bookmark: '★', history: '↺', suggestion: '⌕', ai: '✦' }
@@ -334,7 +336,8 @@ async function bookmarksChanged() {
 }
 const pageViews = installPageViews(root, profileId, showMessage, addressDialog, closePanels)
 const calmUi = installCalm({ root, profileId, showMessage, setOverlay, closePanels, front: () => frontTab() ?? null })
-toolsMenu = installToolsMenu({ root, profileId, setOverlay, showMessage, closePanels, find: () => void openFind(), usageOn: usage.on, importBookmarks: () => { setLibrary(true, 'bookmarks'); bookmarkImport.open() } })
+extensionsUi = installExtensionsUI({ root, profileId, privateMode, setOverlay, showMessage, closePanels })
+toolsMenu = installToolsMenu({ root, profileId, privateMode, setOverlay, showMessage, closePanels, find: () => void openFind(), openExtensions: extensionsUi.open, usageOn: usage.on, importBookmarks: () => { setLibrary(true, 'bookmarks'); bookmarkImport.open() } })
 const promptsUi = installPrompts({ root, profileId, privateMode, showMessage, setOverlay, closePanels })
 
 /* ---------- Load bar in the Space colour ----------
@@ -596,7 +599,7 @@ async function refresh() {
 }
 
 /** A page is drawn above the toolbar's panels, so starting one closes them. */
-function closePanels() { setLibrary(false); setCommandBar(false); setProfileMenu(false); setThemePanel(false); setEngineMenu(false); setSuggest(false); calmUi.close(); promptsUi.close(); toolsMenu?.close(); browserTools?.closeAll() }
+function closePanels() { setLibrary(false); setCommandBar(false); setProfileMenu(false); setThemePanel(false); setEngineMenu(false); setSuggest(false); calmUi.close(); promptsUi.close(); extensionsUi?.close(); toolsMenu?.close(); browserTools?.closeAll() }
 async function newTab() {
   closePanels()
   try { await invoke('browser_new_tab', { profileId }) } catch (error) { showMessage(String(error)) }

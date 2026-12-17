@@ -2,7 +2,7 @@
 // websites, and the Passwords window. A website gets a password only after the person picks it in
 // LEVI's own box, and only on the site it was saved for.
 import { BrowserWindow, WebContentsView, app, clipboard, dialog, safeStorage } from 'electron'
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { copyFile, readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
@@ -55,6 +55,28 @@ export function createPasswords(host) {
     const run = (turns.get(profileId) ?? Promise.resolve()).then(step, step)
     turns.set(profileId, run.catch(() => undefined))
     return run
+  }
+  /** Moves saved logins without replacing conflicting passwords or the destination's lock. */
+  async function transferSpace(sourceId, targetId) {
+    const source = await open(sourceId)
+    let added = 0
+    await change(targetId, target => {
+      const known = new Set(target.entries.map(item => `${item.origin}\n${item.username.toLowerCase()}\n${item.password}\n${item.note}`))
+      for (const entry of source.entries) {
+        const key = `${entry.origin}\n${entry.username.toLowerCase()}\n${entry.password}\n${entry.note}`
+        if (known.has(key)) continue
+        const copy = { ...entry, id: target.entries.some(item => item.id === entry.id) ? randomUUID() : entry.id }
+        target.entries.push(copy); known.add(key); added++
+      }
+      target.never = [...new Set([...target.never, ...source.never])]
+      const made = new Set(target.made.map(item => `${item.origin}\n${item.password}`))
+      target.made.push(...source.made.filter(item => { const key = `${item.origin}\n${item.password}`; if (made.has(key)) return false; made.add(key); return true }))
+    })
+    return { passwords: added }
+  }
+  function forgetSpace(profileId) {
+    stores.delete(profileId); unlocked.delete(profileId); wrong.delete(profileId)
+    for (const [ctx, win] of windows) if (ctx.profileId === profileId) { if (!win.isDestroyed()) win.close(); imports.delete(ctx); windows.delete(ctx) }
   }
   const quietly = work => void work.catch(error => console.error('[LEVI] passwords:', error?.message))
 
@@ -417,5 +439,5 @@ export function createPasswords(host) {
     try { ctx.pw.view?.webContents?.destroy() } catch { /* Already gone with the window. */ }
   }
 
-  return { away, command, dispose, layout, openWindow, raise, start, windowClosed }
+  return { away, command, dispose, layout, openWindow, raise, start, transferSpace, forgetSpace, windowClosed }
 }
