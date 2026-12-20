@@ -406,7 +406,8 @@ function updateNavigation(state: NavigationState) {
   if (!aiHost.hidden && !hadAi) void aiChat.start()
   if (!emptyState.hidden && !wasEmpty) void paintNewTab()
   setLoading(state.isLoading)
-  paintSitePill(currentUrl, Boolean(pending))
+  paintSitePill(state.error ? null : currentUrl, Boolean(pending))
+  if (state.error) sitePill.replaceChildren('⚠ Load failed')
   sitePill.classList.toggle('failed', Boolean(state.error))
   if (state.error) sitePill.title = state.error
   root.querySelector<HTMLButtonElement>('#back')!.disabled = state.index === null || state.index <= 0

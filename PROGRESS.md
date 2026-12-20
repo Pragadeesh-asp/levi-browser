@@ -324,3 +324,7 @@ Follow [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Stage and review a mileston
 - Fixed: with LEVI already running, "Open in Space" from Command Center opened the Space picker, because Chromium reorders the arguments of a second start.
 - Android app in `android/`: Spaces, tabs that sleep, memory per tab, storage per Space, ad blocking with uBlock Origin, and the same prompts and limits, on that phone only.
 - Tested against a stand-in for claude.ai with the same kind of editor. Not tested on the real, signed-in site, where the wording of a notice may differ.
+
+## Windows Space cleanup and browser QA
+
+Persisted cleanup intent before removal, guarded the deletion dialog, clarified attachment navigation logs and removed the lock indicator on failed loads. Installed the local build and verified 102 loaded fixture pages with default renderer settings. See LEVI-QA-followup.md for scope, memory measurements and remaining device tests.

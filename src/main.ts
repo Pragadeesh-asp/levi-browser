@@ -54,7 +54,7 @@ const dialog = createProfileDialog(null, id => void openProfile(id))
 window.addEventListener('levi:space-deleted', event => {
   const result = (event as CustomEvent<{ downloadsRemoved: number; transferred: boolean }>).detail
   announce(result.transferred ? 'Space deleted. Its saved information was moved to the selected Space.'
-    : `Space deleted and its information erased.${result.downloadsRemoved ? ` ${result.downloadsRemoved} downloaded file${result.downloadsRemoved === 1 ? '' : 's'} removed.` : ''}`)
+    : `Space removed. Locked files are cleared on restart.${result.downloadsRemoved ? ` ${result.downloadsRemoved} downloaded file${result.downloadsRemoved === 1 ? '' : 's'} removed.` : ''}`)
 })
 
 const opening = ['Shall we open it?', 'Nice colour.', 'Its sign-ins stay in there.', 'One click and it’s open.']

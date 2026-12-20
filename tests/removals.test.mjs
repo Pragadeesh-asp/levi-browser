@@ -46,3 +46,26 @@ test('queue returns after persisting even when folder removal is slow', async ()
   assert.equal(started, true)
   await rm(root, { recursive: true, force: true })
 })
+
+test('failed catalog commit keeps folders and protects the live Space on restart', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'levi-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const folder = join(root, 'profiles', 'alpha')
+  await mkdir(folder, { recursive: true })
+  await assert.rejects(createRemovals(root).queue('alpha', async () => {
+    assert.ok(existsSync(join(root, 'pending-removals.json')))
+    throw new Error('catalog failure')
+  }), /catalog failure/)
+  await createRemovals(root).sweep(['alpha'])
+  assert.ok(existsSync(folder))
+})
+
+test('failed queue writes block deletion even on retry', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'levi-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await mkdir(join(root, 'pending-removals.json'))
+  const removals = createRemovals(root)
+  let committed = false
+  for (let i = 0; i < 2; i++) await assert.rejects(removals.queue('alpha', async () => { committed = true }))
+  assert.equal(committed, false)
+})

@@ -61,7 +61,9 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
     catch (cause) { error.textContent = String(cause) }
   })
 
-  const close = () => dialog.close()
+  let deleting = false
+  const close = () => { if (!deleting) dialog.close() }
+  dialog.addEventListener('cancel', event => { if (deleting) event.preventDefault() })
   const editStep = dialog.querySelector<HTMLElement>('[data-edit-step]')!
   const introStep = dialog.querySelector<HTMLElement>('[data-delete-intro]')!
   const choiceStep = dialog.querySelector<HTMLElement>('[data-delete-choice]')!
@@ -86,7 +88,7 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
     cancelButton.hidden = next !== 'edit'
     saveButton.hidden = next !== 'edit'
     closeButton.hidden = next !== 'edit'
-    dialog.querySelector<HTMLButtonElement>('[data-close-window]')!.hidden = next !== 'edit' || currentProfileId !== null
+    closeWindow.hidden = next !== 'edit' || currentProfileId !== null || !availableProfiles.some(item => item.id === editingId && item.open)
     const title = dialog.querySelector<HTMLElement>('#profile-dialog-title')!
     title.textContent = next === 'edit' ? (editingId ? 'Space settings' : 'Add Space') : next === 'intro' ? 'Before you delete' : 'Choose what to keep'
   }
@@ -110,18 +112,23 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
   backButton.addEventListener('click', () => showStep(step === 'choice' ? 'intro' : 'edit'))
   radios.forEach(input => input.addEventListener('change', updateDeleteChoice))
   dialog.querySelector('[data-delete-confirm]')!.addEventListener('click', async () => {
-    if (!editingId) return
+    if (!editingId || deleting) return
     const mode = radios.find(input => input.checked)?.value
     if (mode !== 'transfer' && mode !== 'erase') return
     confirmButton.disabled = true; error.textContent = ''
     confirmButton.textContent = mode === 'transfer' ? 'Moving information…' : 'Deleting Space…'
-    backButton.disabled = true
+    deleting = true
+    for (const control of [backButton, destination, ...radios]) control.disabled = true
     try {
       const result = await invoke<{ downloadsRemoved: number; transferred: boolean }>('delete_profile', { profileId: editingId, mode, targetProfileId: mode === 'transfer' ? destination.value : null })
       dialog.close()
       window.dispatchEvent(new CustomEvent('levi:profiles-changed'))
       window.dispatchEvent(new CustomEvent('levi:space-deleted', { detail: result }))
-    } catch (cause) { error.textContent = String(cause); updateDeleteChoice(); backButton.disabled = false }
+    } catch (cause) { error.textContent = String(cause); updateDeleteChoice() }
+    finally {
+      deleting = false
+      for (const control of [backButton, destination, ...radios]) control.disabled = false
+    }
   })
   const closeWindow = dialog.querySelector<HTMLButtonElement>('[data-close-window]')!
   closeWindow.addEventListener('click', async () => {
@@ -161,7 +168,6 @@ export function createProfileDialog(currentProfileId: string | null, onCreated: 
       const used = new Set(taken.map(colour => colour.toUpperCase()))
       accent = profile?.accent.toUpperCase() ?? spacePalette.find(colour => !used.has(colour)) ?? spacePalette[0]
       error.textContent = ''
-      closeWindow.hidden = currentProfileId !== null || !profile?.open
       saveButton.textContent = profile ? 'Save changes' : 'Create Space'
       radios.forEach(input => { input.checked = false })
       destination.replaceChildren(...choices.filter(item => item.id !== profile?.id).map(item => new Option(item.name, item.id)))

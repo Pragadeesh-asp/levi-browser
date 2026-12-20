@@ -825,6 +825,7 @@ function registerDownloadHandling(ctx) {
     item.setSavePath(target)
     const tab = owner.ctx.tabs?.find(candidate => candidate === owner.tab)
     const downloadUrl = safeHttpUrl(item.getURL())
+    if (tab) tab.lastAttachment = { url: downloadUrl, at: Date.now() }
     if (tab && (tab.pendingNavigationUrl || (tab.failedUrl && downloadUrl && sameSite(tab.failedUrl, downloadUrl)))) {
       tab.downloadStartedNavigationId = tab.navigationId
       tab.downloadStartedUrl = downloadUrl ?? tab.pendingNavigationUrl ?? tab.failedUrl
@@ -1544,8 +1545,11 @@ function installPageSecurity(ctx, tab) {
     if (tab.pendingNavigationUrl && !tab.error) {
       // Chromium also ends a load without committing when a response becomes a download
       // or navigation is canceled. did-fail-load reports concrete network failures.
-      const host = hostKey(tab.pendingNavigationUrl)
-      console.info(`[LEVI_NAV] ${host} ERR_ABORTED (navigation stopped without a commit)`)
+      const stopped = tab.pendingNavigationUrl
+      setTimeout(() => {
+        if (tab.lastAttachment?.url === stopped && Date.now() - tab.lastAttachment.at < 2000) return
+        console.info('[LEVI_NAV]', hostKey(stopped), 'navigation ended without a page commit')
+      }, 500)
       tab.pendingNavigationUrl = null
       tab.pendingTarget = null
     }
@@ -1808,9 +1812,9 @@ async function updateHistoryTitle(profileId, url, title) {
 
 function broadcast(name, payload) { for (const ctx of contexts) sendEvent(ctx, name, payload) }
 
-async function loadProfileCatalog() { profiles = await readJson(profilesFile, profiles); return profiles }
 
 async function openProfile(profileId, privateMode = false) {
+  if (deletingProfiles.has(profileId)) throw new Error('This Space is being deleted.')
   if (!profileById(profileId)) throw new Error('The selected Space does not exist.')
   if (!privateMode) {
     const existing = regularWindows.get(profileId)
@@ -2396,8 +2400,10 @@ async function deleteProfile(ctx, args) {
   const openBefore = new Set(affectedContexts.map(item => item.profileId))
   const affectedIds = affectedContexts.map(item => item.id)
   let downloadsRemoved = 0
+  if (deletingProfiles.size) throw new Error('Another Space is being deleted.')
   deletingProfiles.add(sourceId)
   try {
+    await removals.prepare(sourceId)
     await stopProfileDownloads([sourceId, ...(targetId ? [targetId] : [])])
     if (mode === 'transfer') cookies = await sourceSession.cookies.get({})
     // Keep enough state to restore the Space if any later cleanup step fails.
@@ -2424,19 +2430,24 @@ async function deleteProfile(ctx, args) {
     if (mode === 'erase') downloadsRemoved = await eraseTrackedDownloads(sourceId)
     // The queued folder removal owns Chromium's full cache/site-data cleanup. Waiting for
     // clearStorageData and clearCache here duplicates that work and can stall on Windows locks.
-    profiles = profiles.filter(item => item.id !== sourceId)
+    await removals.queue(sourceId, async () => {
+      const remaining = profiles.filter(item => item.id !== sourceId)
+      await writeJsonAtomic(profilesFile, remaining)
+      profiles = remaining
+    })
+    broadcast('browser:profiles-changed', profiles)
+    void prompts.spacesChanged()
     appSettings.windows = { ...appSettings.windows }; delete appSettings.windows[sourceId]
     if (appSettings.lastSpace === sourceId) appSettings.lastSpace = targetId
     launchQueue.delete(sourceId); requestLogs.delete(sourceId)
     for (const key of [...permissionOnce]) if (affectedIds.some(id => key.startsWith(`${id}|`))) permissionOnce.delete(key)
     for (const key of [...allowOnce.keys()]) if (affectedIds.some(id => key.startsWith(`${id}|`))) allowOnce.delete(key)
     passwords.forgetSpace(sourceId)
-    await saveSettings(); await saveProfiles()
-    // Only after the Space is off the list: a locked file must not stop the deletion.
-    await removals.queue(sourceId).catch(error => console.error('[LEVI] Space folders:', error?.message))
+    await saveSettings().catch(error => console.error('[LEVI] window settings:', error.message))
     if (targetId && openBefore.has(targetId)) await openProfile(targetId).catch(error => console.error('[LEVI] destination Space could not be reopened:', error?.message))
     return { removed: sourceId, transferred: mode === 'transfer', downloadsRemoved }
   } catch (error) {
+    deletingProfiles.delete(sourceId)
     // Restore any windows that were open before an unsuccessful attempt.
     for (const id of openBefore) if (profileById(id)) await openProfile(id).catch(() => undefined)
     throw error
@@ -2615,7 +2626,7 @@ function registerIpc() {
     switch (command) {
       case 'browser_ask': return ask.command(ctx, args)
       case 'passwords': needProfile(ctx, args.profileId); return await passwords.command(ctx, args)
-      case 'list_profiles': return (await loadProfileCatalog()).map(profile => ({ ...profile, open: Boolean(regularWindows.get(profile.id) && !regularWindows.get(profile.id).win.isDestroyed()) }))
+      case 'list_profiles': return profiles.map(profile => ({ ...profile, open: Boolean(regularWindows.get(profile.id) && !regularWindows.get(profile.id).win.isDestroyed()) }))
       case 'profile_directory': {
         const id = inputString(args.profileId, 'Space identifier', 80)
         if (ctx.profileId && ctx.profileId !== id) throw new Error('This window cannot inspect another Space directory.')
@@ -2639,6 +2650,7 @@ function registerIpc() {
         return null
       }
       case 'create_profile': {
+        if (deletingProfiles.size) throw new Error('Wait for Space deletion to finish.')
         const name = inputString(args.name, 'Space name', 40).trim()
         const avatar = inputString(args.avatar, 'Initial', 3).trim()
         const accent = inputString(args.accent, 'Colour', 7).toUpperCase()
@@ -2646,12 +2658,13 @@ function registerIpc() {
         if (profiles.some(profile => profile.name.toLowerCase() === name.toLowerCase())) throw new Error('A Space with that name already exists.')
         const baseId = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'space'
         let id = removals.has(baseId) ? `${baseId}-${randomUUID().slice(0, 6)}` : baseId
-        while (profiles.some(profile => profile.id === id) || removals.has(id)) id = `${baseId}-${randomUUID().slice(0, 6)}`
+        while (profiles.some(profile => profile.id === id) || removals.has(id) || existsSync(pathForProfile(id)) || existsSync(join(dataRoot, 'session-data', 'Partitions', 'levi-space-' + id))) id = `${baseId}-${randomUUID().slice(0, 6)}`
         const profile = { id, name, avatar, accent }
         profiles.push(profile); await mkdir(pathForProfile(id), { recursive: true }); await saveProfiles()
         return profile
       }
       case 'update_profile': {
+        if (deletingProfiles.size) throw new Error('Wait for Space deletion to finish.')
         const id = inputString(args.profileId, 'Space identifier', 80)
         if (ctx.profileId && ctx.profileId !== id) throw new Error('This window cannot change another Space.')
         const profile = profileById(id)
