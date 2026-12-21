@@ -2,14 +2,16 @@
 
 ## Windows 10/11 x64
 
-Choose one package from the `release/` directory:
+Choose one package from the [Windows 0.3.3 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.3).
 
-- **Installer:** run `LEVI-0.3.0-Windows-x64-Setup.exe`. It installs per-user and offers an installation-folder choice. It adds LEVI to the browsers Windows offers under Default apps, but only you can make it the default. It does not replace or modify Chrome, Edge, Firefox, or their profiles.
-- **Portable ZIP:** extract `LEVI-0.3.0-win-x64.zip` to a writable folder and run `LEVI Browser.exe` from the extracted application folder. Keep the other files and folders beside the executable; the ZIP is a portable *folder*, not a one-file portable executable.
+- **Installer:** run [LEVI-0.3.3-Windows-x64-Setup.exe](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-Windows-x64-Setup.exe). It installs per-user and offers an installation-folder choice. It adds LEVI to the browsers Windows offers under Default apps, but only you can make it the default. It does not replace or modify Chrome, Edge, Firefox, or their profiles.
+- **Portable ZIP:** extract [LEVI-0.3.3-win-x64.zip](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-win-x64.zip) to a writable folder and run `LEVI Browser.exe` from the extracted application folder. Keep the other files and folders beside the executable; the ZIP is a portable *folder*, not a one-file portable executable.
 
 LEVI includes Chromium. Windows does not need Chrome, Edge, Firefox, or Microsoft Edge WebView2 Runtime to browse.
 
-The current builds are unsigned. Windows SmartScreen may show a reputation warning because the publisher has no signing certificate and the file has little download history. That warning describes file reputation; it does not mean the installer is missing Chromium or requires WebView2. Only install a build obtained from a source you trust. Code signing and a public release channel are not configured yet.
+The current builds are unsigned. Windows SmartScreen may show a reputation warning because the publisher has no signing certificate and the file has little download history. That warning describes file reputation; it does not mean the installer is missing Chromium or requires WebView2. Only install a build obtained from a source you trust. Keep Defender and SmartScreen enabled. Compare the output of `Get-FileHash -Algorithm SHA256 .\LEVI-0.3.3-Windows-x64-Setup.exe` in PowerShell with [SHA256SUMS.txt](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/SHA256SUMS.txt). For the ZIP, substitute its filename. Do not run a file if the hash differs.
+
+To upgrade, close LEVI and run Setup in the same installation folder. Installed builds with automatic updates enabled can also check for updates on the launcher. Portable users should extract to a new folder. Back up your data first.
 
 LEVI stores its data in `%LOCALAPPDATA%\LEVI Browser Electron`. Removing LEVI does not automatically erase that data. To keep or move a portable installation, back up that data folder separately.
 

@@ -344,3 +344,7 @@ Added collapsible Skins, a themed Space picker, Space tools, extension compatibi
 ## Browsing Tools and Space imports
 
 Moved Space controls out of the launcher and into the browser Tools menu. Added compact bookmark tiles, per-save scope, bookmark import and authenticated encrypted login copy. Verified the Windows package with five isolated Spaces, 77 unit tests, lint, build, typecheck and the synthetic encrypted import script. See WINDOWS-SPACE-TOOLS-QA.md. Windows Hello remains unverified on a real user account.
+
+## Windows 0.3.3
+
+Prepared the Windows-only release from 086ca01 with direct Setup and portable links, updater metadata and checksums. The packaged build displayed 0.3.3 and loaded SQLite over HTTPS. The shared bookmark option worked in an isolated QA profile. Lint, production build and 77 unit tests passed. Android remains on its separate 0.3.2 release.

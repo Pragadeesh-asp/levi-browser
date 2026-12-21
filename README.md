@@ -1,5 +1,16 @@
 # LEVI Browser
 
+**[Download LEVI 0.3.3 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/SHA256SUMS.txt) · [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2)
+
+The Windows build is unsigned. Read the [installation and verification guide](docs/INSTALLATION.md) before running it.
+
+## Windows 0.3.3
+
+- Press **Ctrl+D** to save a bookmark in this Space or all existing Spaces. New Spaces can import bookmarks and saved logins from **Tools → Import from another Space**. Locked Spaces require Windows Hello.
+- Open **Tools → This Space** for Space Lock, Pulse, Focus Mode, snapshots, site grouping and QR sharing. Space Lock controls access when reopening a Space. It does not encrypt the entire profile.
+- Choose **Auto** under Sleeping tabs to let older tabs sleep sooner when memory is low. Existing manual settings are preserved.
+- The launcher has smaller tiles, a square mascot, collapsible Skins and a themed site picker. Extension review flags potential compatibility issues before installing a local copy. Direct Chrome Web Store installs remain unsupported.
+
 LEVI is a standalone browser for Windows and Linux, built with Electron and bundled Chromium, and [for Android](android/README.md), built with Mozilla's GeckoView. It keeps browsing storage in LEVI-owned profiles and does not use Chrome, Edge, Firefox, or Edge WebView2 as its page engine.
 
 ## Android
@@ -29,8 +40,8 @@ Android uses its selected system autofill provider for passwords. The Windows-on
 
 Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
-- `LEVI-0.3.0-Windows-x64-Setup.exe` — per-user NSIS installer.
-- `LEVI-0.3.0-win-x64.zip` — portable application folder, including the LEVI executable and Chromium runtime.
+- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-Windows-x64-Setup.exe) — per-user NSIS installer.
+- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
 
 For Android 8 or newer, download LEVI [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2): `LEVI-0.3.2-Android-arm64.apk` fits nearly every phone sold since 2017; choose `arm32` for older phones or `x86_64` for Chromebooks and emulators. See [the Android guide](android/README.md).
 
