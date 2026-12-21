@@ -4,7 +4,13 @@
 
 Choose Skins on the launcher to expand all six themes. Use the coloured Space button under Sites and their Spaces to choose a destination. Arrow keys, Home, End, Enter and Escape work with the picker.
 
-Open a regular Space, return to the launcher and choose Tools beside Edit. Closed Spaces offer Windows Hello setup and an Open button. Click the mascot for tips.
+Open a regular Space and choose **Tools → This Space** on the browsing toolbar. Click the mascot on the launcher for tips.
+
+Use the bookmark star or Ctrl+D and choose This Space only or All Spaces. All Spaces makes independent copies for existing Spaces. Future Spaces can pull bookmarks or saved logins through **Tools → Import from another Space**. Existing URLs and matching site/username pairs are preserved. Private windows do not offer cross-Space actions.
+
+Locked Spaces require Windows Hello for import. Password imports also verify the source master password or Windows Hello and ask for destination approval. The Electron smoke test in scripts/test-space-import.mjs exercises encrypted temporary stores with simulated master-password responses, including cancellation, an incorrect password, duplicates and preservation of existing logins. Windows Hello was not tested interactively.
+
+The packaged bookmark preview was tested with four existing Spaces and one new Space. All four received the shared entry, only the active Space received the local entry, and the fifth imported two bookmarks and skipped both on repeat. Tiles measured 63 × 51 pixels in the test window.
 
 | Tool | Behaviour and limitations |
 |---|---|

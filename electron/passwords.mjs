@@ -57,6 +57,35 @@ export function createPasswords(host) {
     return run
   }
   /** Moves saved logins without replacing conflicting passwords or the destination's lock. */
+  // Authenticate both ends without returning secrets to the renderer or using a CSV.
+  async function importLogins(ctx, sourceId, sourceName, stillValid) {
+    const source = await open(sourceId)
+    const why = 'import saved logins from ' + sourceName
+    if (source.gate) {
+      const answer = await host.ask(ctx, null, { kind: 'master', why, again: false, make: false })
+      if (typeof answer?.word !== 'string' || !await fitsGate(sourceId, source.gate, answer.word)) {
+        throw new Error('Source password not confirmed. Nothing was imported.')
+      }
+    } else if (!await helloReady() || !await helloAsk('LEVI Browser · ' + why)) {
+      throw new Error('Windows Hello verification is required to import these passwords.')
+    }
+    await need(ctx, 'save imported logins to this Space', true)
+    if (!stillValid() || await open(sourceId) !== source) throw new Error('Space changed. Please try again.')
+    return change(ctx.profileId, target => {
+      if (!stillValid()) throw new Error('Space unavailable.')
+      const key = entry => JSON.stringify([entry.origin, entry.username.toLowerCase()])
+      const known = new Set(target.entries.map(key))
+      let added = 0
+      for (const entry of source.entries) {
+        if (known.has(key(entry))) continue
+        known.add(key(entry))
+        target.entries.push({ ...entry, id: randomUUID() })
+        added++
+      }
+      return added
+    })
+  }
+
   async function transferSpace(sourceId, targetId) {
     const source = await open(sourceId)
     let added = 0
@@ -439,5 +468,5 @@ export function createPasswords(host) {
     try { ctx.pw.view?.webContents?.destroy() } catch { /* Already gone with the window. */ }
   }
 
-  return { away, command, dispose, layout, openWindow, raise, start, transferSpace, forgetSpace, windowClosed }
+  return { away, command, dispose, layout, openWindow, raise, start, transferSpace, importLogins, forgetSpace, windowClosed }
 }

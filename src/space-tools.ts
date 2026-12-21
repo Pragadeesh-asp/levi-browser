@@ -13,7 +13,7 @@ type Pulse = {
   blocked: number, trackers: number, permissions: string[]
 }
 
-export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profiles: BrowserProfile[]) {
+export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profiles: (BrowserProfile & { locked?: boolean })[], done: () => void, importing: boolean) {
   const dialog = document.createElement('dialog')
   dialog.className = 'space-tools'
   dialog.setAttribute('aria-label', profile.name + ' tools')
@@ -48,7 +48,7 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
     add(box, 'p', hint)
     return box
   }
-  dialog.onclose = () => dialog.remove()
+  dialog.onclose = () => { dialog.remove(); done() }
   dialog.showModal()
   const lock = section('Space Lock', 'Require Windows Hello when reopening this Space. This is an access prompt, not disk encryption. Close open windows to lock.')
   const lockButton = button(lock, profile.locked ? 'Disable Space Lock' : 'Enable Space Lock', async () => {
@@ -56,10 +56,19 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
     lockButton.textContent = profile.locked ? 'Disable Space Lock' : 'Enable Space Lock'
     message.textContent = profile.locked ? 'Windows Hello enabled' : 'Space Lock disabled'
   })
-  if (!profile.open) {
-    add(dialog, 'p', 'Open this Space to manage tabs, snapshots and activity.')
-    button(dialog, 'Open Space', async () => { await invoke('open_profile', { profileId: profile.id }); dialog.close() })
-    return
+  const imports = section('Import from another Space', 'Choose a source. Existing bookmarks and logins stay unchanged. Locked Spaces require Windows Hello. Passwords also require fresh verification.')
+  imports.open = importing
+  const sources = profiles.filter(p => p.id !== profile.id)
+  if (!sources.length) add(imports, 'p', 'Create a second Space to use this option.')
+  for (const source of sources) {
+    const group = add(imports, 'div')
+    add(group, 'h4', source.name + (source.locked ? ' · Locked' : ''))
+    for (const kind of ['bookmarks', 'passwords']) {
+      button(group, 'Import ' + kind, async () => {
+        const count = await call<number>('import-space', { source: source.id, kind })
+        message.textContent = 'Added ' + count + ' ' + kind + ' from ' + source.name + '. Duplicates skipped.'
+      })
+    }
   }
   async function load() {
     const data = await call<Data>('list')

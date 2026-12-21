@@ -1,4 +1,3 @@
-import { spaceTools } from './space-tools'
 import { invoke, listen } from './runtime'
 import { applySpaceColour, backdrop, themeSettings, toaster, windowControls } from './appearance'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
@@ -177,15 +176,7 @@ async function renderProfiles() {
       edit.addEventListener('click', () => dialog.open(profile, [], profiles))
       const uses = document.createElement('small')
       uses.className = 'space-uses'; uses.dataset.space = profile.id; uses.hidden = true
-      const tools = document.createElement('button')
-      tools.className = 'neo-btn lift space-edit'
-      tools.textContent = 'Tools'
-      tools.setAttribute('aria-label', 'Tools for ' + profile.name)
-      tools.onclick = () => spaceTools(profile, profiles)
-      const actions = document.createElement('div')
-      actions.className = 'space-actions'
-      actions.append(edit, tools)
-      open.append(uses); cell.append(open, actions)
+      open.append(uses); cell.append(open, edit)
       cell.addEventListener('pointerenter', () => mascot.notice(cell, `${profile.name}. ${opening[profile.name.length % opening.length]}`))
       return cell
     })

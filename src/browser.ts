@@ -446,16 +446,40 @@ async function refreshBookmark(url: string | null) {
     if (bookmarkUrl === web) paintBookmark(on)
   } catch { paintBookmark(false) }
 }
+function bookmarkScope(url: string): Promise<'one' | 'all' | ''> {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog')
+    dialog.className = 'space-tools bookmark-scope'
+    dialog.setAttribute('aria-labelledby', 'bookmark-heading')
+    dialog.innerHTML = `<header><strong id="bookmark-heading">Save bookmark</strong></header>
+      <b></b><p>All Spaces saves a separate copy in each current Space. You can import into new Spaces later from Tools.</p>
+      <form method="dialog"><button class="neo-btn primary lift" value="one" autofocus>This Space only</button>
+      <button class="neo-btn lift" value="all">All Spaces</button><button class="neo-btn lift" value="">Cancel</button></form>`
+    dialog.querySelector('b')!.textContent = hostOf(url)
+    document.body.append(dialog)
+    setOverlay('bookmark-scope', true)
+    dialog.onclose = () => {
+      dialog.remove()
+      setOverlay('bookmark-scope', false)
+      resolve(dialog.returnValue === 'all' ? 'all' : dialog.returnValue === 'one' ? 'one' : '')
+    }
+    dialog.showModal()
+  })
+}
 bookmarkButton.addEventListener('click', async () => {
-  if (!bookmarkUrl) return
+  if (!bookmarkUrl || document.querySelector('dialog[open]')) return
+  const url = bookmarkUrl
   const tab = tabsState?.tabs.find(item => item.id === tabsState?.activeTabId)
   try {
-    const mark = (await invoke<Bookmark[]>('browser_bookmarks', { profileId })).find(item => item.url === bookmarkUrl)
+    const mark = (await invoke<Bookmark[]>('browser_bookmarks', { profileId })).find(item => item.url === url)
     if (mark) { editBookmark(mark); return }
-    const on = await invoke<boolean>('browser_toggle_bookmark', { profileId, url: bookmarkUrl, title: tab?.title ?? '' })
-    paintBookmark(on)
+    const scope = privateMode ? 'one' : await bookmarkScope(url)
+    if (!scope) return
+    if (privateMode) await invoke('browser_toggle_bookmark', { profileId, url, title: tab?.title ?? '' })
+    else await invoke('space_tools', { profileId, action: 'save-bookmark', url, title: tab?.title ?? '', all: scope === 'all' })
+    if (bookmarkUrl === url) paintBookmark(true)
     bookmarkButton.classList.remove('pop'); void bookmarkButton.offsetWidth; bookmarkButton.classList.add('pop')
-    showMessage(on ? 'Bookmarked. Click ★ again to rename or remove it.' : 'Bookmark removed.')
+    showMessage(scope === 'all' ? 'Bookmarked in all current Spaces.' : 'Bookmarked in this Space.')
   } catch (error) { showMessage(String(error)) }
 })
 
@@ -1182,6 +1206,7 @@ async function offerRestore() {
 }
 
 window.addEventListener('keydown', (event) => {
+  if (document.querySelector('dialog[open]')) return
   const mod = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
   if (event.key === 'Escape' && (!libraryPanel.hidden || commandBar.isOpen())) { event.preventDefault(); setLibrary(false); setCommandBar(false); return }

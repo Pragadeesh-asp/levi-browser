@@ -224,7 +224,7 @@ export function createMascot({ card = true, greet = true } = {}) {
 
   let tip = 0
   const tips = [
-    'Open Tools under a Space to save a tab snapshot.',
+    'Open Tools while browsing to save a tab snapshot.',
     'Use Tab Islands to group tabs by website.',
     'Try Focus Mode for 25 quiet minutes.',
     'Use LEVI Connect to show a link as a QR code.',

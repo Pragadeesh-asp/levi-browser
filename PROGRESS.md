@@ -340,3 +340,7 @@ Set the packaged window icon explicitly and checked its Windows icon handle. Ver
 ## Windows launcher and Space tools preview
 
 Added collapsible Skins, a themed Space picker, Space tools, extension compatibility checks and Windows update handling. Updated Electron to 45.8.2. Packaged Windows build restored 18 tabs from a forced QA exit. See WINDOWS-SPACE-TOOLS-QA.md for usage, test results and limitations. No Android source changes.
+
+## Browsing Tools and Space imports
+
+Moved Space controls out of the launcher and into the browser Tools menu. Added compact bookmark tiles, per-save scope, bookmark import and authenticated encrypted login copy. Verified the Windows package with five isolated Spaces, 77 unit tests, lint, build, typecheck and the synthetic encrypted import script. See WINDOWS-SPACE-TOOLS-QA.md. Windows Hello remains unverified on a real user account.

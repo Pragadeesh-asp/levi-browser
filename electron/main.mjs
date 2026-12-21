@@ -1854,10 +1854,30 @@ async function verifySpace(id, always = false) {
   return profile
 }
 
+async function addBookmarks(id, incoming) {
+  let added = 0
+  await updateJson(bookmarksFile(id), [], old => {
+    if (!profileById(id) || deletingProfiles.has(id)) throw new Error('Space unavailable.')
+    const known = new Set(old.map(b => b.url))
+    const next = [...old]
+    for (const mark of incoming) {
+      const url = safeHttpUrl(mark.url)
+      if (!url || known.has(url)) continue
+      known.add(url)
+      next.push({ url, title: String(mark.title ?? '').slice(0, 300), addedAt: epochSeconds() })
+      added++
+    }
+    if (added) return next
+  })
+  const target = regularWindows.get(id)
+  if (added && target) bookmarksChanged(target)
+  return added
+}
+
 async function spaceTools(ctx, args) {
-  if (ctx.profileId || ctx.picker || ctx.passwordsFor) throw new Error('Open Space tools from the launcher.')
   const id = inputString(args.profileId, 'Space', 80)
-  const owner = regularWindows.get(id)
+  const owner = needProfile(ctx, id)
+  if (owner.private || regularWindows.get(id) !== owner) throw new Error('Use Tools in a regular Space.')
   const profile = profileById(id)
   if (!profile || deletingProfiles.has(id)) throw new Error('Space unavailable.')
   if (args.action === 'lock') {
@@ -1867,6 +1887,30 @@ async function spaceTools(ctx, args) {
     return profile.locked
   }
   if (!owner || owner.closed) throw new Error('Open the Space first, then return to its tools.')
+  if (args.action === 'save-bookmark') {
+    const url = safeHttpUrl(inputString(args.url, 'Bookmark address'))
+    if (!url) throw new Error('Choose a web address.')
+    const targets = args.all === true ? [...profiles] : [profile]
+    for (const target of targets) if (target !== profile) await verifySpace(target.id)
+    if (owner.closed || targets.some(p => profileById(p.id) !== p || deletingProfiles.has(p.id))) throw new Error('Spaces changed. Try again.')
+    let added = 0
+    for (const target of targets) added += await addBookmarks(target.id, [{ url, title: args.title }])
+    return added
+  }
+  if (args.action === 'import-space') {
+    const sourceId = inputString(args.source, 'Source Space', 80)
+    if (sourceId === id) throw new Error('Choose another Space.')
+    const source = await verifySpace(sourceId)
+    await verifySpace(id)
+    const valid = () => !owner.closed && profileById(id) === profile && profileById(sourceId) === source &&
+      !deletingProfiles.has(sourceId) && !deletingProfiles.has(id)
+    if (!valid()) throw new Error('Space unavailable.')
+    if (args.kind === 'passwords') return passwords.importLogins(owner, sourceId, source.name, valid)
+    if (args.kind !== 'bookmarks') throw new Error('Choose bookmarks or passwords.')
+    const entries = await readJson(bookmarksFile(sourceId), [])
+    if (!valid()) throw new Error('Space unavailable.')
+    return addBookmarks(id, entries)
+  }
   const snapshots = join(pathForProfile(id), 'snapshots.json')
   const marks = () => readBookmarks(owner)
   const rows = () => organiser.sessionRows(owner).filter(row => safeHttpUrl(row.url))

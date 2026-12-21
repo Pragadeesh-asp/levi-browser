@@ -184,15 +184,15 @@ html, body, #browser { width: 100%; height: 100%; overflow: hidden; }
 .big-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 500 16px/1 var(--font-body); }
 .big-search input::placeholder { color: var(--muted); opacity: 1; }
 .big-search .neo-btn { height: 38px; border-radius: 999px; padding: 0 18px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; margin-top: 22px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(59px, 1fr)); gap: 8px; margin-top: 14px; }
 .tile-wrap { position: relative; display: grid; min-width: 0; }
-.tile-edit { position: absolute; top: -9px; right: -9px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 2px solid var(--edge); border-radius: 50%; background: var(--solid); color: var(--ink); opacity: 0; transition: opacity .14s, transform .14s; }
-.tile-edit .icon { width: 16px; height: 16px; }
+.tile-edit { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 2px solid var(--edge); border-radius: 50%; background: var(--solid); color: var(--ink); opacity: 0; transition: opacity .14s, transform .14s; }
+.tile-edit .icon { width: 13px; height: 13px; }
 .tile-wrap:hover .tile-edit, .tile-wrap:focus-within .tile-edit { opacity: 1; }
 .tile-edit:hover { background: var(--space-fill); color: #121212; transform: scale(1.1); }
-.tile { display: grid; justify-items: center; gap: 8px; min-width: 0; padding: 14px 8px 12px; border: var(--line) solid var(--edge); border-radius: 16px; background: var(--ctl-bg); backdrop-filter: blur(16px); color: var(--ink); font: 700 13px/1.2 var(--font-body); box-shadow: 3px 3px 0 var(--edge), var(--highlight); }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 3px; min-width: 0; padding: 4px 3px; border: var(--line) solid var(--edge); border-radius: 10px; background: var(--ctl-bg); backdrop-filter: blur(16px); color: var(--ink); font: 700 13px/1.2 var(--font-body); box-shadow: 3px 3px 0 var(--edge), var(--highlight); }
 .tile span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile .ic { display: grid; place-items: center; width: 40px; height: 40px; border: var(--line) solid var(--edge); border-radius: 12px; color: #121212; font: 800 17px/1 var(--font-display); }
+.tile .ic { display: grid; place-items: center; width: 20px; height: 20px; border: var(--line) solid var(--edge); border-radius: 6px; color: #121212; font: 800 12px/1 var(--font-display); }
 .tiles-hint { grid-column: 1 / -1; padding: 14px 16px; border: 2px dashed var(--edge); border-radius: 16px; color: var(--ink); font-size: 14px; }
 .nt-side { display: grid; gap: 18px; align-content: start; }
 .nt-card { padding: 16px 18px; }
