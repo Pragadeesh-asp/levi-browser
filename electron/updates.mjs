@@ -1,4 +1,4 @@
-// New versions of LEVI. Once a day LEVI asks its own release page on GitHub what the newest version
+// New versions of LEVI. Every six hours LEVI asks its own release page on GitHub what the newest version
 // is, downloads it, checks it and puts it in place when LEVI closes. Nothing about the person or
 // their browsing is part of the request.
 import { spawn } from 'node:child_process'
@@ -34,7 +34,7 @@ export function createUpdates(host) {
     set({ phase: 'checking', problem: '' })
     try {
       const response = await host.fetch(`${host.page}/latest.yml`, { signal: AbortSignal.timeout(30_000), headers: { 'User-Agent': 'LEVI Browser' } })
-      if (response.status === 404) { set({ phase: 'current', version: null }); return state } // No release offers updates yet.
+      if (response.status === 404) { set({ phase: 'idle', version: null, problem: 'No Windows update manifest is available. The installed version could not be checked.' }); return state }
       const release = response.ok ? readRelease(await response.text()) : null
       if (!release) throw new Error('The release page gave no usable answer.')
       if (!isNewer(release.version, host.current)) { set({ phase: 'current', version: null }); await tidy(); return state }
@@ -52,7 +52,7 @@ export function createUpdates(host) {
       set({ phase: 'ready' })
     } catch (error) {
       console.error('[LEVI] update:', error?.message)
-      set({ phase: 'idle', problem: byHand ? /net::|fetch failed|timeout|aborted/i.test(error?.message) ? 'LEVI could not reach its release page. Check the internet connection.' : error.message : '' })
+      set({ phase: 'idle', problem: byHand ? /net::|fetch failed|timeout|aborted/i.test(error?.message) ? 'LEVI could not reach its release page. Check the internet connection.' : error.message : 'Automatic update check failed. LEVI will retry.' })
     }
     return state
   }

@@ -69,7 +69,7 @@ test('an update must be newer, complete and undamaged', async () => {
     let release = yml('0.2.0'), body = setup; const started = []
     const updates = createUpdates({ folder, current: '0.2.0', page: 'https://releases.example', changed: () => undefined, spawn: (file, args) => { started.push(args); return {} }, fetch: async url => release === null ? reply(404) : url.endsWith('.yml') ? reply(200, release) : reply(200, body) })
     assert.equal((await updates.look()).phase, 'current')
-    release = null; assert.equal((await updates.look()).phase, 'current')
+    release = null; assert.match((await updates.look()).problem, /manifest/)
     release = yml('0.3.0'); body = Buffer.from('tampered')
     const damaged = await updates.look(true)
     assert.equal(damaged.phase, 'idle'); assert.match(damaged.problem, /damaged/); assert.equal(updates.isReady(), false); assert.deepEqual(await readdir(folder), [])

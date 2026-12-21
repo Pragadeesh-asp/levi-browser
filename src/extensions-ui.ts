@@ -14,6 +14,7 @@ type ExtensionEntry = {
   contentScriptMatches: string[]
 }
 type ExtensionReview = {
+  compatibility: string[]
   token: string
   name: string
   version: string
@@ -48,7 +49,7 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
       </header>
       <div class="tools-scroll extensions-scroll">
         <aside class="extension-callout">
-          <strong>Experimental extension support</strong>
+          <strong>Extension Compatibility Centre</strong>
           <p>Import a local copy from Chrome or select an unpacked folder. Copies need manual updates. Chrome Web Store installs and .crx files are not supported, and some Chrome APIs or toolbar popups may not work. Extensions can read or change sites allowed by their permissions.</p>
           <p>Extensions that filter network requests may conflict with LEVI’s own privacy and blocking controls. Keep LEVI’s protections enabled and check that pages still work after installing an extension.</p>
           <p>Install only extensions from a source you trust. Extensions are kept separate for each Space and never run in private windows.</p>
@@ -108,6 +109,7 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
     node<HTMLElement>(panel, '#extension-review-version').textContent = `v${value.version} · Manifest ${value.manifestVersion}`
     const permissions = node<HTMLElement>(panel, '#extension-review-permissions')
     permissions.replaceChildren(
+      line('Compatibility check', value.compatibility),
       line('Required browser permissions', value.permissions),
       line('Optional browser permissions', value.optionalPermissions),
       line('Required website access', value.hostPermissions),

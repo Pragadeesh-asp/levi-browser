@@ -192,5 +192,5 @@ export function createUsage(host) {
     }
     return null
   }
-  return { command, settle, hide, dispose: drop, stop: () => clearInterval(timer) }
+  return { command, measure, settle, hide, dispose: drop, stop: () => clearInterval(timer) }
 }

@@ -29,6 +29,7 @@ import { createUpdates, releasePage } from './updates.mjs'
 import { afterGoogle, forgetEdgeWindow, openEdgeWindow } from './edge-window.mjs'
 import { createRemovals } from './removals.mjs'
 import { adultLists, isAdultHost, safeSearch } from './adult.mjs'
+import { extensionCompatibility } from './compatibility.mjs'
 import { helloAsk, helloReady } from './hello.mjs'
 import { imitatedSite, listedScam, parseScamList, scamLists } from './scam.mjs'
 import { createFiles, fileScheme, localFile } from './files.mjs'
@@ -158,6 +159,7 @@ function extensionManifestSummary(manifest) {
   if (!name || !version) throw new Error('The extension manifest needs a name and version.')
   return {
     name, version, manifestVersion,
+    compatibility: extensionCompatibility(manifest),
     permissions: manifestStrings(manifest.permissions),
     optionalPermissions: manifestStrings(manifest.optional_permissions),
     hostPermissions: manifestStrings(manifest.host_permissions),
@@ -751,6 +753,8 @@ function recordNavigationFailure(ctx, tab, errorCode, description, rawUrl) {
     : scam.imitates
     ? `The address ${scam.host} imitates ${scam.imitates}, but it is a different site. Pages like this are often made to steal passwords or card numbers.`
     : `${scam.host} is on a public list of sites that steal passwords, card numbers or spread harmful files.`)
+    : errorCode === -20 && ctx.focus?.until > Date.now() && ctx.focus.hosts.some(site => hostKey(failedUrl) === site || hostKey(failedUrl).endsWith('.' + site))
+    ? 'Focus Mode paused visits to ' + host + '. Stop it in Space tools or try again when the timer ends.'
     : describeNavigationError(errorCode, description, failedUrl)
   tab.title = null
   tab.loading = false
@@ -968,6 +972,15 @@ function configureSession(ctx) {
     }
     try {
       const owner = contentOwners.get(details.webContentsId ?? -1)
+      const focus = owner?.ctx.focus
+      if (focus && focus.until > Date.now() && details.resourceType === 'mainFrame') {
+        const site = hostKey(details.url)
+        if (focus.hosts.some(host => site === host || site.endsWith('.' + host))) {
+          sendEvent(owner.ctx, 'browser:notice', 'Focus Mode is active for ' + site)
+          callback({ cancel: true })
+          return
+        }
+      }
       if (owner && details.resourceType === 'mainFrame') {
         owner.tab.method = details.method
         owner.tab.posted = details.method === 'POST' ? { url: details.url, data: formData(details.uploadData), type: null } : null
@@ -1791,9 +1804,9 @@ async function saveLastSession(ctx) {
   if (ctx.private || !ctx.profileId) return
   const rows = organiser.sessionRows(ctx), key = JSON.stringify(rows.map(row => ({ ...row, at: 0 })))
   if (!rows.length || key === ctx.savedSession) return
-  ctx.savedSession = key
   await previousSession(ctx)
   await writeJsonAtomic(sessionFile(ctx.profileId), rows)
+  ctx.savedSession = key
 }
 /** Open tabs are saved as they change, so a crash or a power cut doesn't lose them. */
 function keepSession(ctx) {
@@ -1831,15 +1844,146 @@ async function updateHistoryTitle(profileId, url, title) {
 function broadcast(name, payload) { for (const ctx of contexts) sendEvent(ctx, name, payload) }
 
 
+async function verifySpace(id, always = false) {
+  const profile = profileById(id)
+  if (!profile || deletingProfiles.has(id)) throw new Error('Space unavailable.')
+  if ((always || profile.locked) && (!await helloReady() || !await helloAsk('LEVI Browser · Verify access to ' + profile.name))) {
+    throw new Error('Space Lock requires successful Windows Hello verification.')
+  }
+  if (profileById(id) !== profile || deletingProfiles.has(id)) throw new Error('Space unavailable.')
+  return profile
+}
+
+async function spaceTools(ctx, args) {
+  if (ctx.profileId || ctx.picker || ctx.passwordsFor) throw new Error('Open Space tools from the launcher.')
+  const id = inputString(args.profileId, 'Space', 80)
+  const owner = regularWindows.get(id)
+  const profile = profileById(id)
+  if (!profile || deletingProfiles.has(id)) throw new Error('Space unavailable.')
+  if (args.action === 'lock') {
+    await verifySpace(id, true)
+    profile.locked = !profile.locked
+    try { await saveProfiles() } catch (error) { profile.locked = !profile.locked; throw error }
+    return profile.locked
+  }
+  if (!owner || owner.closed) throw new Error('Open the Space first, then return to its tools.')
+  const snapshots = join(pathForProfile(id), 'snapshots.json')
+  const marks = () => readBookmarks(owner)
+  const rows = () => organiser.sessionRows(owner).filter(row => safeHttpUrl(row.url))
+  const siteEntries = Object.entries(owner.privacy.sites)
+  if (args.action === 'pulse') {
+    const now = usage.measure(), metrics = app.getAppMetrics()
+    const requests = requestLogs.get(id) ?? []
+    return {
+      tabs: owner.tabs.map(tab => ({ title: tab.title || 'New tab', bytes: now.tabs.get(tab)?.bytes ?? 0, sleeping: tab.sleeping })),
+      memory: now.spaces.get(owner), cpu: metrics.reduce((sum, item) => sum + item.cpu.percentCPUUsage, 0),
+      blocked: requests.filter(r => r.blocked).length, trackers: requests.filter(r => r.blocked && r.tracker).length,
+      permissions: siteEntries.flatMap(([site, state]) => Object.entries(state.permissions ?? {}).map(([key, value]) => site + ' · ' + key + ' · ' + value)),
+    }
+  }
+  if (args.action === 'list') return {
+    tabs: rows(), bookmarks: await marks(), sites: siteEntries.map(([site]) => site),
+    saved: (await readJson(snapshots, [])).map(s => ({ at: s.at, count: s.tabs.length })),
+    focus: owner.focus, limit: profile.tabLimit ?? 0,
+  }
+  if (args.action === 'limit' && [0, 4, 8, 16].includes(args.limit)) {
+    profile.tabLimit = args.limit
+    await saveProfiles()
+    return
+  }
+  if (args.action === 'focus') {
+    const hosts = inputString(args.hosts, 'Websites', 2048).split(/[\s,]+/).filter(Boolean).map(site => {
+      const url = safeHttpUrl(site.includes('://') ? site : 'https://' + site)
+      const host = url && hostKey(url)
+      if (!host) throw new Error('Enter valid website names.')
+      return host
+    })
+    owner.focus = hosts.length ? { hosts, until: Date.now() + 25 * 60000 } : null
+    return
+  }
+  if (args.action === 'islands') return organiser.groupCommand(owner, { action: 'by-site' })
+  if (args.action === 'export') {
+    const choice = await dialog.showSaveDialog(ctx.win, { title: 'Save unencrypted web tabs and bookmarks', defaultPath: 'LEVI-Space.json', filters: [{ name: 'Space backup', extensions: ['json'] }] })
+    if (choice.canceled || !choice.filePath) return false
+    if (owner.closed) throw new Error('Space closed.')
+    const backup = { format: 'levi-links-1', tabs: rows(), bookmarks: await marks() }
+    await writeFile(choice.filePath, JSON.stringify(backup), { flag: 'wx' })
+    return true
+  }
+  if (args.action === 'import') {
+    const choice = await dialog.showOpenDialog(ctx.win, { title: 'Import a Space backup as a snapshot', properties: ['openFile'], filters: [{ name: 'Space backup', extensions: ['json'] }] })
+    if (choice.canceled) return false
+    const file = choice.filePaths[0], info = await lstat(file)
+    if (!info.isFile() || info.size > 10 * 1024 ** 2) throw new Error('Choose a backup file of up to 10 MB.')
+    const backup = JSON.parse(await readFile(file, 'utf8'))
+    if (backup?.format !== 'levi-links-1' || !Array.isArray(backup.tabs) || !Array.isArray(backup.bookmarks)) throw new Error('Invalid Space backup.')
+    const clean = row => {
+      const url = safeHttpUrl(row?.url)
+      if (!url) throw new Error('Backup contains an invalid web address.')
+      return { url, title: String(row.title ?? '').slice(0, 300), addedAt: epochSeconds(), pinned: row.pinned === true }
+    }
+    if (backup.tabs.length > 500 || owner.closed) throw new Error('Open a Space and use a backup with up to 500 tabs.')
+    const entry = { at: Date.now(), tabs: backup.tabs.map(clean), bookmarks: backup.bookmarks.map(clean) }
+    await updateJson(snapshots, [], old => [entry, ...old].slice(0, 10))
+    return true
+  }
+  if (args.action === 'snapshot') {
+    const tabs = rows()
+    if (!tabs.length) throw new Error('Open a website first.')
+    const entry = { at: Date.now(), tabs, bookmarks: await marks() }
+    await updateJson(snapshots, [], old => [entry, ...old].slice(0, 10))
+    return
+  }
+  if (args.action === 'restore') {
+    const saved = (await readJson(snapshots, [])).find(s => s.at === args.at)
+    if (!saved || owner.closed) throw new Error('Snapshot unavailable.')
+    const tabs = organiser.readRows(saved.tabs).filter(row => safeHttpUrl(row.url))
+    if (tabs.length) organiser.restore(owner, tabs)
+    await updateJson(bookmarksFile(id), [], old => [...old, ...saved.bookmarks.filter(b => safeHttpUrl(b.url) && !old.some(m => m.url === b.url))])
+    bookmarksChanged(owner)
+    return
+  }
+  if (args.action === 'copy') {
+    const target = await verifySpace(args.target)
+    if (target === profile || owner.closed || regularWindows.has(target.id)) throw new Error('Choose a different, closed destination Space.')
+    const selected = (items, keys) => items.filter(item => keys.includes(item.url))
+    const bookmarks = selected(await marks(), args.bookmarks)
+    const tabs = selected(rows(), args.tabs)
+    const sites = siteEntries.filter(([site]) => args.sites.includes(site))
+    if (regularWindows.has(target.id) || deletingProfiles.has(target.id)) throw new Error('Destination unavailable.')
+    if (bookmarks.length) await updateJson(bookmarksFile(target.id), [], old => [...old, ...bookmarks.filter(b => !old.some(m => m.url === b.url))])
+    if (tabs.length) await updateJson(join(pathForProfile(target.id), 'snapshots.json'), [], old => [{ at: Date.now(), tabs, bookmarks: [] }, ...old].slice(0, 10))
+    if (sites.length) await updateJson(privacyFile(target.id), defaultPrivacy(), state => ({ ...state, sites: { ...Object.fromEntries(sites), ...state.sites } }))
+    return
+  }
+  throw new Error('Unknown Space tool.')
+}
+
+const openingSpaces = new Map()
 async function openProfile(profileId, privateMode = false) {
+  if (privateMode) return openSpaceWindow(profileId, true)
+  if (!openingSpaces.has(profileId)) {
+    openingSpaces.set(profileId, openSpaceWindow(profileId, false).finally(() => openingSpaces.delete(profileId)))
+  }
+  return openingSpaces.get(profileId)
+}
+
+async function openSpaceWindow(profileId, privateMode) {
+  if (!regularWindows.has(profileId)) await verifySpace(profileId)
   if (deletingProfiles.has(profileId)) throw new Error('This Space is being deleted.')
   if (!profileById(profileId)) throw new Error('The selected Space does not exist.')
   if (!privateMode) {
     const existing = regularWindows.get(profileId)
     if (existing && !existing.win.isDestroyed()) { if (existing.win.isMinimized()) existing.win.restore(); existing.win.show(); existing.win.focus(); return { profileId, windowLabel: profileId, dataDirectory: pathForProfile(profileId), reusedWindow: true } }
-    await loadProfileExtensions(profileId).catch(error => console.error(`[LEVI] extensions could not be prepared for Space ${profileId}:`, error?.stack ?? error))
   }
-  const ctx = createWindow(profileId, privateMode, privateMode ? defaultPrivacy() : await loadPrivacy(profileId))
+  const [privacy] = privateMode ? [defaultPrivacy()] : await Promise.all([
+    loadPrivacy(profileId),
+    loadProfileExtensions(profileId).catch(error => console.error('[LEVI] extensions unavailable', error?.message)),
+  ])
+  if (deletingProfiles.has(profileId) || !profileById(profileId)) {
+    throw new Error('The Space is no longer available.')
+  }
+  const ctx = createWindow(profileId, privateMode, privacy)
   return { profileId, windowLabel: ctx.id, dataDirectory: pathForProfile(profileId), reusedWindow: false }
 }
 
@@ -2003,7 +2147,7 @@ async function sleepIdleTabs(maintenance) {
   if (sweepingTabs || (!maintenance && appSettings.sleepMinutes !== -1)) return
   sweepingTabs = true
   try {
-    const candidates = []
+    const candidates = [], ranks = new Map()
     for (const ctx of [...contexts]) {
       if (maintenance) await organiser.tidy(ctx).catch(error => console.error('[LEVI] tabs not tidied:', error?.message))
       if (!ctx.profileId || !appSettings.sleepMinutes || ctx.closed) continue
@@ -2015,9 +2159,15 @@ async function sleepIdleTabs(maintenance) {
     }
     const free = freemem()
     candidates.sort((a, b) => b.tab.lastActiveAt - a.tab.lastActiveAt)
+    for (const candidate of candidates) {
+      const rank = ranks.get(candidate.ctx) ?? 0
+      candidate.limit = profileById(candidate.ctx.profileId)?.tabLimit
+      candidate.over = candidate.limit && rank >= candidate.limit
+      ranks.set(candidate.ctx, rank + 1)
+    }
     for (let rank = candidates.length - 1; rank >= 0; rank--) {
-      const { ctx, tab } = candidates[rank]
-      await sleepTab(ctx, tab, false, rank, free).catch(error => console.error('[LEVI] tab did not sleep:', error?.message))
+      const { ctx, tab, over } = candidates[rank]
+      await sleepTab(ctx, tab, false, over ? Math.max(rank, 8) : rank, over ? 0 : free).catch(error => console.error('[LEVI] tab did not sleep:', error?.message))
     }
   } finally { sweepingTabs = false }
 }
@@ -2664,6 +2814,7 @@ function registerIpc() {
     switch (command) {
       case 'browser_ask': return ask.command(ctx, args)
       case 'passwords': needProfile(ctx, args.profileId); return await passwords.command(ctx, args)
+      case 'space_tools': return await spaceTools(ctx, args)
       case 'list_profiles': return profiles.map(profile => ({ ...profile, open: Boolean(regularWindows.get(profile.id) && !regularWindows.get(profile.id).win.isDestroyed()) }))
       case 'profile_directory': {
         const id = inputString(args.profileId, 'Space identifier', 80)
@@ -2675,7 +2826,7 @@ function registerIpc() {
         const id = inputString(args.profileId, 'Space identifier', 80)
         if (ctx.profileId && ctx.profileId !== id) throw new Error('This window cannot open another Space folder.')
         if (!profileById(id)) throw new Error('Unknown Space.')
-        return shell.openPath(pathForProfile(id))
+        await verifySpace(id); return shell.openPath(pathForProfile(id))
       }
       case 'open_profile': return await openProfile(inputString(args.profileId, 'Space identifier', 80), Boolean(args.private))
       case 'browser_open_private':
@@ -2705,6 +2856,7 @@ function registerIpc() {
         if (deletingProfiles.size) throw new Error('Wait for Space deletion to finish.')
         const id = inputString(args.profileId, 'Space identifier', 80)
         if (ctx.profileId && ctx.profileId !== id) throw new Error('This window cannot change another Space.')
+        await verifySpace(id)
         const profile = profileById(id)
         if (!profile) throw new Error('Unknown Space.')
         const name = inputString(args.name, 'Space name', 40).trim()
@@ -2715,7 +2867,10 @@ function registerIpc() {
         Object.assign(profile, { name, avatar, accent }); await saveProfiles()
         return profile
       }
-      case 'delete_profile': return await deleteProfile(ctx, args)
+      case 'delete_profile':
+        await verifySpace(args.profileId)
+        if (args.mode === 'transfer') await verifySpace(args.targetProfileId)
+        return await deleteProfile(ctx, args)
       case 'show_profile_manager': {
         showLauncher()
         return null
@@ -3185,9 +3340,15 @@ app.whenReady().then(async () => {
   setInterval(() => void sleepIdleTabs(++sleepTick % 6 === 0).catch(error => console.error('[LEVI] sleep scan:', error.message)), 5000)
   const refreshLists = () => { for (const work of [refreshScamSites, refreshAdultSites, refreshAds]) void work().catch(error => console.error('[LEVI] lists:', error?.message)) }
   startUpdates()
-  const lookForUpdate = () => { if (appSettings.autoUpdate && canUpdate()) void updates.look() }
+  let retryUpdate
+  const lookForUpdate = async () => {
+    clearTimeout(retryUpdate)
+    if (!appSettings.autoUpdate || !canUpdate()) return
+    const state = await updates.look()
+    if (state.problem) retryUpdate = setTimeout(lookForUpdate, 30 * 60000)
+  }
   setTimeout(lookForUpdate, 20_000)
-  setInterval(lookForUpdate, 24 * 3_600_000)
+  setInterval(lookForUpdate, 6 * 3_600_000)
   setTimeout(refreshLists, 5000)
   setInterval(refreshLists, 600_000)
   const handled = await handleLaunchArgs(process.argv.slice(1))

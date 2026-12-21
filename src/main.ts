@@ -1,3 +1,4 @@
+import { spaceTools } from './space-tools'
 import { invoke, listen } from './runtime'
 import { applySpaceColour, backdrop, themeSettings, toaster, windowControls } from './appearance'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
@@ -22,12 +23,12 @@ app.innerHTML = `
         <p class="spaces-problem" id="spaces-problem" role="alert"></p>
       </section>
     </div>
-    <section class="glass launch-theme launch-skins" aria-label="Skins"><h2>Skins</h2></section>
+    <details class="glass launch-theme launch-skins"><summary>Skins</summary></details>
     <div class="launch-grid">
       <section class="glass launch-theme" aria-label="Default browser"><h2>Links from other apps</h2><p id="default-note">Checking…</p><button type="button" class="neo-btn primary lift" id="default-open">Make LEVI my default browser</button></section>
       <section class="glass launch-theme" aria-label="Sites and their Spaces"><h2>Sites and their Spaces</h2><p>A site in this list opens in its own Space when you type it, open its bookmark or click it in another app.</p>
         <ul id="rule-list"></ul>
-        <form id="rule-form"><input id="rule-site" autocomplete="off" spellcheck="false" placeholder="github.com" aria-label="Website" required /><select id="rule-space" aria-label="Space"></select><button type="submit" class="neo-btn lift">Add</button></form>
+        <form id="rule-form"><input id="rule-site" autocomplete="off" spellcheck="false" placeholder="github.com" aria-label="Website" required /><button type="button" class="neo-btn" id="rule-space" popovertarget="space-options"></button><div id="space-options" popover="auto" role="group" aria-label="Choose a Space"></div><button type="submit" class="neo-btn lift">Add</button></form>
         <p class="rule-problem" id="rule-problem" role="alert"></p></section>
       <section class="glass launch-theme" aria-label="Updates"><h2>Updates</h2><p id="update-note">Checking…</p>
         <label class="update-auto"><input type="checkbox" id="update-auto" />Keep LEVI up to date by itself</label>
@@ -62,11 +63,39 @@ const opening = ['Shall we open it?', 'Nice colour.', 'Its sign-ins stay in ther
 /* ---------- Which site belongs to which Space ---------- */
 type Rule = { site: string; profileId: string }
 async function renderRules(known?: Rule[]) {
-  const list = app.querySelector<HTMLElement>('#rule-list')!, select = app.querySelector<HTMLSelectElement>('#rule-space')!
+  const list = app.querySelector<HTMLElement>('#rule-list')!, select = app.querySelector<HTMLButtonElement>('#rule-space')!
   const rules = known ?? await invoke<Rule[]>('browser_rules', { action: 'list' }).catch(() => [])
   const chosen = select.value
-  select.replaceChildren(...profiles.map(profile => new Option(profile.name, profile.id)))
-  if (profiles.some(profile => profile.id === chosen)) select.value = chosen
+  const menu = app.querySelector<HTMLElement>('#space-options')!
+  const current = profiles.find(p => p.id === chosen) ?? profiles[0]
+  select.disabled = !current
+  select.value = current?.id ?? ''
+  select.textContent = current?.name ?? 'Space'
+  select.setAttribute('aria-label', 'Space, ' + select.textContent)
+  if (current) applySpaceColour(current.accent, select)
+  menu.replaceChildren(...profiles.map(profile => {
+    const option = document.createElement('button')
+    option.type = 'button'
+    option.textContent = profile.name
+    option.setAttribute('aria-pressed', String(profile.id === current?.id))
+    applySpaceColour(profile.accent, option)
+    option.onclick = () => {
+      select.value = profile.id
+      menu.hidePopover()
+      select.focus()
+      void renderRules(rules)
+    }
+    return option
+  }))
+  menu.ontoggle = () => {
+    if (menu.matches(':popover-open')) menu.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+  }
+  menu.onkeydown = event => {
+    const buttons = Array.from(menu.querySelectorAll('button'))
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const next = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[event.key]
+    if (next !== undefined) { event.preventDefault(); buttons[(next + buttons.length) % buttons.length]?.focus() }
+  }
   list.replaceChildren(...rules.flatMap(rule => {
     const profile = profiles.find(item => item.id === rule.profileId)
     if (!profile) return []
@@ -83,7 +112,7 @@ app.querySelector<HTMLFormElement>('#rule-form')!.addEventListener('submit', asy
   event.preventDefault()
   const site = app.querySelector<HTMLInputElement>('#rule-site')!, problem = app.querySelector<HTMLElement>('#rule-problem')!
   problem.textContent = ''
-  try { await invoke('browser_rules', { action: 'set', site: site.value, profileId: app.querySelector<HTMLSelectElement>('#rule-space')!.value }); mascot.cheer(`${site.value.trim()} is sorted.`); site.value = '' }
+  try { await invoke('browser_rules', { action: 'set', site: site.value, profileId: app.querySelector<HTMLButtonElement>('#rule-space')!.value }); mascot.cheer(`${site.value.trim()} is sorted.`); site.value = '' }
   catch (error) { problem.textContent = plainError(error) }
 })
 void listen<Rule[]>('browser:rules-changed', event => void renderRules(event.payload))
@@ -148,7 +177,15 @@ async function renderProfiles() {
       edit.addEventListener('click', () => dialog.open(profile, [], profiles))
       const uses = document.createElement('small')
       uses.className = 'space-uses'; uses.dataset.space = profile.id; uses.hidden = true
-      open.append(uses); cell.append(open, edit)
+      const tools = document.createElement('button')
+      tools.className = 'neo-btn lift space-edit'
+      tools.textContent = 'Tools'
+      tools.setAttribute('aria-label', 'Tools for ' + profile.name)
+      tools.onclick = () => spaceTools(profile, profiles)
+      const actions = document.createElement('div')
+      actions.className = 'space-actions'
+      actions.append(edit, tools)
+      open.append(uses); cell.append(open, actions)
       cell.addEventListener('pointerenter', () => mascot.notice(cell, `${profile.name}. ${opening[profile.name.length % opening.length]}`))
       return cell
     })
@@ -156,7 +193,7 @@ async function renderProfiles() {
     add.className = 'space-tile is-new'
     add.append(tile('space-open add-profile', '+', 'New Space', 'Add a Space', () => dialog.open(undefined, profiles.map(profile => profile.accent))))
     grid.replaceChildren(...tiles, add)
-    void paintUsage()
+    if (document.visibilityState === 'visible') window.requestIdleCallback(() => void paintUsage(), { timeout: 1000 })
     void renderRules()
   } catch (cause) { problem.textContent = `Your Spaces could not be loaded: ${plainError(cause)}` }
 }
@@ -171,7 +208,9 @@ async function paintUsage() {
   }
 }
 window.setInterval(() => { if (document.visibilityState === 'visible' && document.hasFocus()) void paintUsage() }, 5000)
-window.addEventListener('focus', () => void renderProfiles())
+window.addEventListener('focus', () => {
+  if (!document.querySelector('dialog[open], :popover-open')) void renderProfiles()
+})
 window.addEventListener('levi:profiles-changed', () => void renderProfiles())
 // A Space renamed or recoloured from one of its own windows.
 void listen('browser:profiles-changed', () => void renderProfiles())

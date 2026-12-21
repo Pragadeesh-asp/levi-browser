@@ -222,7 +222,19 @@ export function createMascot({ card = true, greet = true } = {}) {
     window.removeEventListener('pointermove', follow); window.removeEventListener('keydown', wake)
   }
 
-  figure.addEventListener('click', () => { quietSince = Date.now(); say(any(who.poke)); mood('jump', 900) })
+  let tip = 0
+  const tips = [
+    'Open Tools under a Space to save a tab snapshot.',
+    'Use Tab Islands to group tabs by website.',
+    'Try Focus Mode for 25 quiet minutes.',
+    'Use LEVI Connect to show a link as a QR code.',
+    'Check Pulse to find tabs using the most memory.',
+  ]
+  figure.addEventListener('click', () => {
+    quietSince = Date.now()
+    say(card ? tips[tip++ % tips.length] : any(who.poke))
+    mood('jump', 900)
+  })
   window.addEventListener('pointermove', follow); window.addEventListener('keydown', wake)
   onAppearanceChange(draw)
   draw(); blink(); fidget()

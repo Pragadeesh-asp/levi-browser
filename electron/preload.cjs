@@ -16,7 +16,7 @@ const commands = new Set([
   'ai_status', 'ai_save', 'ai_models', 'ai_chats', 'ai_chat', 'ai_ask', 'ai_ask_mini', 'ai_stop', 'ai_retry',
   'ai_delete', 'ai_tabs', 'ai_mini', 'ai_drag', 'ai_page', 'ai_link', 'ai_copy', 'ai_button',
   'browser_edit_bookmark', 'browser_bookmark_menu', 'browser_split', 'browser_peek', 'browser_panel', 'browser_run',
-  'browser_restore', 'browser_group', 'browser_tidied', 'browser_rules', 'browser_pick', 'browser_default', 'browser_calm', 'browser_reader', 'browser_look', 'browser_ask', 'browser_import', 'browser_update', 'browser_google', 'browser_usage', 'browser_prompts',
+  'browser_restore', 'browser_group', 'browser_tidied', 'browser_rules', 'browser_pick', 'browser_default', 'browser_calm', 'browser_reader', 'browser_look', 'browser_ask', 'browser_import', 'browser_update', 'browser_google', 'space_tools', 'browser_usage', 'browser_prompts',
   'browser_extensions_list', 'browser_extensions_choose', 'browser_extensions_cancel', 'browser_extensions_install', 'browser_extensions_toggle', 'browser_extensions_remove', 'passwords', 'browser_mute_tab',
 ])
 

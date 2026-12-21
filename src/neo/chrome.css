@@ -129,6 +129,7 @@ html, body, #browser { width: 100%; height: 100%; overflow: hidden; }
 .tracker-info strong, .permission-row span, .download-info strong { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .tracker-info small, .download-info small { color: var(--muted); font-size: 13px; }
 .tracker-row .neo-btn, .permission-row .neo-btn, .download-row .neo-btn { flex: none; padding: 7px 11px; font-size: 13px; }
+#download-search { margin: 8px 14px; min-width: 0; padding: 7px 10px; background: var(--solid); color: var(--ink); border: var(--line) solid var(--edge); border-radius: 10px; font: 500 14px var(--font-body); }
 .download-location { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--edge); }
 .download-location code { flex: 1; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font: 13px/1.4 var(--mono); }
 .download-progress { display: block; height: 4px; max-width: 100%; border-radius: 99px; background: var(--space); }

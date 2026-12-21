@@ -92,12 +92,12 @@ export function createOrganiser(host) {
   }
 
   /* ---------- The last session ---------- */
-  const sessionRows = ctx => ctx.tabs.filter(tab => openable(tabAddress(tab))).slice(0, 100).map(tab => {
+  const sessionRows = ctx => ctx.tabs.filter(tab => openable(tabAddress(tab))).slice(0, 500).map(tab => {
     const group = ctx.groups.get(tab.group)
     return { url: tabAddress(tab), title: tab.title ?? '', at: tab.lastActiveAt, ...(tab.pinned ? { pinned: true } : {}), ...(group ? { group: { id: group.id, name: group.name, colour: group.colour, auto: group.auto, collapsed: group.collapsed } } : {}) }
   })
   /** Older LEVI versions saved plain addresses. */
-  const readRows = list => (Array.isArray(list) ? list : []).map(row => typeof row === 'string' ? { url: row } : row).filter(row => row && openable(row.url)).slice(0, 100)
+  const readRows = list => (Array.isArray(list) ? list : []).map(row => typeof row === 'string' ? { url: row } : row).filter(row => row && openable(row.url)).slice(0, 500)
   /** Brings tabs back asleep: they load when they are opened, so a big session costs little. */
   function restore(ctx, list) {
     const rows = readRows(list), made = new Map()

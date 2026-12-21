@@ -79,6 +79,7 @@ export function installBrowserTools(
     <section class="overlay-panel tools-panel" id="downloads-panel" hidden aria-label="Downloads">
       <header class="tools-head"><div><span class="eyebrow">Saved on this device</span><h2>Downloads</h2></div><button type="button" class="icon-button lift" data-close-downloads aria-label="Close downloads">×</button></header>
       <div class="download-location"><code id="download-directory"></code><button type="button" class="neo-btn lift" id="choose-download-directory">Choose folder</button></div>
+      <input type="search" id="download-search" aria-label="Search download history" placeholder="Search by name or status" />
       <ul class="overlay-list" id="downloads-list"></ul>
     </section>
   `)
@@ -370,6 +371,14 @@ export function installBrowserTools(
     if (privacyOpen) await refreshPrivacy()
   }
 
+  const searchDownloads = root.querySelector<HTMLInputElement>('#download-search')!
+  function filterDownloads() {
+    const query = searchDownloads.value.trim().toLowerCase()
+    for (const row of downloadsList.querySelectorAll<HTMLElement>('.download-row')) {
+      row.style.display = row.dataset.search?.includes(query) ? '' : 'none'
+    }
+  }
+  searchDownloads.oninput = filterDownloads
   async function renderDownloads() {
     if (!downloadsOpen) return
     try {
@@ -380,7 +389,7 @@ export function installBrowserTools(
       downloadDirectory.textContent = settings.downloadDirectory
       downloadDirectory.title = settings.downloadDirectory
       const elements = rows.map(item => {
-        const li = document.createElement('li'); li.className = 'download-row'
+        const li = document.createElement('li'); li.className = 'download-row'; li.dataset.search = (item.filename + ' ' + item.state).toLowerCase()
         const info = document.createElement('div'); info.className = 'download-info'
         const name = document.createElement('strong'); name.textContent = item.filename
         const status = document.createElement('small')
@@ -411,7 +420,7 @@ export function installBrowserTools(
         return li
       })
       if (!elements.length) { const empty = document.createElement('li'); empty.className = 'overlay-empty'; empty.textContent = 'No downloads in this Space.'; elements.push(empty) }
-      downloadsList.replaceChildren(...elements)
+      downloadsList.replaceChildren(...elements); filterDownloads()
     } catch (error) { showMessage(`Could not load downloads: ${String(error)}`) }
   }
 
