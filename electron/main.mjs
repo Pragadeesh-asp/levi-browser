@@ -197,6 +197,8 @@ async function copyExtensionFolder(source, destination) {
   async function copy(from, to) {
     await mkdir(to, { recursive: false })
     for (const entry of await readdir(from, { withFileTypes: true })) {
+      // Chrome reserves this directory for its own store verification metadata.
+      if (from === source && entry.name === '_metadata') continue
       const src = join(from, entry.name), dest = join(to, entry.name), info = await lstat(src)
       if (entry.isSymbolicLink() || info.isSymbolicLink()) throw new Error('Extensions containing symbolic links are not supported.')
       if (info.isDirectory()) await copy(src, dest)
@@ -279,11 +281,25 @@ function extensionRowsFor(owner, rows) {
   })
 }
 
-async function chooseExtensionFolder(owner) {
+async function chooseExtensionFolder(owner, fromChrome) {
   if (owner.private || !owner.profileId) throw new Error('Extensions are available only in regular Spaces, not private windows.')
-  const choice = await dialog.showOpenDialog(owner.win, { title: 'Choose an unpacked extension folder', buttonLabel: 'Review extension', properties: ['openDirectory'] })
+  const chromeRoot = process.platform === 'win32' && process.env.LOCALAPPDATA
+    ? join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data')
+    : join(app.getPath('home'), ...(process.platform === 'darwin' ? ['Library', 'Application Support', 'Google', 'Chrome'] : ['.config', 'google-chrome']))
+  const choice = await dialog.showOpenDialog(owner.win, {
+    ...(fromChrome ? { defaultPath: join(chromeRoot, 'Default', 'Extensions') } : {}),
+    title: fromChrome ? 'Select the Chrome extension ID or version folder' : 'Choose an unpacked extension folder', buttonLabel: 'Review extension', properties: ['openDirectory'] })
   if (choice.canceled || !choice.filePaths[0]) return null
-  const source = await realpath(choice.filePaths[0])
+  let source = await realpath(choice.filePaths[0])
+  if (fromChrome && /^[a-p]{32}$/.test(basename(source))) {
+    const versions = (await readdir(source, { withFileTypes: true }))
+      .filter(entry => entry.isDirectory() && /^\d+(?:\.\d+){0,3}_\d+$/.test(entry.name))
+    if (versions.length !== 1) throw new Error('Open the extension ID folder and choose the exact version folder containing manifest.json.')
+    source = join(source, versions[0].name)
+  }
+  if (!(await lstat(join(source, 'manifest.json')).catch(() => null))?.isFile()) {
+    throw new Error('Choose one extension folder containing manifest.json.')
+  }
   const sourceInfo = await lstat(source)
   if (!sourceInfo.isDirectory() || sourceInfo.isSymbolicLink()) throw new Error('Choose the extension folder that directly contains manifest.json.')
   const pendingId = randomUUID(), pendingPath = join(extensionRoot(owner.profileId), `.pending-${pendingId}`)
@@ -1135,6 +1151,7 @@ function createWindow(profileId = null, privateMode = false, privacyState = null
   const profile = profileId ? profileById(profileId) : null
   const id = randomUUID()
   const win = new BrowserWindow({
+    icon: join(app.getAppPath(), 'build', 'icons', '256x256.png'),
     ...(picker ? { width: 560, height: 560, minWidth: 420, minHeight: 360, maximizable: false, center: true } : { ...windowPlace(profileId, privateMode), minWidth: 780, minHeight: 560 }),
     show: false, frame: false, thickFrame: true, resizable: true,
     backgroundColor: '#101318', autoHideMenuBar: true,
@@ -2874,7 +2891,7 @@ function registerIpc() {
         if (owner.private) return []
         return extensionRowsFor(owner, await readExtensionRegistry(owner.profileId))
       }
-      case 'browser_extensions_choose': return await chooseExtensionFolder(needProfile(ctx, args.profileId))
+      case 'browser_extensions_choose': return await chooseExtensionFolder(needProfile(ctx, args.profileId), args.fromChrome === true)
       case 'browser_extensions_cancel': return await discardExtensionCandidate(needProfile(ctx, args.profileId), args.token)
       case 'browser_extensions_install': return await installExtensionCandidate(needProfile(ctx, args.profileId), args.token)
       case 'browser_extensions_toggle': return await setExtensionEnabled(needProfile(ctx, args.profileId), args.id, args.enabled === true)

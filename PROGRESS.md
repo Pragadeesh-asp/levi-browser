@@ -332,3 +332,7 @@ Persisted cleanup intent before removal, guarded the deletion dialog, clarified 
 ## Windows adaptive sleeping
 
 Added Auto and verified 111 public documents, draft retention and 24 rapid wakes. See LEVI-memory-QA.md for matched memory results and limits of the interrupted and shortened stability runs.
+
+## Windows Space chooser and extension import
+
+Set the packaged window icon explicitly and checked its Windows icon handle. Verified 58px Space squares and a 300px square mascot with five Spaces and with 16 extra test tiles. Added local Chrome extension ID/version folder import through permission review. A synthetic manifest passed staging and multiple versions required selection. Direct Web Store installs and full Chrome API compatibility remain unavailable. Build, lint and 76 tests passed.

@@ -49,13 +49,14 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
       <div class="tools-scroll extensions-scroll">
         <aside class="extension-callout">
           <strong>Experimental extension support</strong>
-          <p>LEVI accepts unpacked extension folders only. Chrome Web Store installs and .crx files are not supported, and some Chrome APIs or toolbar popups may not work. Extensions can read or change sites allowed by their permissions.</p>
+          <p>Import a local copy from Chrome or select an unpacked folder. Copies need manual updates. Chrome Web Store installs and .crx files are not supported, and some Chrome APIs or toolbar popups may not work. Extensions can read or change sites allowed by their permissions.</p>
           <p>Extensions that filter network requests may conflict with LEVI’s own privacy and blocking controls. Keep LEVI’s protections enabled and check that pages still work after installing an extension.</p>
           <p>Install only extensions from a source you trust. Extensions are kept separate for each Space and never run in private windows.</p>
         </aside>
         <div class="extension-heading">
-          <div><h3>Installed in this Space</h3><p>Use “Load unpacked” downloads after unzipping them to a folder containing manifest.json.</p></div>
-          <button type="button" class="neo-btn primary lift" id="extensions-add">＋ Add extension</button>
+          <div><h3>Installed in this Space</h3><p>In chrome://extensions, find the ID under Details. Choose that ID folder under your Chrome profile’s Extensions folder, or select an unpacked folder containing manifest.json.</p></div>
+          <button type="button" class="neo-btn lift" id="extensions-chrome">Import from Chrome</button>
+          <button type="button" class="neo-btn primary lift" id="extensions-add">Add folder</button>
         </div>
         <div class="extension-message" id="extensions-message" role="status" aria-live="polite" hidden></div>
         <div class="extension-list" id="extensions-list" aria-live="polite"></div>
@@ -178,12 +179,12 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
     if (token) await invoke('browser_extensions_cancel', { profileId, token }).catch(() => undefined)
   }
 
-  async function chooseFolder() {
+  async function chooseFolder(fromChrome = false) {
     if (busy) return
     busy = true; addButton.disabled = true; setMessage('Choose an unpacked extension folder…')
     try {
       await cancelReview()
-      const result = await invoke<ExtensionReview | null>('browser_extensions_choose', { profileId })
+      const result = await invoke<ExtensionReview | null>('browser_extensions_choose', { profileId, fromChrome })
       if (result) { drawReview(result); setMessage('Review the access above, then confirm to install.') }
       else setMessage('')
     } catch (error) { setMessage(cleanError(error), true); showMessage(cleanError(error)) }
@@ -234,6 +235,7 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
     else { panel.hidden = true; setOverlay('extensions', false); void cancelReview() }
   }
 
+  node<HTMLButtonElement>(panel, '#extensions-chrome').addEventListener('click', () => void chooseFolder(true))
   addButton.addEventListener('click', () => void chooseFolder())
   node<HTMLButtonElement>(panel, '#extensions-close').addEventListener('click', () => set(false))
   node<HTMLButtonElement>(panel, '#extension-review-cancel').addEventListener('click', () => void cancelReview())

@@ -52,6 +52,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "build/icons/256x256.png",
       "package.json"
     ],
     "artifactName": "LEVI-${version}-${os}-${arch}.${ext}",
