@@ -36,7 +36,7 @@
     "oxlint": "^1.94.0",
     "qrcode": "^1.5.4",
     "typescript": "~7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.4"
   },
   "overrides": {
     "@electron/asar": "4.3.2",
