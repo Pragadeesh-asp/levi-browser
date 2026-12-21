@@ -328,3 +328,7 @@ Follow [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). Stage and review a mileston
 ## Windows Space cleanup and browser QA
 
 Persisted cleanup intent before removal, guarded the deletion dialog, clarified attachment navigation logs and removed the lock indicator on failed loads. Installed the local build and verified 102 loaded fixture pages with default renderer settings. See LEVI-QA-followup.md for scope, memory measurements and remaining device tests.
+
+## Windows adaptive sleeping
+
+Added Auto and verified 111 public documents, draft retention and 24 rapid wakes. See LEVI-memory-QA.md for matched memory results and limits of the interrupted and shortened stability runs.

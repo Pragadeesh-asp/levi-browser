@@ -219,10 +219,10 @@ export function installBrowserTools(
     }
     content.append(site)
 
-    const tabs = section('Sleeping tabs', 'A tab you have not looked at for this long stops using memory, and loads again when you click it. Tabs that play sound, hold text you typed or may send you notifications stay awake.')
+    const tabs = section('Sleeping tabs', 'Auto sleeps idle tabs after 5 minutes, older tabs after 1 minute, and older tabs after 15 seconds when memory is low. Click a sleeping tab to reload it.')
     const choices = document.createElement('div')
     choices.className = 'choice-row'; choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Put tabs to sleep after')
-    for (const [value, label] of [[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [120, '2 hours'], [0, 'Never']] as [number, string][]) {
+    for (const [value, label] of [[-1, 'Auto'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [120, '2 hours'], [0, 'Never']] as [number, string][]) {
       const choice = button(label, async () => {
         try { await command('browser_set_preference', profileId, { key: 'sleepMinutes', value }) }
         catch (error) { showMessage(`Could not change setting: ${String(error)}`) }

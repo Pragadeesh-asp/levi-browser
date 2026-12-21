@@ -2,13 +2,14 @@ import {
   app, BrowserWindow, WebContentsView, clipboard, ipcMain, protocol, screen, session, dialog, shell, Menu, utilityProcess,
 } from 'electron'
 import { FiltersEngine, Request as AdRequest } from '@ghostery/adblocker'
+import { freemem, totalmem } from 'node:os'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join, basename, extname, relative, resolve, isAbsolute } from 'node:path'
 import { domainToUnicode, fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  canSleep, canTryHttp, chromeUserAgent, clearLeftovers, describeNavigationError, filesSaved, inDirectory, pageUrl, popupAction, readJson, resolveAddress, resolveAddressWithIntent, safeHttpUrl, sameSite, siteOf, updateJson, validProfileId, writeJsonAtomic,
+  sleepDelay, canSleep, canTryHttp, chromeUserAgent, clearLeftovers, describeNavigationError, filesSaved, inDirectory, pageUrl, popupAction, readJson, resolveAddress, resolveAddressWithIntent, safeHttpUrl, sameSite, siteOf, updateJson, validProfileId, writeJsonAtomic,
 } from './core.mjs'
 import { aiActions } from './ai.mjs'
 import { createAiPanel } from './ai-panel.mjs'
@@ -48,7 +49,7 @@ const frame = 4
 const findBarHeight = 52
 // History entries for LEVI's own pages (start page, AI page), so Back and Forward pass through them.
 const leviEntry = /^levi:(home|ai)$/
-const sleepChoices = [0, 5, 15, 30, 60, 120]
+const sleepChoices = [-1, 0, 5, 15, 30, 60, 120]
 const maxRequestLog = 600
 const allowedPermissions = new Set(['media', 'camera', 'microphone', 'geolocation', 'notifications', 'clipboard-read'])
 // Harmless abilities every browser grants without asking: full screen, pointer lock for
@@ -384,7 +385,7 @@ async function initializeSettings() {
   appSettings.downloadDirectory = typeof appSettings.downloadDirectory === 'string' && existsSync(appSettings.downloadDirectory)
     ? appSettings.downloadDirectory : app.getPath('downloads')
   appSettings.filterUpdatedAt ??= null
-  if (!sleepChoices.includes(appSettings.sleepMinutes)) appSettings.sleepMinutes = 30
+  if (!sleepChoices.includes(appSettings.sleepMinutes)) appSettings.sleepMinutes = -1
   if (typeof appSettings.floatOnSwitch !== 'boolean') appSettings.floatOnSwitch = true
   if (typeof appSettings.blockScams !== 'boolean') appSettings.blockScams = true
   if (typeof appSettings.blockAdult !== 'boolean') appSettings.blockAdult = true
@@ -1199,7 +1200,7 @@ async function disposeContext(ctx) {
   if (ctx.profileId && !ctx.private && regularWindows.get(ctx.profileId) === ctx) regularWindows.delete(ctx.profileId)
   for (const tab of allPages(ctx)) {
     contentOwners.delete(tab.wcId)
-    try { tab.view.webContents?.destroy() } catch { /* Already disposed with the parent. */ }
+    try { tab.view.webContents?.close() } catch { /* Already disposed with the parent. */ }
   }
   if (ctx.profileId && !ctx.private && !deletingProfiles.has(ctx.profileId)) await clearSitesOnClose(ctx, allPages(ctx))
   if (ctx.private) {
@@ -1665,7 +1666,7 @@ function updateNavigation(ctx, tab, rawUrl, inPage) {
   }
   if (!inPage || url.split('#')[0] !== (tab.currentUrl ?? '').split('#')[0]) { tab.readable = false; tab.reader = null }
   googleRefused(ctx, tab, url)
-  if (!inPage) { tab.askedLater = null; tab.typed = false; tab.usesMedia = false; tab.video = false; tab.floating = null }
+  if (!inPage) { tab.askedLater = null; tab.edited = false; tab.typed = false; tab.usesMedia = false; tab.video = false; tab.floating = null }
   const woke = tab.waking && tab.currentUrl === url // Waking a tab isn't a new visit.
   tab.page = null; tab.waking = false; tab.scam = null; tab.scamHit = null
   if (!inPage && (!tab.currentUrl || !sameSite(tab.currentUrl, url))) tab.favicon = null
@@ -1698,7 +1699,7 @@ async function replaceTabView(ctx, tab, javascriptEnabled) {
   tab.engine = tab.stepping = null
   contentOwners.delete(tab.wcId)
   try { ctx.win.contentView.removeChildView(old) } catch { /* It may already be detached. */ }
-  try { old.webContents.destroy() } catch { /* Already disposed. */ }
+  try { old.webContents.close() } catch { /* Already disposed. */ }
   tab.javascriptEnabled = javascriptEnabled; tab.quiet = false
   tab.view = new WebContentsView({ webPreferences: {
     session: ctx.session, contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -1849,7 +1850,7 @@ async function closeTab(ctx, tabId) {
   if (ctx.fullscreenTab === tab) leavePageFullscreen(ctx)
   contentOwners.delete(tab.wcId)
   try { ctx.win.contentView.removeChildView(tab.view) } catch { /* Removed during window close. */ }
-  try { tab.view.webContents?.destroy() } catch { /* Already gone. */ }
+  try { tab.view.webContents?.close() } catch { /* Already gone. */ }
   if (!ctx.tabs.length) {
     ctx.activeTabId = null
     await createTab(ctx)
@@ -1950,12 +1951,15 @@ function keepsAwake(ctx, url) {
 }
 
 /** Frees a background tab's page. Its address, title and history stay; waking loads it again. */
-async function sleepTab(ctx, tab, force = false) {
-  const allowed = () => ctx.tabs.includes(tab) && !ctx.closed && canSleep({
+async function sleepTab(ctx, tab, force = false, rank = 0, free = freemem()) {
+  const original = tab.view
+  const navigation = tab.navigationId
+  if (tab.sleeping || tab.loading || !tab.currentUrl || original.webContents.isDestroyed()) return false
+  const allowed = () => ctx.tabs.includes(tab) && !ctx.closed && tab.view === original && navigation === tab.navigationId && !tab.floating && !tab.reader && !tab.edited && canSleep({
     active: isShown(ctx, tab), sleeping: tab.sleeping, loading: tab.loading, error: tab.error,
     url: tab.currentUrl, method: tab.method, audible: tab.view.webContents.isCurrentlyAudible(),
     usesMedia: tab.usesMedia, keepAwake: !force && keepsAwake(ctx, tab.currentUrl), lastActiveAt: tab.lastActiveAt,
-  }, { now: Date.now(), minutes: appSettings.sleepMinutes, force })
+  }, { now: Date.now(), minutes: sleepDelay(appSettings.sleepMinutes, rank, free, totalmem()), force })
   if (!allowed() || [...activeDownloads.values()].some(item => item.ctx === ctx)) return false
   // Text typed into the page, a chosen file or a floating video would be lost.
   const states = await runInFrames(tab, `(() => {
@@ -1963,9 +1967,12 @@ async function sleepTab(ctx, tab, force = false) {
     const skip = ['hidden', 'submit', 'button', 'checkbox', 'radio', 'file']
     const text = fields.some(f => !skip.includes(f.type) && f.value !== f.defaultValue)
       || [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"])')].some(e => e.textContent.trim())
-    return { text, file: fields.some(f => f.type === 'file' && f.files.length > 0), floating: Boolean(document.pictureInPictureElement), x: scrollX, y: scrollY }
+    const playing = [...document.querySelectorAll('video,audio')].some(e => !e.paused && !e.ended)
+    return { text, playing, file: fields.some(f => f.type === 'file' && f.files.length > 0), floating: Boolean(document.pictureInPictureElement), x: scrollX, y: scrollY }
   })()`)
-  if (!states.length || states.some(([, state]) => state.floating || state.file || (tab.typed && state.text)) || !allowed()) return false
+  if (!allowed() || !states.length || states.length !== original.webContents.mainFrame.framesInSubtree.length ||
+      states.some(([, state]) => !state || state.playing || state.floating || state.file || (tab.typed && state.text)) ||
+      [...activeDownloads.values()].some(item => item.ctx === ctx)) return false
   const main = states.find(([item]) => item === tab.view.webContents.mainFrame)?.[1]
   tab.scroll = main ? { x: main.x, y: main.y } : null
   await replaceTabView(ctx, tab, tab.javascriptEnabled)
@@ -1974,14 +1981,28 @@ async function sleepTab(ctx, tab, force = false) {
   return true
 }
 
-async function sleepIdleTabs() {
-  for (const ctx of [...contexts]) {
-    for (const tab of shownTabs(ctx)) tab.lastActiveAt = Date.now()
-    await organiser.tidy(ctx).catch(error => console.error('[LEVI] tabs not tidied:', error?.message))
-    if (!ctx.profileId || !appSettings.sleepMinutes) continue
-    views.restPanel(ctx, appSettings.sleepMinutes, url => keepsAwake(ctx, url))
-    for (const tab of [...ctx.tabs]) await sleepTab(ctx, tab).catch(error => console.error('[LEVI] tab did not sleep:', error?.message))
-  }
+let sweepingTabs = false
+async function sleepIdleTabs(maintenance) {
+  if (sweepingTabs || (!maintenance && appSettings.sleepMinutes !== -1)) return
+  sweepingTabs = true
+  try {
+    const candidates = []
+    for (const ctx of [...contexts]) {
+      if (maintenance) await organiser.tidy(ctx).catch(error => console.error('[LEVI] tabs not tidied:', error?.message))
+      if (!ctx.profileId || !appSettings.sleepMinutes || ctx.closed) continue
+      if (maintenance) views.restPanel(ctx, sleepDelay(appSettings.sleepMinutes, 0, freemem(), totalmem()), url => keepsAwake(ctx, url))
+      for (const tab of ctx.tabs) {
+        if (isShown(ctx, tab)) tab.lastActiveAt = Date.now()
+        if (!tab.sleeping && tab.currentUrl) candidates.push({ ctx, tab })
+      }
+    }
+    const free = freemem()
+    candidates.sort((a, b) => b.tab.lastActiveAt - a.tab.lastActiveAt)
+    for (let rank = candidates.length - 1; rank >= 0; rank--) {
+      const { ctx, tab } = candidates[rank]
+      await sleepTab(ctx, tab, false, rank, free).catch(error => console.error('[LEVI] tab did not sleep:', error?.message))
+    }
+  } finally { sweepingTabs = false }
 }
 
 async function sleepTabs(ctx, tabs) {
@@ -3126,6 +3147,10 @@ app.whenReady().then(async () => {
     event.returnValue = owner && /^https?:/i.test(url) ? permissionState(owner.ctx, hostKey(url), String(name)) : 'denied'
   })
   ipcMain.on('levi:gestures', event => { event.returnValue = Boolean(appSettings.gestures) })
+  ipcMain.on('levi:edited', event => {
+    const owner = contentOwners.get(event.sender.id)
+    if (owner?.tab) owner.tab.edited = true
+  })
   ipcMain.on('levi:gesture', gesture)
   ipcMain.on('levi:protected', protectedVideo)
   ipcMain.on('levi:ads', event => { try { event.returnValue = adRules(event) } catch { event.returnValue = null } })
@@ -3139,7 +3164,8 @@ app.whenReady().then(async () => {
     void (message.preview === true ? views.openPeek(ctx, url) : views.openBeside(ctx, url, from)).catch(error => console.error('[LEVI] link did not open:', error?.message))
   })
   registerIpc()
-  setInterval(() => void sleepIdleTabs(), 30_000)
+  let sleepTick = 0
+  setInterval(() => void sleepIdleTabs(++sleepTick % 6 === 0).catch(error => console.error('[LEVI] sleep scan:', error.message)), 5000)
   const refreshLists = () => { for (const work of [refreshScamSites, refreshAdultSites, refreshAds]) void work().catch(error => console.error('[LEVI] lists:', error?.message)) }
   startUpdates()
   const lookForUpdate = () => { if (appSettings.autoUpdate && canUpdate()) void updates.look() }

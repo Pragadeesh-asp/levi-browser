@@ -166,3 +166,11 @@ test('quitting waits for saves in progress, and leftovers of cut-off saves are r
     assert.deepEqual((await readdir(directory)).sort(), ['last-session.json', 'notes.tmp'])
   } finally { await rm(directory, { recursive: true, force: true }) }
 })
+
+test('automatic sleeping protects recent tabs and respects manual timers', async () => {
+  const { sleepDelay } = await import('../electron/core.mjs')
+  assert.equal(sleepDelay(-1, 7, 10, 100), 5)
+  assert.equal(sleepDelay(-1, 8, 10, 100), 0.25)
+  assert.equal(sleepDelay(-1, 16, 50, 100), 1)
+  for (const timer of [0, 5, 15, 30, 60, 120]) assert.equal(sleepDelay(timer, 100, 1, 100), timer)
+})

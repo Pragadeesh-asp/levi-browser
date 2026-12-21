@@ -12,6 +12,17 @@ import './ads.mjs'
 import './logins.mjs'
 import './gestures.mjs'
 
+// A site can prefill controls on load. Only a real edit should prevent automatic sleep.
+// Send no field contents, and at most one signal per document.
+function edited(event) {
+  if (!event.isTrusted) return
+  window.removeEventListener('input', edited, true)
+  window.removeEventListener('change', edited, true)
+  ipcRenderer.send('levi:edited')
+}
+window.addEventListener('input', edited, true)
+window.addEventListener('change', edited, true)
+
 try {
   contextBridge.executeInMainWorld({
     func: () => {

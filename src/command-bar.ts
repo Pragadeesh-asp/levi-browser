@@ -105,8 +105,8 @@ export function installCommandBar(host: Host) {
         { group, title: 'Show memory and storage', words: 'ram usage performance task manager disk', state: onOff(showUsage), run: preference('showUsage', !showUsage, `Memory and storage: ${onOff(!showUsage).toLowerCase()}.`) },
         { group, title: 'Warn before scam sites', words: 'security phishing', state: onOff(blockScams), run: preference('blockScams', !blockScams, `Scam warnings: ${onOff(!blockScams).toLowerCase()}.`) },
         { group, title: 'Float videos when I switch tabs', words: 'picture in picture', state: onOff(floatOnSwitch), run: preference('floatOnSwitch', !floatOnSwitch, `Floating videos: ${onOff(!floatOnSwitch).toLowerCase()}.`) },
-        ...[0, 5, 15, 30, 60, 120].map(minutes => ({
-          group, title: minutes ? `Sleep tabs after ${minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : '2 hours'}` : 'Never sleep tabs', words: 'memory idle unused', state: sleepMinutes === minutes ? 'In use' : '',
+        ...[-1, 0, 5, 15, 30, 60, 120].map(minutes => ({
+          group, title: minutes === -1 ? 'Sleep tabs automatically' : minutes ? `Sleep tabs after ${minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : '2 hours'}` : 'Never sleep tabs', words: 'memory idle unused', state: sleepMinutes === minutes ? 'In use' : '',
           run: preference('sleepMinutes', minutes, minutes ? 'Sleep time changed.' : 'Tabs stay awake.'),
         })),
       )
