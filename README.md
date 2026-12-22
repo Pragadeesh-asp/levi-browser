@@ -1,13 +1,21 @@
 # LEVI Browser
 
-**[Download LEVI 0.3.3 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/SHA256SUMS.txt) · [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2)
+**[Download LEVI 0.3.4 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/SHA256SUMS.txt) · [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2)
 
 The Windows build is unsigned. Read the [installation and verification guide](docs/INSTALLATION.md) before running it.
 
-## Windows 0.3.3
+## Windows 0.3.4
+
+- Find **Space tools** at the top of the Tools menu. Nine sections stay visible while you check memory, manage snapshots or switch on Focus Mode.
+- Restore saved workspaces without creating a Chromium view for every sleeping tab. LEVI pauses decorative animations behind websites and in inactive windows.
+- Look for the lime **L** on the Windows taskbar. Packaged builds now have a separate Windows identity from development builds.
+
+In our [111-page Windows test](docs/ELECTRON-034.md), all 111 pages and 12 revisits loaded. Compared with the preceding optimized build, estimated idle CPU fell from 8.01% to 0.13% and average wake time fell from 973 to 778 ms. Median wake time and peak private memory increased. Results reflect one plugged-in laptop.
+
+## Using Spaces
 
 - Press **Ctrl+D** to save a bookmark in this Space or all existing Spaces. New Spaces can import bookmarks and saved logins from **Tools → Import from another Space**. Locked Spaces require Windows Hello.
-- Open **Tools → This Space** for Space Lock, Pulse, Focus Mode, snapshots, site grouping and QR sharing. Space Lock controls access when reopening a Space. It does not encrypt the entire profile.
+- Open **Tools → Space tools** for Space Lock, Pulse, Focus Mode, snapshots, site grouping and QR sharing. Space Lock controls access when reopening a Space. It does not encrypt the entire profile.
 - Choose **Auto** under Sleeping tabs to let older tabs sleep sooner when memory is low. Existing manual settings are preserved.
 - The launcher has smaller tiles, a square mascot, collapsible Skins and a themed site picker. Extension review flags potential compatibility issues before installing a local copy. Direct Chrome Web Store installs remain unsupported.
 
@@ -40,8 +48,8 @@ Android uses its selected system autofill provider for passwords. The Windows-on
 
 Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
-- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-Windows-x64-Setup.exe) — per-user NSIS installer.
-- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.3/LEVI-0.3.3-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
+- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
+- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
 
 For Android 8 or newer, download LEVI [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2): `LEVI-0.3.2-Android-arm64.apk` fits nearly every phone sold since 2017; choose `arm32` for older phones or `x86_64` for Chromebooks and emulators. See [the Android guide](android/README.md).
 
