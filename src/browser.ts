@@ -403,6 +403,7 @@ function updateNavigation(state: NavigationState) {
   const wasEmpty = !emptyState.hidden, hadAi = !aiHost.hidden
   aiHost.hidden = state.page !== 'ai'
   emptyState.hidden = Boolean(currentUrl) || !aiHost.hidden
+  document.documentElement.classList.toggle('reading-page', Boolean(currentUrl || pending))
   if (!aiHost.hidden && !hadAi) void aiChat.start()
   if (!emptyState.hidden && !wasEmpty) void paintNewTab()
   setLoading(state.isLoading)
@@ -497,7 +498,14 @@ function renderTabs(state: TabsState) {
   placeTabs(state)
   if (activeChanged || state.peek || pageOf(frontTab()?.currentUrl) !== findPage) closeFind()
   const scrolled = tabsElement.scrollTop, naming = document.activeElement === groupName
-  keepName = true; tabsElement.replaceChildren(); keepName = false
+  // Keep unchanged sleeping tabs connected, including their loaded favicons.
+  let position = 0
+  keepName = true
+  function place(node: HTMLElement) {
+    const current = tabsElement.children.item(position++)
+    if (!current) tabsElement.append(node)
+    else if (current !== node) tabsElement.replaceChild(node, current)
+  }
   let activeItem: HTMLDivElement | null = null, lastGroup: string | null = null
   const firstRender = renderedTabIds === null
   const known = renderedTabIds ?? new Set<string>()
@@ -507,13 +515,13 @@ function renderTabs(state: TabsState) {
   if (activeChanged && openOverlays.size) void invoke('browser_set_overlay', { profileId, open: true }).catch(() => undefined)
   for (const tab of state.tabs) {
     const group = state.groups.find(entry => entry.id === tab.group) ?? null
-    if (group && group.id !== lastGroup) tabsElement.append(groupChip(group, state.tabs.filter(entry => entry.group === group.id).length))
+    if (group && group.id !== lastGroup) place(groupChip(group, state.tabs.filter(entry => entry.group === group.id).length))
     lastGroup = group?.id ?? null
     if (group?.collapsed && !tab.shown) continue
     const key = tab.sleeping && !tab.shown ? JSON.stringify([tab, group?.colour, usage.on()]) : ''
     const cached = sleepingItems.get(tab.id)
     if (key && cached?.key === key && !cached.item.classList.contains('is-closing')) {
-      tabsElement.append(cached.item)
+      place(cached.item)
       continue
     }
     sleepingItems.delete(tab.id)
@@ -570,8 +578,10 @@ function renderTabs(state: TabsState) {
       close.before(nap)
       if (key) sleepingItems.set(tab.id, { key, item })
     }
-    tabsElement.append(item)
+    place(item)
   }
+  while (tabsElement.children.length > position) tabsElement.lastElementChild!.remove()
+  keepName = false
   tabsElement.scrollTop = scrolled
   usage.tabsPainted()
   if (naming && groupName.isConnected) groupName.focus()

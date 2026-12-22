@@ -170,6 +170,9 @@ test('quitting waits for saves in progress, and leftovers of cut-off saves are r
 test('automatic sleeping protects recent tabs and respects manual timers', async () => {
   const { sleepDelay } = await import('../electron/core.mjs')
   assert.equal(sleepDelay(-1, 7, 10, 100), 5)
+  assert.equal(sleepDelay(-1, 8, 50, 100, true) * 60, 5)
+  assert.equal(sleepDelay(0, 8, 50, 100, true), 0)
+  assert.equal(sleepDelay(15, 8, 50, 100, true), 15)
   assert.equal(sleepDelay(-1, 8, 10, 100), 0.25)
   assert.equal(sleepDelay(-1, 16, 50, 100), 1)
   for (const timer of [0, 5, 15, 30, 60, 120]) assert.equal(sleepDelay(timer, 100, 1, 100), timer)

@@ -210,3 +210,8 @@ kbd { display: inline-block; min-width: 26px; padding: 3px 7px; border: 2px soli
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0s !important; }
 }
+
+/* Stop compositing decorative layers behind websites or unfocused windows. */
+:is(.reading-page, .window-resting) .neo-backdrop *,
+:is(.reading-page, .window-resting) .glass.sheen::after,
+.window-resting .mascot * { animation-play-state: paused !important; }

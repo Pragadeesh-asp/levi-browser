@@ -3,7 +3,7 @@ const { fs, wait, record, list, ev, home, alpha, a, click, go, finish } = requir
 const urls = fs.readFileSync('scripts/desktop-bench/sites.txt', 'utf8').trim().split(/\r?\n/)
 const { execFileSync } = require('child_process')
 const BUILD = process.env.LEVI_BENCH_BUILD
-if (!['windows033', 'electron-next', 'electron-final'].includes(BUILD) || !process.env.LEVI_BENCH_DIR)
+if (!['windows033', 'electron-next', 'electron-final', 'windows034'].includes(BUILD) || !process.env.LEVI_BENCH_DIR)
   throw Error('Run via run.ps1')
 let start
 async function sample(phase) {

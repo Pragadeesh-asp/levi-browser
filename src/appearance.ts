@@ -5,6 +5,15 @@
  * `storage` event. */
 import { scenes } from './scenes'
 
+// Leave page content and functional loading indicators alone.
+function syncWindowMotion() {
+  document.documentElement.classList.toggle('window-resting', document.hidden || !document.hasFocus())
+}
+window.addEventListener('blur', syncWindowMotion)
+window.addEventListener('focus', syncWindowMotion)
+document.addEventListener('visibilitychange', syncWindowMotion)
+syncWindowMotion()
+
 export type ThemeId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
 export const themes: { id: ThemeId; name: string; detail: string }[] = [
   { id: 'b', name: 'Frosted Brutal', detail: 'Frosted panels over your Space colour' },

@@ -53,6 +53,7 @@ function finish(task) {
   return task
     .finally(async () => {
       for (let m of [alpha, home]) {
+        if (!(await list()).some(t => t.url.includes(m))) continue
         await ev(m, 'setTimeout(()=>levi.window.close(),100)')
         await wait(1000)
       }

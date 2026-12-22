@@ -1,4 +1,4 @@
-param([ValidateSet('windows033','electron-next','electron-final')]$Build, [switch]$Smoke, [switch]$Restore)
+param([ValidateSet('windows033','electron-next','electron-final', 'windows034')]$Build, [switch]$Smoke, [switch]$Restore)
 $ErrorActionPreference='Stop'
 if(!$Build -or ($Smoke -and $Restore)){throw 'Specify a build and at most one test mode'}
 if([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains 19377){

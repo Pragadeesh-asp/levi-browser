@@ -150,8 +150,10 @@ export function siteOf(raw) {
 
 /** Whether a background tab may sleep. Unsaved text and floating videos are checked in the page. */
 // Auto retains a recent working set across all windows. Fixed timers bypass this policy.
-export function sleepDelay(minutes, rank, freeBytes, totalBytes) {
+export function sleepDelay(minutes, rank, freeBytes, totalBytes, excess = false) {
   if (minutes !== -1) return minutes
+  // Outside the recent working set in a large Space, release burst tabs promptly.
+  if (excess) return 5 / 60
   const low = freeBytes < Math.min(totalBytes * 0.15, 2 * 1024 ** 3)
   if (low && rank >= 8) return 0.25
   if (rank >= 16) return 1

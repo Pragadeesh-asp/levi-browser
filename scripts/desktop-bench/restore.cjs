@@ -15,6 +15,13 @@ async function restore() {
     await wait(30)
   }
   const strip = Date.now() - start
+  async function verifyStrip(active) {
+    const actual = await ev(alpha, `Array.from(document.querySelectorAll('.tab-item'), el => ({
+      id: el.dataset.tabId, active: el.classList.contains('active')
+    }))`)
+    if (actual.length !== tabs.length || actual.some((item, n) =>
+      item.id !== tabs[n].id || item.active !== (n === active))) throw Error('Tab order or selection mismatch')
+  }
   for (let i of [0, 55, 110]) {
     const begin = i === 0 ? start : Date.now()
     if (i)
@@ -37,12 +44,14 @@ async function restore() {
       }
       await wait(50)
     }
+    const ms = Date.now() - begin
+    await verifyStrip(i)
     console.log({
       dispatch,
       strip,
       i,
       ok,
-      ms: Date.now() - begin,
+      ms,
       asleep: tabs.filter((t) => t.sleeping).length,
       targets: (await list()).length,
     })

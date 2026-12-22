@@ -354,3 +354,9 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 - Paused WebView2. Deferred sleeping and restored views, batched tab messages, reused sleeping controls and reduced background polling. Measured 111 live loads and 12 wakes on each build. See docs/ELECTRON-111.md for the tradeoffs and separate session restore check.
 - Highlighted Space tools in Tools, replaced accordions with nine selectable sections and added Pulse metric cards. Packaged smoke test verified navigation and direct import.
 - Verified the lime L on the actual Windows taskbar with a dedicated packaged shell identity and icon. Preserved the NSIS upgrade GUID. Built a local unsigned installer without replacing the existing installation. Typecheck, lint, build and 77 tests passed.
+
+## Windows Electron 0.3.4 (2026-12-22)
+
+- Paused decorative animations behind websites and in inactive windows. Reused connected sleeping tab controls, removed duplicate wake layout work and shortened automatic sleep for excess tabs in large Spaces.
+- Live 111-page stress and all 12 revisits passed. Saved-session checks validated tab order and active selection. See docs/ELECTRON-034.md for CPU, memory and latency tradeoffs.
+- Typecheck, lint, build, 77 unit tests and packaged Space tools navigation passed. Built Windows setup, upgraded locally with verified backup and confirmed installed files and logo. No publication.

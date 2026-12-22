@@ -1773,7 +1773,7 @@ function replaceTabView(ctx, tab, javascriptEnabled) {
   installPageSecurity(ctx, tab); updatePageBounds(ctx)
 }
 
-async function navigateTab(ctx, tab, rawUrl, pendingIndex = null) {
+async function navigateTab(ctx, tab, rawUrl, pendingIndex = null, activating = false) {
   if (tab.view.webContents?.isDestroyed()) throw new Error('The active tab is closed.')
   // Callers that act for a website only ever pass web addresses; files come from the person.
   const target = safeHttpUrl(rawUrl) ?? localFile(rawUrl)
@@ -1789,7 +1789,8 @@ async function navigateTab(ctx, tab, rawUrl, pendingIndex = null) {
   tab.pendingIndex = pendingIndex
   tab.pendingNavigationUrl = target; tab.plainHttp = null; tab.nothing = false
   tab.failedUrl = null; tab.loading = true; tab.error = null; tab.reader = null
-  updatePageBounds(ctx); emitTabs(ctx)
+  // activate() callers lay out the newly awakened view in the same turn.
+  if (!activating) { updatePageBounds(ctx); emitTabs(ctx) }
   if (isFileAddress(target) && !existsSync(fileURLToPath(target))) { recordNavigationFailure(ctx, tab, -6, 'ERR_FILE_NOT_FOUND', target); return target }
   try { await tab.view.webContents.loadURL(isFileAddress(target) ? files.address(target) : target); return target }
   catch (error) {
@@ -2124,7 +2125,7 @@ function activate(ctx, tab) {
     if (item.floating === 'auto') { item.floating = null; void unfloatVideo(item) }
     if (item.sleeping) {
       item.sleeping = false; item.waking = true
-      void navigateTab(ctx, item, item.currentUrl, item.index).catch(error => console.error('[LEVI] tab did not wake:', error?.message))
+      void navigateTab(ctx, item, item.currentUrl, item.index, true).catch(error => console.error('[LEVI] tab did not wake:', error?.message))
     }
   }
 }
@@ -2189,7 +2190,7 @@ function keepsAwake(ctx, url) {
 }
 
 /** Frees a background tab's page. Its address, title and history stay; waking loads it again. */
-async function sleepTab(ctx, tab, force = false, rank = 0, free = freemem()) {
+async function sleepTab(ctx, tab, force = false, rank = 0, free = freemem(), excess = false) {
   const original = tab.view
   const navigation = tab.navigationId
   if (tab.sleeping || tab.loading || !tab.currentUrl || original.webContents.isDestroyed()) return false
@@ -2197,7 +2198,7 @@ async function sleepTab(ctx, tab, force = false, rank = 0, free = freemem()) {
     active: isShown(ctx, tab), sleeping: tab.sleeping, loading: tab.loading, error: tab.error,
     url: tab.currentUrl, method: tab.method, audible: tab.view.webContents.isCurrentlyAudible(),
     usesMedia: tab.usesMedia, keepAwake: !force && keepsAwake(ctx, tab.currentUrl), lastActiveAt: tab.lastActiveAt,
-  }, { now: Date.now(), minutes: sleepDelay(appSettings.sleepMinutes, rank, free, totalmem()), force })
+  }, { now: Date.now(), minutes: sleepDelay(appSettings.sleepMinutes, rank, free, totalmem(), excess), force })
   if (!allowed() || [...activeDownloads.values()].some(item => item.ctx === ctx)) return false
   // Text typed into the page, a chosen file or a floating video would be lost.
   const states = await runInFrames(tab, `(() => {
@@ -2245,8 +2246,9 @@ async function sleepIdleTabs(maintenance) {
       ranks.set(candidate.ctx, rank + 1)
     }
     for (let rank = candidates.length - 1; rank >= 0; rank--) {
-      const { ctx, tab, over } = candidates[rank]
-      await sleepTab(ctx, tab, false, over ? Math.max(rank, 8) : rank, over ? 0 : free).catch(error => console.error('[LEVI] tab did not sleep:', error?.message))
+      const { ctx, tab, over, limit } = candidates[rank]
+      const excess = over && !limit && ctx.tabs.length >= 24
+      await sleepTab(ctx, tab, false, over ? Math.max(rank, 8) : rank, over ? 0 : free, excess).catch(error => console.error('[LEVI] tab did not sleep:', error?.message))
     }
   } finally { sweepingTabs = false }
 }
