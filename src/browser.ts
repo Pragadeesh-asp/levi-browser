@@ -483,6 +483,7 @@ bookmarkButton.addEventListener('click', async () => {
   } catch (error) { showMessage(String(error)) }
 })
 
+const sleepingItems = new Map<string, { key: string; item: HTMLDivElement }>()
 function renderTabs(state: TabsState) {
   if (state.profileId !== profileId) {
     console.warn('[LEVI_DIAG] ignored cross-profile tab state event')
@@ -501,6 +502,7 @@ function renderTabs(state: TabsState) {
   const firstRender = renderedTabIds === null
   const known = renderedTabIds ?? new Set<string>()
   renderedTabIds = new Set(state.tabs.map(tab => tab.id))
+  for (const id of sleepingItems.keys()) if (!renderedTabIds.has(id)) sleepingItems.delete(id)
   // Switching tabs shows that tab's page again; keep it hidden while a panel is open.
   if (activeChanged && openOverlays.size) void invoke('browser_set_overlay', { profileId, open: true }).catch(() => undefined)
   for (const tab of state.tabs) {
@@ -508,6 +510,13 @@ function renderTabs(state: TabsState) {
     if (group && group.id !== lastGroup) tabsElement.append(groupChip(group, state.tabs.filter(entry => entry.group === group.id).length))
     lastGroup = group?.id ?? null
     if (group?.collapsed && !tab.shown) continue
+    const key = tab.sleeping && !tab.shown ? JSON.stringify([tab, group?.colour, usage.on()]) : ''
+    const cached = sleepingItems.get(tab.id)
+    if (key && cached?.key === key && !cached.item.classList.contains('is-closing')) {
+      tabsElement.append(cached.item)
+      continue
+    }
+    sleepingItems.delete(tab.id)
     const item = document.createElement('div')
     const loading = tab.loading || tab.lifecycle === 'creating'
     item.className = `tab-item${tab.id === state.activeTabId ? ' active' : ''}${loading ? ' is-loading' : ''}${tab.sleeping ? ' is-sleeping' : ''}${tab.side ? ` side-${tab.side}` : ''}${tab.shown && tab.id !== state.activeTabId ? ' is-beside' : ''}${tab.pinned ? ' is-pinned' : ''}${group ? ' in-group' : ''}${!firstRender && !known.has(tab.id) ? ' tab-enter' : ''}`
@@ -559,6 +568,7 @@ function renderTabs(state: TabsState) {
       nap.className = 'tab-nap'; nap.textContent = 'zz'
       nap.setAttribute('role', 'img'); nap.setAttribute('aria-label', 'Sleeping')
       close.before(nap)
+      if (key) sleepingItems.set(tab.id, { key, item })
     }
     tabsElement.append(item)
   }

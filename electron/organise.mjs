@@ -18,7 +18,7 @@ const siteName = url => { const host = cleanHost(url), name = getDomainWithoutSu
 export const tidyChoices = [0, 12, 24, 72, 168]
 
 export function createOrganiser(host) {
-  const { activate, closeTab, contexts, createTab, dataRoot, emitTabs, install, keepsAwake, makeTab, openProfile, profiles, sendEvent, settings, sleepTab, tabAddress, tidyFile, updatePageBounds, websiteAddress } = host
+  const { activate, closeTab, contexts, createTab, dataRoot, emitTabs, keepsAwake, makeSleepingTab, openProfile, profiles, sendEvent, settings, sleepTab, tabAddress, tidyFile, updatePageBounds, websiteAddress } = host
   const rulesFile = join(dataRoot, 'site-spaces.json')
   let rules = []
   let pending = []
@@ -105,7 +105,7 @@ export function createOrganiser(host) {
     const now = Date.now(), hours = settings().tidyHours
     const front = ctx.tabs.find(tab => tab.id === ctx.activeTabId), empty = front && !tabAddress(front) && !front.loading && !front.page && !front.pair ? front : null
     const tabs = rows.map(row => {
-      const tab = makeTab(ctx, row.url)
+      const tab = makeSleepingTab(ctx, row.url)
       Object.assign(tab, { currentUrl: row.url, title: String(row.title ?? '').slice(0, 300) || null, entries: [row.url], index: 0, sleeping: true, pinned: row.pinned === true })
       // Tabs keep their age over a restart, with an hour to look through them before old ones tidy away.
       if (Number(row.at) > 0 && row.at < now) tab.lastActiveAt = hours ? Math.max(row.at, now - hours * 3_600_000 + 3_600_000) : row.at
@@ -113,7 +113,7 @@ export function createOrganiser(host) {
         if (!made.has(row.group.id)) { const group = addGroup(ctx, row.group.name ?? 'Group', row.group.auto === true, row.group.colour); group.collapsed = row.group.collapsed === true; made.set(row.group.id, group.id) }
         tab.group = made.get(row.group.id)
       }
-      install(ctx, tab); ctx.tabs.push(tab)
+      ctx.tabs.push(tab)
       return tab
     })
     activate(ctx, tabs[0]); updatePageBounds(ctx); emitTabs(ctx)

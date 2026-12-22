@@ -1,12 +1,12 @@
 // How much memory and storage each tab and each Space takes: the figures in the tab bar, the card
 // under a tab the mouse rests on, and the lines on the Spaces page. Nothing is measured while the
 // setting is off.
-import { WebContentsView } from 'electron'
+import { powerMonitor, WebContentsView } from 'electron'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { memoryOf, processMemory } from './usage-sums.mjs'
 
-const every = 3000, cardWidth = 324, fade = 170, storageAge = 120_000
+const every = 5000, cardWidth = 324, fade = 170, storageAge = 120_000
 const alive = wc => Boolean(wc && !wc.isDestroyed())
 
 /** host: { preloadPath, pageUrlFor, chromeContexts, contexts, enabled, metrics, foldersOf, allPages, isShown, sendEvent } */
@@ -88,8 +88,15 @@ export function createUsage(host) {
   }
   /** Starts or stops measuring, whenever the setting changes. */
   function settle() {
-    clearInterval(timer); timer = null
-    if (host.enabled()) { timer = setInterval(tick, every); tick(); return }
+    clearTimeout(timer); timer = null
+    if (host.enabled()) {
+      const poll = () => {
+        tick()
+        timer = setTimeout(poll, powerMonitor.isOnBatteryPower() ? every * 3 : every)
+      }
+      poll()
+      return
+    }
     for (const ctx of host.contexts) { drop(ctx); host.sendEvent(ctx, 'browser:usage', { on: false }) }
   }
 
@@ -192,5 +199,5 @@ export function createUsage(host) {
     }
     return null
   }
-  return { command, measure, settle, hide, dispose: drop, stop: () => clearInterval(timer) }
+  return { command, measure, settle, hide, dispose: drop, stop: () => clearTimeout(timer) }
 }

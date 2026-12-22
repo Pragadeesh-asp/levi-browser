@@ -97,3 +97,28 @@
 .space-tools label { display: block; padding: 4px; }
 .space-tools input:not([type=checkbox]) { width: 100%; padding: 8px; border: var(--line) solid var(--edge); border-radius: 10px; background: var(--solid); color: var(--ink); }
 .space-tools canvas { max-width: 100%; height: auto !important; }
+.tools-menu #space-settings { background: var(--space-fill); color: #121212; border-color: var(--edge); box-shadow: 3px 3px var(--shadow-c); margin-bottom: 6px; padding: 10px; }
+.tools-menu #space-settings small { color: inherit; white-space: normal; }
+.space-tools { width: min(800px, 94vw); max-height: 91vh; }
+.space-tools header { padding-block: 12px; border-bottom: var(--line) solid var(--edge); }
+.space-workbench { display: grid; grid-template-columns: 195px minmax(0,1fr); gap: 18px; margin-top: 16px; }
+.space-workbench nav { display: grid; align-content: start; gap: 5px; }
+.space-workbench nav button { display: flex; align-items: center; gap: 9px; min-height: 39px; background: transparent; color: inherit; border: 2px solid transparent; padding: 6px 9px; border-radius: 11px; text-align: left; font: 750 14px/1.15 var(--font-body); }
+.space-workbench nav button:hover, .space-workbench nav button:focus-visible { border-color: var(--edge); }
+.space-workbench nav button[aria-pressed=true] { border-color: var(--edge); box-shadow: 2px 2px var(--shadow-c); }
+.space-workbench > div { max-height: min(54vh, 420px); overflow: auto; padding: 18px; border: var(--line) solid var(--edge); border-radius: 16px; background: color-mix(in srgb,var(--space-fill) 17%,var(--solid)); }
+.space-workbench details { border: none; padding: 0; }
+.space-workbench h2 { font: 800 22px/1.2 var(--font-display); margin: 0 0 9px; }
+.space-workbench p { margin: 8px 0 14px; }
+.space-workbench details > div > p { padding-block: 6px; border-bottom: 1px dashed var(--muted); margin: 0; }
+@media(max-width: 640px), (max-height: 560px) {
+  .space-workbench { grid-template-columns: 1fr; gap: 10px; }
+  .space-workbench nav { grid-template-columns: repeat(auto-fit,minmax(136px,1fr)); }
+  .space-workbench nav button { font-size: 12px; min-height: 32px; padding: 4px; }
+  .space-workbench > div { max-height: none; }
+}
+.pulse-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 14px 0 18px; }
+.pulse-grid > div { background: var(--solid); border: var(--line) solid var(--edge); border-radius: 12px; box-shadow: 2px 2px var(--shadow-c); padding: 10px; }
+.pulse-grid dt { color: var(--muted); font-weight: 700; font-size: 12px; }
+.pulse-grid dd { font: 800 17px/1.25 var(--font-display); margin: 4px 0 0; }
+.space-workbench h4 { margin: 16px 0 4px; }

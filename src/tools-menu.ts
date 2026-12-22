@@ -38,7 +38,7 @@ const gestures: [string, string][] = [['←', 'Back'], ['→', 'Forward'], ['↑
 export function installToolsMenu({ root, profileId, privateMode, setOverlay, closePanels, find, importBookmarks, openExtensions, usageOn, showMessage }: Host) {
   const menuGroups = groups.map(([title, entries]) => [title, [...entries]] as [string, Entry[]])
   if (!privateMode) menuGroups[0][1].unshift(
-    ['space-settings', 'This Space', 'Lock, Pulse, Focus Mode, snapshots and more'],
+    ['space-settings', 'Space tools', 'Pulse, Focus, Lock, Snapshots, Tab Islands, QR & transfer'],
     ['space-import', 'Import from another Space', 'Copy bookmarks or saved logins'],
   )
   if (!privateMode) menuGroups[0][1].push(['extensions-button', 'Extensions', 'Add compatible extensions to this Space'])

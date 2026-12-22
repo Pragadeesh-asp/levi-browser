@@ -59,6 +59,8 @@
     ],
     "artifactName": "LEVI-${version}-${os}-${arch}.${ext}",
     "win": {
+      "appId": "com.levi.browser.desktop",
+      "extraResources": [{ "from": "build/icons/icon.ico", "to": "levi.ico" }],
       "target": [
         "nsis",
         "zip"
@@ -67,6 +69,7 @@
       "signExecutable": false
     },
     "nsis": {
+      "guid": "0bd950de-5102-5c86-ac69-7139be7b2f12",
       "oneClick": false,
       "perMachine": false,
       "selectPerMachineByDefault": false,

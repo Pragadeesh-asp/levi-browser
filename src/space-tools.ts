@@ -1,3 +1,4 @@
+import { icon } from './icons'
 import { invoke } from './runtime'
 import type { BrowserProfile } from './profile-management'
 import { plainError } from './address-dialog'
@@ -26,7 +27,7 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
     return el
   }
   const top = add(dialog, 'header')
-  add(top, 'strong', profile.name)
+  add(top, 'strong', 'Space tools · ' + profile.name)
   const message = add(dialog, 'output')
   let busy = false
   function button(parent: HTMLElement, text: string, run: () => unknown) {
@@ -42,22 +43,47 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
     return el
   }
   button(top, 'Close', () => dialog.close())
-  function section(title: string, hint: string) {
-    const box = add(dialog, 'details')
-    add(box, 'summary', title)
+  const layout = add(dialog, 'div')
+  layout.className = 'space-workbench'
+  const nav = add(layout, 'nav')
+  nav.setAttribute('aria-label', 'Space tools')
+  const panels = add(layout, 'div')
+  const entries = new Map<HTMLDetailsElement, HTMLButtonElement>()
+  function select(box: HTMLDetailsElement) {
+    for (const [panel, control] of entries) {
+      panel.hidden = panel !== box
+      panel.open = panel === box
+      control.setAttribute('aria-pressed', String(panel === box))
+    }
+    panels.scrollTop = 0
+    message.textContent = ''
+  }
+  function section(title: string, hint: string, symbol: Parameters<typeof icon>[0], label = title) {
+    const box = add(panels, 'details')
+    box.id = 'space-section-' + entries.size
+    box.hidden = true
+    const control = add(nav, 'button')
+    control.innerHTML = icon(symbol)
+    control.append(label)
+    control.setAttribute('aria-controls', box.id)
+    control.setAttribute('aria-pressed', 'false')
+    control.onclick = () => select(box)
+    entries.set(box, control)
+    add(box, 'summary', title).hidden = true
+    add(box, 'h2', title)
     add(box, 'p', hint)
     return box
   }
   dialog.onclose = () => { dialog.remove(); done() }
   dialog.showModal()
-  const lock = section('Space Lock', 'Require Windows Hello when reopening this Space. This is an access prompt, not disk encryption. Close open windows to lock.')
+  const lock = section('Space Lock', 'Require Windows Hello when reopening this Space. This is an access prompt, not disk encryption. Close open windows to lock.', 'key')
   const lockButton = button(lock, profile.locked ? 'Disable Space Lock' : 'Enable Space Lock', async () => {
     profile.locked = await call<boolean>('lock')
     lockButton.textContent = profile.locked ? 'Disable Space Lock' : 'Enable Space Lock'
     message.textContent = profile.locked ? 'Windows Hello enabled' : 'Space Lock disabled'
   })
-  const imports = section('Import from another Space', 'Choose a source. Existing bookmarks and logins stay unchanged. Locked Spaces require Windows Hello. Passwords also require fresh verification.')
-  imports.open = importing
+  const imports = section('Import from another Space', 'Choose a source. Existing bookmarks and logins stay unchanged. Locked Spaces require Windows Hello. Passwords also require fresh verification.', 'download', 'Import data')
+  select(importing ? imports : lock)
   const sources = profiles.filter(p => p.id !== profile.id)
   if (!sources.length) add(imports, 'p', 'Create a second Space to use this option.')
   for (const source of sources) {
@@ -73,9 +99,19 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
   async function load() {
     const data = await call<Data>('list')
     if (!dialog.open) return
-    const pulse = section('LEVI Pulse & Privacy', 'Space memory estimates and browser-wide CPU. Privacy counts cover the recent request log.')
-    const stats = add(pulse, 'p')
+    const pulse = section('LEVI Pulse & Privacy', 'Space memory estimates and browser-wide CPU. Privacy counts cover the recent request log.', 'meter', 'Pulse & Privacy')
+    if (!importing && lock.open && document.activeElement === top.querySelector('button')) select(pulse)
+    const stats = add(pulse, 'dl')
+    stats.className = 'pulse-grid'
+    function metric(label: string) {
+      const card = add(stats, 'div')
+      add(card, 'dt', label)
+      return add(card, 'dd', '…')
+    }
+    const memory = metric('Space memory'), cpu = metric('Browser CPU')
+    const power = metric('Battery'), privacy = metric('Blocked requests')
     const advice = add(pulse, 'strong')
+    add(pulse, 'h4', 'Tabs and permissions')
     const rows = add(pulse, 'div')
     let timer = 0
     async function refresh() {
@@ -84,7 +120,10 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
         if (!document.hidden) {
           const p = await call<Pulse>('pulse')
           const battery = await (navigator as Navigator & { getBattery?: () => Promise<{level:number, charging:boolean}> }).getBattery?.()
-          stats.textContent = [sizeText(p.memory), p.cpu.toFixed(1) + '% CPU', battery && Math.round(battery.level * 100) + '% battery' + (battery.charging ? ' · charging' : ''), p.blocked + ' blocked · ' + p.trackers + ' trackers'].filter(Boolean).join('  /  ')
+          memory.textContent = sizeText(p.memory)
+          cpu.textContent = p.cpu.toFixed(1) + '%'
+          power.textContent = battery ? Math.round(battery.level * 100) + '%' + (battery.charging ? ' · charging' : '') : 'Unavailable'
+          privacy.textContent = p.blocked + ' · ' + p.trackers + ' trackers'
           advice.textContent = p.tabs.length > 8 ? 'Floe suggests setting a tab limit or saving a snapshot.' : 'Floe suggests grouping related tabs with Tab Islands.'
           rows.replaceChildren()
           for (const t of p.tabs.sort((a,b) => b.bytes - a.bytes)) add(rows, 'p', (t.sleeping ? 'Sleeping' : sizeText(t.bytes)) + ' · ' + t.title)
@@ -94,7 +133,7 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
       } catch (error) { message.textContent = plainError(error) }
     }
     pulse.ontoggle = () => { clearTimeout(timer); if (pulse.open) void refresh() }
-    const limit = section('Active tab limit', 'With automatic sleeping, older tabs above this target can sleep after 15 seconds. Active work stays awake.')
+    const limit = section('Active tab limit', 'With automatic sleeping, older tabs above this target can sleep after 15 seconds. Active work stays awake.', 'tabs')
     for (const n of [0, 4, 8, 16]) {
       const option = button(limit, n ? String(n) : 'Default', async () => {
         await call('limit', { limit: n })
@@ -102,7 +141,7 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
       })
       option.setAttribute('aria-pressed', String(n === data.limit))
     }
-    const focus = section('Focus Mode', 'Block new visits to these sites in this window for 25 minutes. Separate domains with commas.')
+    const focus = section('Focus Mode', 'Block new visits to these sites in this window for 25 minutes. Separate domains with commas.', 'leaf')
     const input = add(focus, 'input')
     input.placeholder = 'example.com, example.org'
     input.setAttribute('aria-label', 'Sites to block')
@@ -113,7 +152,7 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
       message.textContent = 'Focus Mode started'
     })
     button(focus, 'Stop', async () => { await call('focus', { hosts: '' }); input.value = ''; message.textContent = 'Focus Mode off' })
-    const snapshots = section('Space Snapshots', 'Keep ten local backups of up to 500 web tabs, groups and bookmarks. Restore adds tabs and merges bookmarks. Sign-ins and page contents are excluded.')
+    const snapshots = section('Space Snapshots', 'Keep ten local backups of up to 500 web tabs, groups and bookmarks. Restore adds tabs and merges bookmarks. Sign-ins and page contents are excluded.', 'camera')
     button(snapshots, 'Save snapshot', async () => { await call('snapshot'); await showSaved(); message.textContent = 'Snapshot saved' })
     add(snapshots, 'p', 'Export writes unencrypted URLs and bookmarks to a new file. Import creates a snapshot of links without groups. Only restore trusted files.')
     button(snapshots, 'Export links', async () => { if (await call<boolean>('export')) message.textContent = 'Backup saved' })
@@ -124,9 +163,9 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
       for (const s of (await call<Data>('list')).saved) button(saved, 'Restore · ' + new Date(s.at).toLocaleString() + ' · ' + s.count + ' tabs', async () => { await call('restore', { at: s.at }); message.textContent = 'Restored into this Space' })
     }
     snapshots.ontoggle = () => { if (snapshots.open) void showSaved().catch(e => { message.textContent = plainError(e) }) }
-    const islands = section('Tab Islands', 'Group loose tabs from the same site.')
+    const islands = section('Tab Islands', 'Group loose tabs from the same site.', 'split')
     button(islands, 'Group by site', async () => { await call('islands'); message.textContent = 'Checked open tabs' })
-    const connect = section('LEVI Connect', 'Scan with your phone camera to open a link. Anyone who sees the code can read the URL. Avoid private links.')
+    const connect = section('LEVI Connect', 'Scan with your phone camera to open a link. Anyone who sees the code can read the URL. Avoid private links.', 'send')
     const qr = add(connect, 'canvas')
     qr.hidden = true
     for (const t of data.tabs) button(connect, t.url, async () => {
@@ -135,7 +174,7 @@ export function spaceTools(profile: BrowserProfile & { locked?: boolean }, profi
       qr.hidden = false
       qr.scrollIntoView({ block: 'nearest' })
     })
-    const copy = section('Space Transfer', 'Copy to a closed Space. Tabs arrive as a snapshot. Site rules include permission grants. Existing destination rules win. Originals stay here.')
+    const copy = section('Space Transfer', 'Copy to a closed Space. Tabs arrive as a snapshot. Site rules include permission grants. Existing destination rules win. Originals stay here.', 'forward')
     const selected = { tabs: new Set<string>(), bookmarks: new Set<string>(), sites: new Set<string>() }
     for (const key of ['tabs','bookmarks','sites'] as const) {
       add(copy, 'h4', key)

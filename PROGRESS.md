@@ -348,3 +348,9 @@ Moved Space controls out of the launcher and into the browser Tools menu. Added 
 ## Windows 0.3.3
 
 Prepared the Windows-only release from 086ca01 with direct Setup and portable links, updater metadata and checksums. The packaged build displayed 0.3.3 and loaded SQLite over HTTPS. The shared bookmark option worked in an isolated QA profile. Lint, production build and 77 unit tests passed. Android remains on its separate 0.3.2 release.
+
+## Windows Electron optimization and Space tools (2026-12-22)
+
+- Paused WebView2. Deferred sleeping and restored views, batched tab messages, reused sleeping controls and reduced background polling. Measured 111 live loads and 12 wakes on each build. See docs/ELECTRON-111.md for the tradeoffs and separate session restore check.
+- Highlighted Space tools in Tools, replaced accordions with nine selectable sections and added Pulse metric cards. Packaged smoke test verified navigation and direct import.
+- Verified the lime L on the actual Windows taskbar with a dedicated packaged shell identity and icon. Preserved the NSIS upgrade GUID. Built a local unsigned installer without replacing the existing installation. Typecheck, lint, build and 77 tests passed.

@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, WebContentsView, clipboard, ipcMain, protocol, screen, session, dialog, shell, Menu, utilityProcess,
+  app, nativeImage, powerMonitor, BrowserWindow, WebContentsView, clipboard, ipcMain, protocol, screen, session, dialog, shell, Menu, utilityProcess,
 } from 'electron'
 import { FiltersEngine, Request as AdRequest } from '@ghostery/adblocker'
 import { freemem, totalmem } from 'node:os'
@@ -625,6 +625,14 @@ function tabsState(ctx) {
 function emitTabs(ctx) {
   if (ctx.closed) return
   organiser.settle(ctx); keepSession(ctx)
+  if (ctx.tabsPending) return
+  ctx.tabsPending = setTimeout(() => {
+    ctx.tabsPending = null
+    if (!ctx.closed) flushTabs(ctx)
+  }, 16)
+}
+
+function flushTabs(ctx) {
   sendEvent(ctx, 'browser:tabs-state', tabsState(ctx))
   sendEvent(ctx, 'browser:navigation-state', { profileId: ctx.profileId, state: navState(activeTab(ctx)) })
   const panel = views.panelState(ctx), key = JSON.stringify(panel, (name, value) => name === 'icon' ? value?.length : value)
@@ -650,6 +658,7 @@ function updatePageBounds(ctx) {
   const layout = areaOf(ctx), peek = ctx.peek ? peekLayout(layout.area) : null, front = shownTabs(ctx), side = views.panelPage(ctx)
   ctx.onScreen = []
   for (const tab of allPages(ctx)) {
+    if (!tab.view.webContents) continue
     const at = front.indexOf(tab)
     const place = tab === ctx.peek ? { key: 'peek', rect: peek.page } : tab === side ? { key: 'panel', rect: layout.panel.page } : at >= 0 ? { key: `page-${at}`, rect: layout.pages[at] } : null
     const full = ctx.fullscreenTab === tab
@@ -1160,11 +1169,15 @@ function keepPlace(win, profileId, now) {
   placeTimer = setTimeout(() => void saveSettings().catch(error => console.error('[LEVI] window place not saved:', error?.message)), now ? 0 : 800)
 }
 
+// Use a dedicated Windows shell identity for packaged builds. Keep the original
+// NSIS product GUID for upgrades and keep electron.exe out of this taskbar group.
+const shellId = app.isPackaged ? 'com.levi.browser.desktop' : 'com.levi.browser.dev'
 function createWindow(profileId = null, privateMode = false, privacyState = null, picker = false) {
   const profile = profileId ? profileById(profileId) : null
   const id = randomUUID()
+  const icon = nativeImage.createFromPath(join(app.getAppPath(), 'build', 'icons', '256x256.png'))
   const win = new BrowserWindow({
-    icon: join(app.getAppPath(), 'build', 'icons', '256x256.png'),
+    icon,
     ...(picker ? { width: 560, height: 560, minWidth: 420, minHeight: 360, maximizable: false, center: true } : { ...windowPlace(profileId, privateMode), minWidth: 780, minHeight: 560 }),
     show: false, frame: false, thickFrame: true, resizable: true,
     backgroundColor: '#101318', autoHideMenuBar: true,
@@ -1174,6 +1187,13 @@ function createWindow(profileId = null, privateMode = false, privacyState = null
       webSecurity: true, allowRunningInsecureContent: false, webviewTag: false,
     },
   })
+  if (process.platform === 'win32') {
+    if (app.isPackaged) win.setAppDetails({
+      appId: shellId, appIconPath: join(process.resourcesPath, 'levi.ico'), appIconIndex: 0,
+      relaunchCommand: '"' + process.execPath + '"', relaunchDisplayName: 'LEVI Browser',
+    })
+    if (!icon.isEmpty()) win.setIcon(icon)
+  }
   const ctx = {
     id, win, chromeId: win.webContents.id, profileId, private: privateMode,
     partition: privateMode ? `levi-private-${id}` : `persist:levi-space-${profileId ?? 'launcher'}`,
@@ -1647,13 +1667,19 @@ async function loadFavicon(ctx, tab, icons) {
 }
 
 /** A page record with its own native view. It shows once it is in ctx.tabs, the side panel or a preview. */
-function makeTab(ctx, initialUrl = null, adoptedView = null) {
+function makeTab(ctx, initialUrl = null, adoptedView = null, deferred = false) {
   const id = randomUUID()
   const tab = {
     id, title: null, currentUrl: null, entries: [], index: null, loading: false, error: null,
     failedUrl: null, pendingTarget: null, pendingIndex: null, pendingNavigationUrl: null,
     pendingHistorySnapshot: null, downloadStartedNavigationId: null, downloadStartedUrl: null,
     navigationId: 0, view: null, lastGestureAt: 0, lastActiveAt: Date.now(), method: 'GET', javascriptEnabled: effectiveJavascript(ctx, initialUrl),
+  }
+  // Session restores need only history until activation. navigateTab installs
+  // the same isolated view and security handlers as a sleeping tab on wake.
+  if (deferred) {
+    tab.view = { webContents: null }
+    return tab
   }
   tab.view = adoptedView ?? new WebContentsView({ webPreferences: {
     session: ctx.session, contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -1724,12 +1750,19 @@ function updateNavigation(ctx, tab, rawUrl, inPage) {
   updatePageBounds(ctx); emitTabs(ctx)
 }
 
-async function replaceTabView(ctx, tab, javascriptEnabled) {
+function releaseTabView(ctx, tab) {
+  if (!tab.view.webContents) return
   const old = tab.view
   tab.engine = tab.stepping = null
   contentOwners.delete(tab.wcId)
   try { ctx.win.contentView.removeChildView(old) } catch { /* It may already be detached. */ }
   try { old.webContents.close() } catch { /* Already disposed. */ }
+  tab.view = { webContents: null }
+  tab.wcId = null
+}
+
+function replaceTabView(ctx, tab, javascriptEnabled) {
+  releaseTabView(ctx, tab)
   tab.javascriptEnabled = javascriptEnabled; tab.quiet = false
   tab.view = new WebContentsView({ webPreferences: {
     session: ctx.session, contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -1741,12 +1774,12 @@ async function replaceTabView(ctx, tab, javascriptEnabled) {
 }
 
 async function navigateTab(ctx, tab, rawUrl, pendingIndex = null) {
-  if (tab.view.webContents.isDestroyed()) throw new Error('The active tab is closed.')
+  if (tab.view.webContents?.isDestroyed()) throw new Error('The active tab is closed.')
   // Callers that act for a website only ever pass web addresses; files come from the person.
   const target = safeHttpUrl(rawUrl) ?? localFile(rawUrl)
   if (!target) throw new Error('LEVI can’t open this address.')
   const javascriptEnabled = effectiveJavascript(ctx, target)
-  if (tab.javascriptEnabled !== javascriptEnabled) await replaceTabView(ctx, tab, javascriptEnabled)
+  if (!tab.view.webContents || tab.javascriptEnabled !== javascriptEnabled) replaceTabView(ctx, tab, javascriptEnabled)
   // A page that moves on behind a preview comes to the front again.
   if (ctx.peek && ctx.peek !== tab && isShown(ctx, tab)) views.closePeek(ctx, false)
   const navigationId = ++tab.navigationId
@@ -2180,7 +2213,7 @@ async function sleepTab(ctx, tab, force = false, rank = 0, free = freemem()) {
       [...activeDownloads.values()].some(item => item.ctx === ctx)) return false
   const main = states.find(([item]) => item === tab.view.webContents.mainFrame)?.[1]
   tab.scroll = main ? { x: main.x, y: main.y } : null
-  await replaceTabView(ctx, tab, tab.javascriptEnabled)
+  releaseTabView(ctx, tab)
   Object.assign(tab, { sleeping: true, opened: false, video: false, floating: null, typed: false, readable: false, reader: null })
   emitTabs(ctx)
   return true
@@ -2202,11 +2235,13 @@ async function sleepIdleTabs(maintenance) {
       }
     }
     const free = freemem()
+    const battery = powerMonitor.isOnBatteryPower()
     candidates.sort((a, b) => b.tab.lastActiveAt - a.tab.lastActiveAt)
     for (const candidate of candidates) {
       const rank = ranks.get(candidate.ctx) ?? 0
       candidate.limit = profileById(candidate.ctx.profileId)?.tabLimit
-      candidate.over = candidate.limit && rank >= candidate.limit
+      const target = candidate.limit || (battery ? 4 : candidate.ctx.tabs.length >= 24 ? 6 : 0)
+      candidate.over = target && rank >= target
       ranks.set(candidate.ctx, rank + 1)
     }
     for (let rank = candidates.length - 1; rank >= 0; rank--) {
@@ -2285,7 +2320,7 @@ async function clearSite(ctx, host) {
     .flatMap(item => allPages(item).map(tab => ({ item, tab, url: tabAddress(tab) })))
     .filter(row => row.url && siteOf(row.url) === site)
   for (const { item, tab } of open) {
-    await replaceTabView(item, tab, tab.javascriptEnabled)
+    if (!tab.sleeping) replaceTabView(item, tab, tab.javascriptEnabled)
     Object.assign(tab, { scroll: null, typed: false, video: false, floating: null, loading: false })
   }
   try { await eraseSite(ctx, site, open.map(row => row.url)) }
@@ -3299,7 +3334,7 @@ function useEngineNetwork() {
 app.whenReady().then(async () => {
   useEngineNetwork()
   if (!instanceLock) return
-  app.setAppUserModelId('com.levi.browser')
+  app.setAppUserModelId(shellId)
   Menu.setApplicationMenu(null)
   await mkdir(dataRoot, { recursive: true })
   await initializeProfiles()
@@ -3316,7 +3351,7 @@ app.whenReady().then(async () => {
   })
   organiser = createOrganiser({
     activate, announceLaunch: id => { const ctx = regularWindows.get(id); if (ctx) sendEvent(ctx, 'browser:open-request', { profileId: id }) }, broadcast, closeTab, contexts, createTab, dataRoot, emitTabs,
-    install: installPageSecurity, keepsAwake, makeTab, openPicker: () => createWindow(null, false, null, true), openProfile, profiles: () => profiles,
+    keepsAwake, makeSleepingTab: (ctx, url) => makeTab(ctx, url, null, true), openPicker: () => createWindow(null, false, null, true), openProfile, profiles: () => profiles,
     queueLaunch: (key, url) => launchQueue.set(key, [...(launchQueue.get(key) ?? []), url]), saveSettings, sendEvent, settings: () => appSettings, sleepTab, tabAddress, tidyFile, updatePageBounds, websiteAddress,
   })
   calm = createCalm({
