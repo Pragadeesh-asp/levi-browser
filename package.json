@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@ghostery/adblocker": "^2.20.3",
-    "tldts": "^7.6.6"
+    "tldts": "^7.6.9"
   },
   "devDependencies": {
     "@duckduckgo/autoconsent": "^18.23.0",
