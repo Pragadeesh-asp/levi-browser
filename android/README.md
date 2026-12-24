@@ -2,11 +2,21 @@
 
 A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are shown by [GeckoView](https://mozilla.github.io/geckoview/), the engine of Firefox, which comes with the app. It needs Android 8 or newer and works without any other LEVI app.
 
-## Local Android 0.3.4 build
+## Local Android 0.3.5 build
+
+On phones the bottom bar contains back, forward, new tab, the tab count and Tools. Tap the count to search open tabs by title or website. The Space badge, address, reload, bookmark star, memory and AI stay above the page.
+
+Space Lock can ask for the Android device credential again when switching into a selected Space or copying links through Space Transfer. This enables the app lock as well. Everyone who knows the device credential can unlock it. It does not encrypt a Space with a separate password. When deleting a Space you can copy regular web tabs and bookmarks to another Space before confirming deletion.
 
 Choose a Space or expand Skins on the launch screen. Assign a website to a Space under Sites and their Spaces. Inside a Space, open Tools and choose Space tools for snapshots, imports, Focus Mode, LEVI Pulse, tab limits, Tab Islands and QR sharing. Tap the star to bookmark a page in one Space or all current Spaces.
 
 Snapshots save up to 500 regular web tabs and the Space's bookmarks. The ten most recent snapshots stay on the device. Restoring merges missing links without replacing current tabs. Passwords, cookies and live page state stay outside snapshots. The Android device lock protects the app as a whole. CPU shows the app process only.
+
+### Repeating the phone stress trial
+
+Install the x86_64 debug APK on a disposable Android test emulator with internet access. With adb on the path, run `./android/selftest/stress111.ps1 -Serial emulator-5572` from PowerShell, substituting your emulator serial. The script restarts the debug app and creates a new test Space. It uses the Windows benchmark list and visits every eighth page again for twelve revisits. The test probe and runner are debug-only.
+
+Each output row contains the zero-based step, source index, verification result, elapsed milliseconds, count of live sessions in that Space, HTTP status and visible text length. A zero status means no usable measurement. The test checks for the expected URL, complete document, successful status, at least 500 visible text characters and no common error title. It does not certify video playback or signed-in websites.
 
 ## Install the public release
 

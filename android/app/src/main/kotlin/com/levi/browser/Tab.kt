@@ -14,6 +14,7 @@ import org.mozilla.geckoview.WebExtension
 class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSession.ContentDelegate, GeckoSession.NavigationDelegate, GeckoSession.ProgressDelegate, MediaSession.Delegate, org.mozilla.geckoview.ContentBlocking.Delegate {
     var blocked = 0
         private set
+    internal var trialData: org.json.JSONObject? = null
     override fun onContentBlocked(session: GeckoSession, event: org.mozilla.geckoview.ContentBlocking.BlockEvent) {
         if (session === this.session) blocked++
     }

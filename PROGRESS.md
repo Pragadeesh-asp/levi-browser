@@ -365,3 +365,9 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 - Added the Space launcher with Floe artwork, skin picker, site assignments, compact toolbar, bookmark scope and Space tools. Added local snapshots, imports, QR sharing, host grouping, Pulse and resource limits.
 - Gradle debug and release builds, release lint and 11 JVM tests passed. Verified version and signing on all three APKs. Android 14 x86_64 release loaded example.org, restored the closed page from a snapshot and reopened with the active tab after restart.
 - One debug startup input timeout while packaging. No ANR observed on two signed cold launches (4741 ms and 2892 ms). Physical phones, device credentials and long sessions still need verification. Android uses app-wide locking and system password management. No publication.
+
+## Android 0.3.5 phone layout and live trial
+- Moved navigation and tab count to the phone dock, added searchable tab cards and synchronized the Space palette with Windows. Fixed the native reader channel. Added selected Space credential checks and a copy-before-delete flow.
+- Android 14 debug trial passed 111/111 page checks and 12/12 revisits in 591.88 seconds. Median times were 4434 ms and 3112 ms. Up to three live sessions were observed in the test Space. An earlier emulator run was interrupted.
+- Large-grid input timed out after the trial. Bounded rendering to five rows and delayed filtering. Reinstalled over the 111 saved tabs, tested SQLite search, pagination, close and wake without another app timeout. The full workload preceded this UI change.
+- All 11 JVM tests, release lint, builds and three APK signing checks passed. Signed x86_64 upgraded over 0.3.4 and reopened example.org. Real ARM hardware, protected credentials and long-duration stability remain unverified. No Windows edits or publication.

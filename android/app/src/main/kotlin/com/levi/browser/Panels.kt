@@ -145,7 +145,9 @@ class Panels(private val at: MainActivity) {
     }
 
     private fun skinChoices() {
-        val skinGrid = Flow(at)
+        val skinGrid = at.column()
+        val two = at.resources.configuration.screenWidthDp >= 350 && at.resources.configuration.fontScale <= 1.15f
+        var line = at.row()
         for (skin in leviSkins) {
             val selected = Browser.skinId == skin.id
             val preview = at.row().apply {
@@ -161,10 +163,12 @@ class Panels(private val at: MainActivity) {
                 pad(10, 10, 10, 12); minimumHeight = at.dp(106)
                 contentDescription = "Use skin ${skin.name}${if (selected) ", selected" else ""}"
                 setOnClickListener { Browser.skinId = skin.id; Browser.save(); at.applySkin() }; asButton()
-            }.sized(146, WRAP_CONTENT)
-            skinGrid.addView(tile)
+            }.sized(0, WRAP_CONTENT, 1f)
+            if (!two || line.childCount == 2) line = at.row()
+            if (line.childCount == 0) skinGrid.addView(line.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=10))
+            line.addView(if (line.childCount == 0) tile else tile.margins(left=10))
         }
-        add(skinGrid.margins(bottom = 4))
+        add(skinGrid.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 4))
         add(at.switch("Motion effects", "Animate LEVI controls", Browser.motion) { Browser.motion = it; Browser.save() })
     }
 
@@ -211,7 +215,7 @@ class Panels(private val at: MainActivity) {
     private fun navigate(url: String) {
         val current = Browser.tab
         val destination = if (current?.private == true) null else Browser.destination(url)
-        if (destination != null && destination != Browser.space) Browser.open(url, destination)
+        if (destination != null && destination != Browser.space) Browser.openAssigned(url, destination)
         else (current ?: Browser.open(null)).go(url)
         at.showTab()
     }
@@ -375,7 +379,7 @@ class Panels(private val at: MainActivity) {
                 val battery = at.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
                 charge.text = if (battery in 0..100) "$battery%" else "Unavailable"
                 privacy.text = live.sumOf { it.blocked }.toString()
-                summary.text = "${live.count { it.session == null && it.url != null }} asleep  ·  CPU covers the app process only"
+                summary.text = "${live.count { it.session == null && it.url != null }} asleep  ·  100% CPU = one core in the app process"
                 Browser.measure { use ->
                     memory.text = if (use == null) "Unavailable" else sizeText(live.sumOf { use.tabs[it.id] ?: 0 })
                 }
@@ -417,6 +421,12 @@ class Panels(private val at: MainActivity) {
     }
 
     private fun lockSettings(): Unit = open("Space Lock") {
+        val space = Browser.here
+        add(at.card {
+            addView(at.heading(space.name))
+            addView(at.label("Ask for Android device verification when entering this Space from another Space or copying its data. This also enables the browser lock. Anyone who knows the phone credential can unlock it.",14f,quiet=true).margins(top=8,bottom=12))
+            addView(at.button(if (at.protectedSpace(space.id)) "Remove extra check" else "Require verification", space.color) { at.changeSpaceCheck(space.id) })
+        })
         add(at.card {
             addView(at.heading(if (at.lockEnabled) "All Spaces locked on exit" else "Protect all Spaces"))
             addView(at.label("Android will ask for your device credential when LEVI opens or returns from the background. This protects the entire browser, including imports. It does not encrypt individual profiles.",14f,quiet=true).margins(top=8,bottom=12))
@@ -448,7 +458,9 @@ class Panels(private val at: MainActivity) {
                 addView(at.heading(other.name))
                 fun copy(label: String, rows: List<Bookmark>, tabs: Boolean) {
                     addView(at.button("$label  ·  ${rows.size}") {
-                        pickLinks(source, target, rows, tabs)
+                        val check = listOf(source,target).firstOrNull { at.protectedSpace(it) }
+                        if (check == null) pickLinks(source,target,rows,tabs)
+                        else at.withCredential(check) { pickLinks(source,target,rows,tabs) }
                     }.apply { isEnabled = rows.isNotEmpty(); if (!isEnabled) alpha = .5f }.sized(MATCH_PARENT,WRAP_CONTENT).margins(top=8))
                 }
                 copy("Bookmarks", Browser.bookmarks.filter { it.spaceId == source && Workspaces.web(it.url) }, false)
@@ -567,10 +579,85 @@ class Panels(private val at: MainActivity) {
 
     /* ---------- Tabs ---------- */
     fun tabs(): Unit = open("Tabs") {
-        val tabs = Browser.tabsOf(Browser.space)
-        add(at.row(at.badge(Browser.here, 30), at.label("${Browser.here.name} · ${if (tabs.size == 1) "1 tab" else "${tabs.size} tabs"}", 15f, 600).margins(left = 10)) { pad(2, 0, 0, 12) })
-        add(buttons(at.button("New tab", at.shade(R.color.yellow), R.drawable.ic_plus) { close(); Browser.open(null); address() }, at.button("Spaces") { spaces() }, at.button("Memory") { memory() }).margins(bottom = 14))
-        for (tab in tabs) tabRow(tab, null)
+        val space = Browser.here
+        val search = input("", "Find tabs by name or website")
+        val grid = at.column()
+        val summary = at.label("", 14f, 700, lines=2)
+        add(at.row(at.badge(space, 32), summary.sized(0,WRAP_CONTENT,1f).margins(left=10,right=10),
+            at.button("New tab", at.shade(R.color.yellow), R.drawable.ic_plus) { close(); Browser.open(null); address() }
+        ).sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
+        add(search.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom=12))
+        add(grid.sized(MATCH_PARENT,WRAP_CONTENT))
+        val perRow = (at.resources.configuration.screenWidthDp / (165 * at.resources.configuration.fontScale.coerceAtLeast(1f))).toInt().coerceIn(1,4)
+        // Bound native view construction even for hundreds of restored tabs.
+        val pageSize = perRow * 5
+        var offset = 0
+        fun render() {
+            grid.removeAllViews()
+            val query = search.text.toString().trim()
+            val all = Browser.tabsOf(space.id)
+            val matches = all.filter { query.isBlank() || it.title.contains(query,true) || it.url.orEmpty().contains(query,true) }
+                .sortedByDescending { it.usedAt }
+            if (offset >= matches.size) offset = (offset - pageSize).coerceAtLeast(0)
+            summary.text = space.name + "  ·  " + matches.size + if (matches.size == 1) " tab" else " tabs"
+            if (matches.isEmpty()) grid.addView(at.label("No matching tabs"))
+            if (matches.size > pageSize) {
+                val range = at.label("${offset + 1}–${minOf(offset + pageSize,matches.size)} of ${matches.size}",14f,700)
+                    .apply { gravity=Gravity.CENTER }
+                val prev = at.iconButton(R.drawable.ic_back, "Previous tabs") { offset -= pageSize; render() }
+                    .apply { isEnabled = offset > 0; if (!isEnabled) alpha=.4f }
+                val next = at.iconButton(R.drawable.ic_forward, "More tabs") { offset += pageSize; render() }
+                    .apply { isEnabled = offset + pageSize < matches.size; if (!isEnabled) alpha=.4f }
+                grid.addView(at.row(prev,range.sized(0,WRAP_CONTENT,1f),next).sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=10))
+            }
+            for (group in matches.drop(offset).take(pageSize).chunked(perRow)) {
+                val row = at.row()
+                for (index in 0 until perRow) {
+                    val tab = group.getOrNull(index)
+                    val layout = LinearLayout.LayoutParams(0,WRAP_CONTENT,1f).apply { if (index>0) leftMargin = at.dp(10) }
+                    if (tab == null) { row.addView(View(at),layout); continue }
+                    val selected = tab === Browser.tab
+                    val host = hostOf(tab.url).ifBlank { "New tab" }
+                    val name = tab.title.ifBlank { host }
+                    val state = when {
+                        tab.private -> "Private"
+                        selected -> "Current"
+                        tab.playing -> "Playing"
+                        tab.session == null && tab.url != null -> "Sleeping"
+                        tab.loading -> "Loading"
+                        else -> "Open"
+                    }
+                    val tag = at.label(state,12f,750,lines=1).apply {
+                        setTextColor(INK); gravity = Gravity.CENTER
+                        background = at.box(if (selected) space.color else at.shade(R.color.yellow),10,0,INK)
+                    }
+                    val dismiss = at.iconButton(R.drawable.ic_stop,"Close $name") {
+                        Browser.close(tab)
+                        if (isOpen) render()
+                    }.sized(42,42)
+                    val card = at.column(at.row(tag.sized(0,30,1f), dismiss),
+                        at.label(name,15f,750,lines=2).apply { minLines=2 }.margins(top=8),
+                        at.label(host,12f,quiet=true,lines=1).margins(top=6)) {
+                        background = at.pressable(if (selected) at.spacePanel() else at.box(at.shade(R.color.solid),16,3))
+                        pad(10,6,12,14)
+                        setOnClickListener { close(); Browser.show(tab) }; asButton()
+                    }
+                    row.addView(card,layout)
+                }
+                grid.addView(row.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
+            }
+        }
+        val update = Runnable { if (search.isAttachedToWindow) { offset = 0; render() } }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s:CharSequence?, start:Int, count:Int, after:Int) {}
+            override fun onTextChanged(s:CharSequence?, start:Int, before:Int, count:Int) {}
+            override fun afterTextChanged(s:android.text.Editable?) {
+                search.removeCallbacks(update)
+                search.postDelayed(update,180)
+            }
+        })
+        typing = true
+        render()
     }
     private fun tabRow(tab: Tab, use: String?) {
         val name = when { tab.url == null -> "New tab"; tab.title.isNotBlank() -> tab.title; else -> hostOf(tab.url) }; val shown = tab === Browser.tab
@@ -731,6 +818,7 @@ class Panels(private val at: MainActivity) {
             body.addView(at.card(at.heading(sizeText(total), 30f), at.label("${sizeText(use.tabs.values.sum())} for open pages, ${sizeText(use.engine)} for LEVI and the page engine itself", 14.5f, quiet = true), fill = at.shade(R.color.solid)))
             body.addView(at.button("Let other tabs sleep", at.shade(R.color.teal)) { val many = Browser.sleepOthers(0); at.say(if (many == 0) "No other tab is awake." else if (many == 1) "1 tab sleeps. It comes back as it was." else "$many tabs sleep. They come back as they were."); memory() }.margins(bottom = 12))
             for (space in Browser.spaces) {
+                if (at.needsCheck(space.id)) continue
                 val tabs = Browser.tabsOf(space.id).filter { it.url != null }; if (tabs.isEmpty()) continue
                 body.addView(at.row(at.badge(space, 28), at.label("${space.name} · ${sizeText(tabs.sumOf { use.tabs[it.id] ?: 0 })}", 16f, 700).margins(left = 10)) { pad(2, 10, 0, 4) })
                 for (tab in tabs.sortedByDescending { use.tabs[it.id] ?: 0 }) {
@@ -809,12 +897,16 @@ class Panels(private val at: MainActivity) {
         add(result)
         add(at.label("Page text is sent only when you choose a page action. Chats and settings stay on this phone; private-tab chats are not saved.", 13.5f, quiet = true).margins(top = 14))
     }
-    private fun edit(space: Space?): Unit = open(if (space == null) "New Space" else "Change Space") {
+    private fun edit(space: Space?) {
+        if (space != null && at.needsCheck(space.id)) at.withCredential(space.id) { editForm(space) }
+        else editForm(space)
+    }
+    private fun editForm(space: Space?): Unit = open(if (space == null) "New Space" else "Change Space") {
         typing = true
         val name = input(space?.name.orEmpty(), "Name, for example Work"); var color = space?.color ?: spaceColors[Browser.spaces.size % spaceColors.size]
         add(at.label("Name", 14.5f, 650).margins(2, 0, 0, 6)); add(name)
         add(at.label("Colour", 14.5f, 650).margins(2, 18, 0, 6))
-        val picks = Flow(at); val names = listOf("Blue", "Yellow", "Teal", "Coral", "Purple", "Pink")
+        val picks = Flow(at); val names = listOf("Teal", "Coral", "Purple", "Yellow", "Blue", "Pink", "Lime", "Orange")
         fun paint() { picks.removeAllViews(); spaceColors.forEachIndexed { index, one -> picks.addView(at.iconButton(if (one == color) R.drawable.ic_check else android.R.color.transparent, names[index] + if (one == color) ", chosen" else "", one) { color = one; paint() }) } }
         paint(); add(picks)
         add(at.button(if (space == null) "Create" else "Save", at.shade(R.color.yellow)) {
@@ -826,8 +918,44 @@ class Panels(private val at: MainActivity) {
         if (space != null) {
             head("Data of this Space")
             add(at.button("Sign out everywhere") { at.confirm("Clear the data of ${space.name}?", "This deletes its cookies and website data, so you are signed out of every website in this Space. Tabs and bookmarks stay.", "Clear") { Browser.clearSpace(space.id); close(); at.say("The data of ${space.name} is deleted.") } })
-            if (Browser.spaces.size > 1) add(at.button("Delete Space") { at.confirm("Delete ${space.name}?", "This deletes its tabs, bookmarks, history and sign-ins. It cannot be undone.", "Delete") { Browser.deleteSpace(space); spaces(); at.refresh() } }.margins(top = 12))
+            if (Browser.spaces.size > 1) add(at.button("Delete Space") { deleteChoices(space) }.margins(top=12))
         }
+    }
+    private fun deleteChoices(space: Space): Unit = open("Delete Space") {
+        add(at.heading(space.name))
+        add(at.label("Deleting removes this Space's tabs, snapshots, bookmarks, history and sign-ins. You can first copy regular web tabs and bookmarks. Passwords and private tabs will not be copied.",15f).margins(top=10,bottom=14))
+        fun confirm(target: Space?) {
+            val next = target ?: Browser.spaces.firstOrNull { it !== space } ?: return
+            val summary = if (target == null) "Delete all data in this Space?" else "Copy web links to ${next.name} and delete this Space?"
+            open("Confirm deletion") {
+                add(at.card {
+                    addView(at.heading(space.name))
+                    addView(at.label("$summary This cannot be undone.").margins(top=10,bottom=16))
+                    addView(at.button("Cancel") { launcher() }.sized(MATCH_PARENT,WRAP_CONTENT))
+                    addView(at.button("Delete permanently",0xFFFF7A6B.toInt()) {
+                        fun remove() {
+                            if (space !in Browser.spaces || next !in Browser.spaces) return
+                            if (target != null) {
+                                Browser.mergeLinks(target.id,webTabs(space.id),true)
+                                Browser.mergeLinks(target.id,Browser.bookmarks.filter { it.spaceId == space.id },false)
+                            }
+                            if (Browser.space == space.id) Browser.switch(next.id)
+                            Browser.deleteSpace(space)
+                            at.refresh()
+                            launcher()
+                        }
+                        val check = listOf(space,next).firstOrNull { at.protectedSpace(it.id) }
+                        if (check != null) at.withCredential(check.id) { remove() } else remove()
+                    }.sized(MATCH_PARENT,WRAP_CONTENT).margins(top=10))
+                })
+            }
+        }
+        add(at.button("Delete without copying",0xFFFF7A6B.toInt()) { confirm(null) })
+        head("Copy to another Space first")
+        for (other in Browser.spaces.filterNot { it === space }) {
+            add(at.button(other.name,other.color) { confirm(other) }.margins(top=8))
+        }
+        add(at.button("Cancel") { launcher() }.margins(top=16))
     }
     private fun input(text: String, hint: String, rows: Int = 1) = EditText(at).apply {
         font(16.5f); setText(text); this.hint = hint; setHintTextColor(at.muted); background = at.box(at.shade(R.color.solid), 14, 3); pad(15, 12, 18, 15)

@@ -29,7 +29,6 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.URLUtil
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -54,8 +53,7 @@ class MainActivity : Activity() {
     private lateinit var splitViews: LinearLayout
     private lateinit var cover: FrameLayout
     private lateinit var tools: LinearLayout
-    private lateinit var tabsRow: LinearLayout
-    private lateinit var tabScroll: HorizontalScrollView
+    private lateinit var dock: LinearLayout
     private lateinit var progress: ProgressBar
     private lateinit var address: TextView
     private lateinit var count: TextView
@@ -73,7 +71,7 @@ class MainActivity : Activity() {
     lateinit var panels: Panels private set
     private var note: View? = null
     private var coverFor = ""
-    private var tabStripStamp = ""
+
     private val memoryHandler = Handler(Looper.getMainLooper())
     private var memoryInFlight = false
     private val memoryTicker = object : Runnable {
@@ -103,6 +101,29 @@ class MainActivity : Activity() {
     // including intent entry points, instead of hiding only the Space chooser.
     private val lockPrefs by lazy { getSharedPreferences("device-lock", MODE_PRIVATE) }
     val lockEnabled get() = lockPrefs.getBoolean("enabled", false)
+    fun protectedSpace(id: String) = lockPrefs.getBoolean("space.$id", false)
+    private var approved: (() -> Unit)? = null
+    private var grant: String? = null
+    fun needsCheck(id: String) = id != Browser.space && grant != id && protectedSpace(id)
+    fun withCredential(id: String, action: () -> Unit) {
+        if (askingCredential || shielded || !visible) return
+        approved = {
+            if (Browser.spaces.any { it.id == id }) {
+                grant = id
+                try { action() } finally { grant = null }
+            }
+        }
+        authenticate()
+    }
+    fun changeSpaceCheck(id: String) {
+        val enable = !protectedSpace(id)
+        withCredential(id) {
+            val prefs = lockPrefs.edit().putBoolean("space.$id", enable)
+            if (enable) prefs.putBoolean("enabled", true)
+            prefs.apply()
+            panels.refresh()
+        }
+    }
     private var shielded = false
     private var askingCredential = false
     private var deferredEntry: (() -> Unit)? = null
@@ -127,6 +148,7 @@ class MainActivity : Activity() {
         val manager = getSystemService(android.app.KeyguardManager::class.java)
         val auth = manager.createConfirmDeviceCredentialIntent("LEVI Browser", "Use your device screen lock to continue")
         if (auth == null) {
+            approved = null
             requestedLock = null
             say("Set a secure device screen lock in Android Settings first.")
             if (shielded) finish()
@@ -135,13 +157,17 @@ class MainActivity : Activity() {
         askingCredential = true
         try { startActivityForResult(auth, 72) }
         catch (_: android.content.ActivityNotFoundException) {
-            askingCredential = false; requestedLock = null
+            askingCredential = false; requestedLock = null; approved = null
             say("Device verification is unavailable.")
             if (shielded) finish()
         }
     }
     fun changeDeviceLock() {
         if (askingCredential || shielded) return
+        if (lockEnabled && Browser.spaces.any { protectedSpace(it.id) }) {
+            say("Turn off each Space's extra check before removing the browser lock.")
+            return
+        }
         requestedLock = !lockEnabled
         authenticate()
     }
@@ -169,6 +195,7 @@ class MainActivity : Activity() {
             addView(progress, LinearLayout.LayoutParams(MATCH_PARENT, dp(4)))
             addView(findBar)
             addView(page, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(dock)
         })
         root.addView(panels.layer)
         setContentView(root)
@@ -187,6 +214,10 @@ class MainActivity : Activity() {
             if (saved == null) take(intent)
             showTab()
             if (showLauncher) panels.launcher()
+            if (BuildConfig.DEBUG && java.io.File(filesDir,"stress111").exists()) {
+                panels.close()
+                Class.forName("com.levi.browser.Stress111").getDeclaredConstructor().newInstance().let { (it as Runnable).run() }
+            }
         }
         if (!shielded) reveal()
     }
@@ -250,7 +281,7 @@ class MainActivity : Activity() {
             return
         }
         when (intent.action) {
-            Intent.ACTION_VIEW -> intent.dataString?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }?.let { panels.close(); Browser.open(it, Browser.destination(it) ?: Browser.space) }
+            Intent.ACTION_VIEW -> intent.dataString?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }?.let { panels.close(); Browser.openAssigned(it, Browser.destination(it) ?: Browser.space) }
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty(); val link = Regex("https?://\\S+").find(text)?.value
                 if (link != null && link.length > text.length / 2) { panels.close(); Browser.open(link) } else if (text.isNotEmpty()) panels.prompts(text)
@@ -258,14 +289,11 @@ class MainActivity : Activity() {
         }
     }
 
-    /* ---------- Mobile browser chrome, using LEVI's desktop tab strip and outlined controls ---------- */
+    /* ---------- Mobile browser chrome, thumb navigation and persistent memory reading ---------- */
     private fun toolbar(): LinearLayout {
         spaceButton = FrameLayout(this).apply { minimumWidth = dp(48); minimumHeight = dp(48); setOnClickListener { panels.spaces() }; asButton() }
-        tabsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        tabScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(tabsRow, android.view.ViewGroup.LayoutParams(WRAP_CONTENT, MATCH_PARENT)) }
         count = label("", 12.5f, 750).apply { gravity = Gravity.CENTER; includeFontPadding = false; setOnClickListener { panels.tabs() }; asButton() }
         addTabButton = iconButton(R.drawable.ic_plus, "New tab", shade(R.color.yellow)) { Browser.open(null); panels.address() }.sized(40, 40)
-        val strip = row(spaceButton.sized(44, 44), tabScroll.sized(0, 48, 1f), count.sized(28, 34), addTabButton) { pad(4, 0); setBackgroundColor(shade(R.color.page)) }
         backButton = iconButton(R.drawable.ic_back, "Back") { Browser.tab?.session?.goBack() }.sized(40, 40)
         forwardButton = iconButton(R.drawable.ic_forward, "Forward") { Browser.tab?.session?.goForward() }.sized(40, 40)
         address = label("", 14f, 600, lines = 1).apply { gravity = Gravity.CENTER_VERTICAL; background = pressable(box(shade(R.color.solid), 999, 2)); pad(13, 0); setOnClickListener { panels.address() }; asButton() }
@@ -278,7 +306,7 @@ class MainActivity : Activity() {
         menuButton = action("Tools", "Tools", 57) { panels.menu() }
         aiButton = action("AI", "Open LEVI AI", 42) { panels.ai() }
         starButton = action("☆", "Bookmark", 38) { panels.bookmark() }.apply { font(21f, 650) }
-        val navigation = row(backButton, forwardButton, reloadButton, address.sized(0, 42, 1f).margins(left=4), starButton) { pad(4, 1, 4, 3) }
+        val navigation = row(spaceButton.sized(46,48), address.sized(0,46,1f).margins(left=4,right=4), reloadButton.sized(44,44), starButton.sized(44,44)) { pad(6,4) }
         memoryStatus = label("Memory · measuring…", 12f, 650, quiet = true, lines = 1).apply {
             gravity = Gravity.CENTER_VERTICAL; ellipsize = android.text.TextUtils.TruncateAt.END
             contentDescription = "LEVI memory usage; measuring"
@@ -287,30 +315,24 @@ class MainActivity : Activity() {
         val memoryRow = row(memoryButton, memoryStatus.sized(0, 30, 1f)) {
             pad(8, 0, 12, 0); background = pressable(box(shade(R.color.solid), 999, 0)); setOnClickListener { panels.memory() }; asButton()
         }.sized(MATCH_PARENT, 32)
-        val status = row(memoryRow.sized(0, 34, 1f), aiButton, menuButton) { pad(6, 0, 6, 4) }
-        tools = column(strip.sized(MATCH_PARENT, 48), navigation.sized(MATCH_PARENT, 48), status) { setBackgroundColor(shade(R.color.page)); elevation = dp(4).toFloat() }
+        val status = row(memoryRow.sized(0, 30, 1f), aiButton.sized(52,34).margins(left=8)) { pad(10,0,10,5) }
+        dock = row(backButton, forwardButton, addTabButton, count, menuButton) {
+            pad(6,6)
+            for (i in 0 until childCount) {
+                val slot = FrameLayout(this@MainActivity)
+                val button = getChildAt(i)
+                removeViewAt(i)
+                slot.addView(button, FrameLayout.LayoutParams(dp(if (button === menuButton) 60 else 48),dp(48),Gravity.CENTER))
+                addView(slot,i,LinearLayout.LayoutParams(0,dp(48),1f))
+            }
+        }
+        tools = column(navigation, status)
         return tools
     }
 
     private fun paintTabStrip() {
         val items = Browser.tabsOf(Browser.space)
-        val stamp = Browser.space + ":" + Browser.tab?.id + ":" + items.joinToString("|") { "${it.id}:${it.title}:${it.url}:${it.loading}:${it.private}" }
         count.text = items.size.toString(); count.contentDescription = if (items.size == 1) "1 tab; open tab list" else "${items.size} tabs; open tab list"
-        if (stamp == tabStripStamp) return
-        tabStripStamp = stamp; tabsRow.removeAllViews()
-        items.forEach { tab ->
-            val selected = tab === Browser.tab
-            val title = when { tab.loading -> "Loading…"; tab.url == null -> "New tab"; tab.title.isNotBlank() -> tab.title; else -> hostOf(tab.url) }
-            val words = label(title, 13f, if (selected) 750 else 600, lines = 1).apply { setMaxWidth(dp(132)); setTextColor(if (selected) INK else ink); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(4), 0) }
-            val close = TextView(this).font(18f, 500).apply { text = "×"; gravity = Gravity.CENTER; includeFontPadding = false; contentDescription = "Close $title"; setOnClickListener { Browser.close(tab); paintTabStrip() } }
-            val chip = row(words.sized(0, 34, 1f), close.sized(30, 34)) {
-                minimumWidth = dp(92); pad(4, 0, 2, 0)
-                background = pressable(box(if (selected) Browser.here.color else shade(R.color.solid), 999, if (selected) 3 else 1))
-                setOnClickListener { Browser.show(tab) }; asButton()
-            }.margins(right = 6)
-            tabsRow.addView(chip.sized(if (selected) 142 else 113, 40))
-        }
-        if (Browser.tab != null) tabScroll.post { val selected = tabsRow.getChildAt(items.indexOf(Browser.tab)); if (selected != null) { val x = maxOf(0, selected.left - dp(24)); if (Browser.motion) tabScroll.smoothScrollTo(x, 0) else tabScroll.scrollTo(x, 0) } }
     }
 
     /** Apply a saved desktop skin to native chrome without changing any website's own colours. */
@@ -318,9 +340,10 @@ class MainActivity : Activity() {
         if (!::root.isInitialized) return
         val skin = leviSkin(Browser.skinId)
         root.background = SkinBackdropDrawable(this); cover.background = SkinBackdropDrawable(this)
-        page.setBackgroundColor(skin.page); tools.setBackgroundColor(skin.page)
-        if (tools.childCount >= 2) { tools.getChildAt(0).setBackgroundColor(skin.page); tools.getChildAt(1).setBackgroundColor(skin.page) }
-        ((tools.getChildAt(2) as LinearLayout).getChildAt(0)).background = pressable(box(skin.solid, 999, 0, skin.edge))
+        page.setBackgroundColor(skin.page)
+        tools.background = SkinBackdropDrawable(this)
+        dock.background = SkinBackdropDrawable(this)
+        ((tools.getChildAt(1) as LinearLayout).getChildAt(0)).background = pressable(box(skin.solid, 999, 0, skin.edge))
         address.setTextColor(skin.ink); address.background = pressable(box(skin.solid, 999, 2))
         count.setTextColor(skin.ink); count.background = box(skin.solid, 9, 0)
         listOf(backButton, forwardButton, reloadButton).forEach { it.imageTintList = ColorStateList.valueOf(skin.ink); it.background = pressable(box(skin.solid, 12, 2)) }
@@ -336,7 +359,7 @@ class MainActivity : Activity() {
             val flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (skin.dark) 0 else flags, flags)
         } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = if (skin.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR }
-        tabStripStamp = ""; paintTabStrip()
+        paintTabStrip()
         coverFor = "<skin-refresh>"; Browser.tab?.let(::tabChanged)
         panels.skinChanged()
     }
@@ -450,6 +473,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun fullScreen(on: Boolean) {
         tools.visibility = if (on) View.GONE else View.VISIBLE
+        dock.visibility = tools.visibility
         aiButton.visibility = if (on) View.GONE else View.VISIBLE
         if (on) progress.visibility = View.GONE
         if (on == wasFull) return
@@ -507,7 +531,7 @@ class MainActivity : Activity() {
         if (link != null) {
             rows += "Open in a new tab" to { val new = Browser.open(link, tab.spaceId, tab.private, false); say("Opened in a new tab.", "Show") { Browser.show(new) } }
             if (!tab.private) rows += "Open in a private tab" to { Browser.open(link, tab.spaceId, true) }
-            for (space in Browser.spaces) if (space.id != tab.spaceId && !tab.private) rows += "Open in ${space.name}" to { Browser.open(link, space.id, false, false); say("Opened in ${space.name}.") }
+            for (space in Browser.spaces) if (space.id != tab.spaceId && !tab.private) rows += "Open in ${space.name}" to { Browser.openAssigned(link, space.id, false) }
             rows += "Copy link" to { copy(link) }; rows += "Share link" to { share(link) }
         }
         if (source != null && source.startsWith("http")) {
@@ -531,6 +555,8 @@ class MainActivity : Activity() {
         if (code != 72) { results.remove(code)?.invoke(data.takeIf { result == RESULT_OK }); return }
         if (!askingCredential) return
         askingCredential = false
+        val continuation = approved
+        approved = null
         val change = requestedLock
         requestedLock = null
         if (result != RESULT_OK) {
@@ -543,6 +569,7 @@ class MainActivity : Activity() {
             panels.refresh()
         }
         reveal()
+        continuation?.invoke()
     }
     fun importBookmarks() {
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)

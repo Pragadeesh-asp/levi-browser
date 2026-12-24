@@ -39,7 +39,7 @@ val searches = listOf(
     "Brave" to "https://search.brave.com/search?q={query}",
     "Bing" to "https://www.bing.com/search?q={query}",
 )
-val spaceColors = listOf(0xFF8CC4FF, 0xFFFFD84D, 0xFF6ED3C5, 0xFFFF7A6B, 0xFFB7A6FF, 0xFFF7C6C6).map { it.toInt() }
+val spaceColors = listOf(0xFF6ED3C5, 0xFFFF7A6B, 0xFFB7A6FF, 0xFFFFD84D, 0xFF8CC4FF, 0xFFF7A8C8, 0xFFA6E36E, 0xFFFFB067).map { it.toInt() }
 
 /** Everything that outlives one screen: the Spaces, their tabs, and the page engine. */
 object Browser {
@@ -200,7 +200,18 @@ object Browser {
         if (show) show(fresh)
         save(); return fresh
     }
+    private fun gate(id: String, proceed: () -> Unit): Boolean {
+        val activity = screen
+        if (activity == null) return id != space && app.getSharedPreferences("device-lock",Context.MODE_PRIVATE).getBoolean("space.$id",false)
+        if (!activity.needsCheck(id)) return false
+        activity.withCredential(id, proceed)
+        return true
+    }
+    fun openAssigned(url: String, id: String, foreground: Boolean = true) {
+        if (!gate(id) { openAssigned(url,id,foreground) }) open(url,id,false,foreground)
+    }
     fun show(next: Tab) {
+        if (gate(next.spaceId) { if (next in tabs) show(next) }) return
         val before = tab
         if (splitId != null) {
             if (next.id == splitId) splitId = before?.id
@@ -251,6 +262,7 @@ object Browser {
         return spaces.firstOrNull { host in workspaces.sites(it.id) }?.id
     }
     fun switch(id: String) {
+        if (gate(id) { switch(id) }) return
         if (id == space) return
         tab?.rest(); space = id
         tab?.let(::show) ?: ensureTab()
@@ -336,6 +348,7 @@ object Browser {
     }
     private fun back(id: String) { if (prompts.rows.any { it.id == id && it.stage == Stage.opened }) { prompts.stage(id, Stage.waiting); queueChanged() } }
     fun openPrompt(prompt: Prompt, spaceId: String = prompt.spaceId ?: space) {
+        if (gate(spaceId) { openPrompt(prompt,spaceId) }) return
         tabs.firstOrNull { it.prompt == prompt.id }?.let { show(it); return }
         switch(spaceId)
         prompts.stage(prompt.id, Stage.opened)
@@ -432,6 +445,7 @@ object Browser {
                 port.setDelegate(object : WebExtension.PortDelegate {
                     override fun onPortMessage(message: Any, port: WebExtension.Port) { (message as? JSONObject)?.let {
                         when (it.optString("type")) {
+                            "trial111" -> if (BuildConfig.DEBUG && port === tab.pagePort) tab.trialData = it
                             "page-text" -> AiAssistant.pageRead(tab, it)
                             "selection" -> tab.selectedText = it.optString("text").take(8_000)
                         }
@@ -440,7 +454,7 @@ object Browser {
                 })
                     applySiteLook(tab)
             }
-        }, "levi-reader")
+        }, "levi_reader")
     }
     val blocking get() = blocker?.metaData?.enabled == true
     fun setBlocking(on: Boolean, done: (String?) -> Unit) {

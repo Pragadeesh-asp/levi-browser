@@ -1,6 +1,6 @@
 /* LEVI AI may read a page only after the person taps a page action. */
 /* global browser */
-const levi = browser.runtime.connectNative('levi-reader')
+const levi = browser.runtime.connectNative('levi_reader')
 const styleId = 'levi-page-look'
 function setLook(look) {
   document.getElementById(styleId)?.remove()
