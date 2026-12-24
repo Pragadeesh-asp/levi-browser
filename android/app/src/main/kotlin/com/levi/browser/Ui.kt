@@ -62,7 +62,11 @@ class SkinBackdropDrawable(private val context: Context) : Drawable() {
             canvas.drawCircle(x, y, radius, paint); paint.shader = null
         }
         when (skin.id) {
-            "b" -> { glow(w * .08f, h * .04f, w * .72f, Browser.here.color, 104); glow(w * .93f, h * .87f, w * .62f, color(0xFFB7A6FF), 80) }
+            "b" -> {
+                glow(w * .06f, h * .16f, w * 1.1f, Browser.here.color, 196)
+                glow(w * .93f, h * .48f, w * .88f, color(0xFFB7A6FF), 162)
+                glow(w * .47f, h * .93f, w * .77f, color(0xFFFFD84D), 164)
+            }
             "a" -> { paint.color = color(0xFF26121212); val step = (context.dp(18)).toFloat(); var y = step / 2; while (y < h) { var x = step / 2; while (x < w) { canvas.drawCircle(x, y, density, paint); x += step }; y += step } }
             "c" -> { glow(w * .08f, h * .06f, w * .65f, Browser.here.color, 70); glow(w, h, w * .55f, color(0xFF684BFF), 44) }
             "d" -> {
@@ -119,6 +123,27 @@ fun Context.box(fill: Int, radius: Number = 14, lift: Number = 3, edge: Int = sh
     if (low == 0) return shape(fill, edge)
     return LayerDrawable(arrayOf(InsetDrawable(shape(edge, edge), low, low, 0, 0), InsetDrawable(shape(fill, edge), 0, 0, low, low))).apply { paddingMode = LayerDrawable.PADDING_MODE_STACK }
 }
+/** Keep the outline and offset ink shadow of the Windows Space cards. */
+fun Context.spacePanel(tile: Int? = null): Drawable {
+    if (tile == null && Browser.skinId != "b") return box(shade(R.color.solid), 18, 4)
+    val colors = if (tile == null) intArrayOf(
+        mix(Browser.here.color, .52f), 0xFFF0ECFA.toInt(), 0xFFFFEB8D.toInt()
+    ) else intArrayOf(tile, tile, mix(tile, .39f), mix(tile, .39f))
+    val surface = GradientDrawable(if (tile == null) GradientDrawable.Orientation.TL_BR else GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+        if (tile != null && android.os.Build.VERSION.SDK_INT >= 29) setColors(colors, floatArrayOf(0f,.495f,.505f,1f))
+        cornerRadius = dp(if (tile == null) 19 else 14).toFloat()
+        setStroke(dp(2),shade(R.color.edge))
+    }
+    val low = dp(3)
+    val edge = shade(R.color.edge)
+    return LayerDrawable(arrayOf(InsetDrawable(box(edge, if (tile == null) 19 else 14, 0),low,low,0,0),
+        InsetDrawable(surface,0,0,low,low))).apply { paddingMode = LayerDrawable.PADDING_MODE_STACK }
+}
+private fun mix(color: Int, ratio: Float): Int {
+    fun channel(c: Int) = (255 - (255-c)*ratio).toInt()
+    return Color.rgb(channel(Color.red(color)), channel(Color.green(color)), channel(Color.blue(color)))
+}
+
 fun Context.pressable(shape: Drawable): Drawable = RippleDrawable(ColorStateList.valueOf(0x33808080), shape, shape).apply { paddingMode = LayerDrawable.PADDING_MODE_STACK }
 
 fun Context.column(vararg children: View, build: LinearLayout.() -> Unit = {}) = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; children.forEach { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }; build() }

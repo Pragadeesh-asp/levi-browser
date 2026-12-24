@@ -360,3 +360,8 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 - Paused decorative animations behind websites and in inactive windows. Reused connected sleeping tab controls, removed duplicate wake layout work and shortened automatic sleep for excess tabs in large Spaces.
 - Live 111-page stress and all 12 revisits passed. Saved-session checks validated tab order and active selection. See docs/ELECTRON-034.md for CPU, memory and latency tradeoffs.
 - Typecheck, lint, build, 77 unit tests and packaged Space tools navigation passed. Built Windows setup, upgraded locally with verified backup and confirmed installed files and logo. No publication.
+
+## Android 0.3.4 local Windows-style interface
+- Added the Space launcher with Floe artwork, skin picker, site assignments, compact toolbar, bookmark scope and Space tools. Added local snapshots, imports, QR sharing, host grouping, Pulse and resource limits.
+- Gradle debug and release builds, release lint and 11 JVM tests passed. Verified version and signing on all three APKs. Android 14 x86_64 release loaded example.org, restored the closed page from a snapshot and reopened with the active tab after restart.
+- One debug startup input timeout while packaging. No ANR observed on two signed cold launches (4741 ms and 2892 ms). Physical phones, device credentials and long sessions still need verification. Android uses app-wide locking and system password management. No publication.

@@ -18,8 +18,8 @@ android {
         applicationId = "com.levi.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 302
-        versionName = "0.3.2"
+        versionCode = 304
+        versionName = "0.3.4"
         buildConfigField("String", "CLAUDE", "\"https://claude.ai\"")
     }
     signingConfigs {
@@ -69,6 +69,7 @@ val sharedScript = tasks.register<SharedScript>("sharedScript") {
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(sharedScript, SharedScript::folder) }
 
 dependencies {
+    implementation("com.google.zxing:core:3.5.3")
     implementation("org.mozilla.geckoview:geckoview:162.0.20261204170453")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

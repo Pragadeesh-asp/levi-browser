@@ -11,7 +11,12 @@ import org.mozilla.geckoview.WebResponse
 import org.mozilla.geckoview.WebExtension
 
 /** One tab. It has a page only while it is awake; asleep, it is an address and a saved state. */
-class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSession.ContentDelegate, GeckoSession.NavigationDelegate, GeckoSession.ProgressDelegate, MediaSession.Delegate {
+class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSession.ContentDelegate, GeckoSession.NavigationDelegate, GeckoSession.ProgressDelegate, MediaSession.Delegate, org.mozilla.geckoview.ContentBlocking.Delegate {
+    var blocked = 0
+        private set
+    override fun onContentBlocked(session: GeckoSession, event: org.mozilla.geckoview.ContentBlocking.BlockEvent) {
+        if (session === this.session) blocked++
+    }
     var url: String? = null
     var title = ""
     var saved: String? = null
@@ -42,6 +47,7 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
         val next = GeckoSession(GeckoSessionSettings.Builder().contextId(spaceId).usePrivateMode(private).useTrackingProtection(true)
             .userAgentMode(agent).viewportMode(viewport).suspendMediaWhenInactive(false).build())
         session = next
+        next.contentBlockingDelegate = this
         next.contentDelegate = this; next.navigationDelegate = this; next.progressDelegate = this; next.mediaSessionDelegate = this
         next.promptDelegate = Asker; next.permissionDelegate = Asker
         listen()

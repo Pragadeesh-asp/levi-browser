@@ -75,6 +75,8 @@ object Browser {
     var watchLimits = true
     var autoNext = false
     var awake = 4
+    var workspaces = Workspaces()
+        private set
     var blockerOffered = false
     var blocker: WebExtension? = null; private set
     var blockerBusy = false; private set
@@ -137,6 +139,7 @@ object Browser {
         val state = read("state.json")
         spaces += state?.optJSONArray("spaces").rows { row -> row.text("id")?.let { Space(it, row.optString("name", "Space"), row.optInt("color", spaceColors[0])) } }
         if (spaces.isEmpty()) spaces += Space("main", "Main", spaceColors[0])
+        workspaces = Workspaces(state?.optJSONObject("workspaces") ?: JSONObject())
         val known = spaces.map { it.id }.toSet()
         tabs += state?.optJSONArray("tabs").rows { row ->
             val id = row.text("id"); val where = row.text("space")
@@ -164,7 +167,7 @@ object Browser {
     }
     private val saveNow = Runnable {
         write(File(folder, "state.json"), JSONObject()
-            .put("schema", 1).put("space", space)
+            .put("schema", 1).put("space", space).put("workspaces", workspaces.data)
             .put("spaces", JSONArray(spaces.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color) }))
             .put("tabs", JSONArray(tabs.filter { !it.private }.map { JSONObject().put("id", it.id).put("space", it.spaceId).put("url", it.url ?: JSONObject.NULL).put("title", it.title).put("used", it.usedAt) }))
             .put("current", JSONObject(current.toMap<String, Any>()))
@@ -205,7 +208,7 @@ object Browser {
         }
         space = next.spaceId; current[space] = next.id; next.usedAt = now()
         if (before !== next) before?.rest()
-        sleepOthers(awake)
+        trimTabs()
         save(); screen?.showTab()
     }
     fun splitWith(other: Tab?) {
@@ -243,6 +246,10 @@ object Browser {
         if (look == null) siteLooks.remove(host) else if (look in setOf("a", "b", "c")) siteLooks[host] = look else return
         save(); applySiteLook(tab)
     }
+    fun destination(url: String): String? {
+        val host = Workspaces.host(url) ?: return null
+        return spaces.firstOrNull { host in workspaces.sites(it.id) }?.id
+    }
     fun switch(id: String) {
         if (id == space) return
         tab?.rest(); space = id
@@ -261,8 +268,16 @@ object Browser {
         if (closesSplit && !shown) screen?.showTab()
     }
     /** Lets every tab sleep but the open one and the last few. A sleeping tab uses no memory and comes back as it was. */
+    fun trimTabs() {
+        val cap = workspaces.limit(space)
+        if (cap == 0) sleepOthers(awake) else {
+            val recent = tabsOf(space).filter { it !== tab && it !== splitTab && it.session != null && !it.playing && it.prompt == null }
+            recent.sortedByDescending { it.usedAt }.drop(cap - 1).forEach { it.sleep() }
+            sleepOthers(maxOf(awake, cap - 1))
+        }
+    }
     fun sleepOthers(keep: Int): Int {
-        val ready = tabs.filter { it !== tab && it.session != null && !it.playing && it.prompt == null }.sortedByDescending { it.usedAt }
+        val ready = tabs.filter { it !== tab && it !== splitTab && it.session != null && !it.playing && it.prompt == null }.sortedByDescending { it.usedAt }
         return ready.drop(keep).onEach { it.sleep() }.size
     }
     fun addSpace(name: String): Space = Space(newId(), name.trim().take(40).ifEmpty { "Space" }, spaceColors[spaces.size % spaceColors.size]).also { spaces += it; save() }
@@ -270,6 +285,7 @@ object Browser {
     fun deleteSpace(gone: Space) {
         if (spaces.size < 2) return
         tabsOf(gone.id).forEach { it.end(); tabs.remove(it); forgetPage(it); it.prompt?.let(::back) }
+        workspaces.data.remove(gone.id)
         spaces.remove(gone); current.remove(gone.id)
         bookmarks.removeAll { it.spaceId == gone.id }; history.removeAll { it.spaceId == gone.id }
         prompts.rows.filter { it.spaceId == gone.id }.forEach { prompts.edit(it.id, it.text, null) }
@@ -293,6 +309,18 @@ object Browser {
         save()
     }
     fun bookmarked(url: String?) = bookmarks.firstOrNull { it.spaceId == space && it.url == url }
+    fun mergeLinks(target: String, links: List<Bookmark>, asTabs: Boolean): Int {
+        require(spaces.any { it.id == target })
+        val existing = if (asTabs) tabsOf(target).filterNot { it.private }.mapNotNull { it.url }
+            else bookmarks.filter { it.spaceId == target }.map { it.url }
+        val fresh = Workspaces.missing(existing, links)
+        for (link in fresh) {
+            if (asTabs) tabs.add(Tab(newId(), target, false).apply { url = link.url; title = link.title })
+            else bookmarks.add(Bookmark(target, link.url, link.title))
+        }
+        save()
+        return fresh.size
+    }
     fun toggleBookmark(tab: Tab) {
         val url = tab.url ?: return
         val old = bookmarked(url)

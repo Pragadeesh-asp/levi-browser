@@ -2,7 +2,13 @@
 
 A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are shown by [GeckoView](https://mozilla.github.io/geckoview/), the engine of Firefox, which comes with the app. It needs Android 8 or newer and works without any other LEVI app.
 
-## Install
+## Local Android 0.3.4 build
+
+Choose a Space or expand Skins on the launch screen. Assign a website to a Space under Sites and their Spaces. Inside a Space, open Tools and choose Space tools for snapshots, imports, Focus Mode, LEVI Pulse, tab limits, Tab Islands and QR sharing. Tap the star to bookmark a page in one Space or all current Spaces.
+
+Snapshots save up to 500 regular web tabs and the Space's bookmarks. The ten most recent snapshots stay on the device. Restoring merges missing links without replacing current tabs. Passwords, cookies and live page state stay outside snapshots. The Android device lock protects the app as a whole. CPU shows the app process only.
+
+## Install the public release
 
 1. On the phone, open the [LEVI Android 0.3.2 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2) and download one file:
    - `LEVI-0.3.2-Android-arm64.apk`: nearly every phone sold since 2017.
@@ -10,7 +16,7 @@ A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are 
    - `LEVI-0.3.2-Android-x86_64.apk`: Chromebooks and emulators.
 2. Open the file. Android asks once whether your browser may install apps; allow it for this file.
 
-LEVI is not in the Play Store, so Android may show its normal warning for an app installed from a website. Review the release and SHA-256 checksum, then allow your browser or Files app to install this APK if Android asks. Never turn off Play Protect or other security protections. The app does not update itself: Menu, Settings, "Look for an update" opens the releases page. A newer file installs over the old one and keeps your data.
+LEVI is not in the Play Store, so Android may show its normal warning for an app installed from a website. Review the release and SHA-256 checksum, then allow your browser or Files app to install this APK if Android asks. Never turn off Play Protect or other security protections. The app does not update itself: Tools, Settings, "Look for an update" opens the releases page. A newer file installs over the old one and keeps your data.
 
 ## What it does
 

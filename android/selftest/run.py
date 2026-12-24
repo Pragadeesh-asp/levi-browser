@@ -88,7 +88,7 @@ def main():
     shell(f'am start -W {APP}/com.levi.browser.MainActivity')
     until(lambda: find('Choose a Space') and find('Open Space Main'), 'the Space and skin launcher opens', 120)
     assert find(r'LEVI memory usage.*'), f'memory use is visible on the launcher\n{words()}'; shot('1-launcher'); ok('opens the Space and skin launcher with memory use')
-    tap('Use skin Sticker Lab'); until(lambda: find('Use skin Sticker Lab, selected'), 'skin selection updates in the launcher')
+    tap('Expand skins'); tap('Use skin Sticker Lab'); until(lambda: find('Use skin Sticker Lab, selected'), 'skin selection updates in the launcher')
     assert saved('state.json').get('settings', {}).get('skin') == 'a', 'the chosen skin is saved'
     tap('Open Space Main')
     until(lambda: find('Search or type an address'), 'the start page opens', 120); shot('2-start'); ok('opens the selected Space')
@@ -112,7 +112,7 @@ def main():
     limit = until(lambda: saved('usage-limits.json').get('signals'), 'the limit is seen', 90); assert len(limit) == 1 and limit[0]['resetAtUnix'], limit; shot('8-limit'); ok('sees a limit and when it ends')
     page['notice'] = ''; visit('/settings/usage'); until(lambda: saved('usage-limits.json').get('usage'), 'the usage page is read', 60); ok('reads the usage page')
 
-    tap('Menu'); shot('9-menu'); tap('Memory and storage')
+    tap('Tools'); shot('9-menu'); tap('Memory and storage')
     until(lambda: find('Storage on this phone') and re.search(r'\d+ MB for open pages', words()), 'memory panel opens and usage is measured', 60); time.sleep(2); shot('10-memory')
     text = words(); print('     ' + text.replace('\n', ' | ')); assert re.search(r'(Claude|Cookie page|Usage)\n\d+ MB', text), 'a tab shows its own memory'; ok('shows the memory of each tab')
     tap('Let other tabs sleep'); time.sleep(3); shot('11-asleep'); assert 'asleep, 0 MB' in words(); ok('lets tabs sleep'); tap('Close')
@@ -126,7 +126,11 @@ def main():
     until(lambda: find('Open Space Work'), 'the startup Space chooser returns', 90); tap('Open Space Work'); until(lambda: find('Space: Work'), 'it opens the same Space', 90)
     assert len(saved('state.json')['tabs']) == before; shot('13-again'); ok('brings tabs back')
 
-    tap('Menu'); shell('input swipe 540 2000 540 600'); time.sleep(1); tap('Block ads')
+    tap('Tools')
+    for _ in range(4):
+        if find('Block ads'): break
+        shell('input swipe 540 1750 540 650 350'); time.sleep(1)
+    tap('Block ads')
     try: until(lambda: 'Ads are blocked' in words() or 'uBlock0' in shell(f'run-as {APP} sh -c "ls -R files/mozilla | grep -i ublock"'), 'uBlock Origin is added', 90); ok('adds the ad blocker')
     except AssertionError as problem: print('WARN ', str(problem)[:600])
     shot('14-blocker')
