@@ -139,6 +139,17 @@ fun Context.spacePanel(tile: Int? = null): Drawable {
     return LayerDrawable(arrayOf(InsetDrawable(box(edge, if (tile == null) 19 else 14, 0),low,low,0,0),
         InsetDrawable(surface,0,0,low,low))).apply { paddingMode = LayerDrawable.PADDING_MODE_STACK }
 }
+/** Quiet surfaces for the phone start page and bottom controls. */
+fun Context.phoneSurface(radius: Int = 22, fill: Int = 0, stroke: Boolean = false): Drawable {
+    val skin = leviSkin(Browser.skinId)
+    return GradientDrawable().apply {
+        cornerRadius = dp(radius).toFloat()
+        setColor(if (fill != 0) fill else Color.argb(if (skin.dark) 232 else 192,
+            Color.red(skin.solid),Color.green(skin.solid),Color.blue(skin.solid)))
+        if (stroke) setStroke(dp(1), (skin.ink and 0xFFFFFF) or 0x22000000)
+    }
+}
+
 private fun mix(color: Int, ratio: Float): Int {
     fun channel(c: Int) = (255 - (255-c)*ratio).toInt()
     return Color.rgb(channel(Color.red(color)), channel(Color.green(color)), channel(Color.blue(color)))

@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var cover: FrameLayout
     private lateinit var tools: LinearLayout
     private lateinit var dock: LinearLayout
+    private lateinit var urlPill: LinearLayout
     private lateinit var progress: ProgressBar
     private lateinit var address: TextView
     private lateinit var count: TextView
@@ -88,7 +89,7 @@ class MainActivity : Activity() {
                     "Memory · ${sizeText(total)} total · ${sizeText(current)} this tab"
                 }
                 if (::memoryStatus.isInitialized) {
-                    memoryStatus.text = text
+                    memoryStatus.text = text.removePrefix("Memory · ").removePrefix("Memory usage · ")
                     memoryStatus.contentDescription = "LEVI memory usage: ${text.removePrefix("Memory · ").removePrefix("Memory usage · ")}; tap for details"
                     panels.memoryChanged(text)
                 }
@@ -303,10 +304,11 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER; contentDescription = name
                 setOnClickListener { run() }; asButton()
             }.sized(width, 40).margins(left = 4)
-        menuButton = action("Tools", "Tools", 57) { panels.menu() }
-        aiButton = action("AI", "Open LEVI AI", 42) { panels.ai() }
-        starButton = action("☆", "Bookmark", 38) { panels.bookmark() }.apply { font(21f, 650) }
-        val navigation = row(spaceButton.sized(46,48), address.sized(0,46,1f).margins(left=4,right=4), reloadButton.sized(44,44), starButton.sized(44,44)) { pad(6,4) }
+        menuButton = action("•••", "Tools", 48) { panels.menu() }.apply { font(18f,750) }
+        aiButton = action("✦ AI", "Open LEVI AI", 56) { panels.ai() }
+        starButton = action("☆", "Bookmark", 44) { panels.bookmark() }.apply { font(23f, 650) }
+        urlPill = row(starButton, address.sized(0,48,1f), reloadButton.sized(46,48)) { pad(2,0) }
+        address.apply { gravity = Gravity.CENTER; pad(1,0); font(15f,550) }
         memoryStatus = label("Memory · measuring…", 12f, 650, quiet = true, lines = 1).apply {
             gravity = Gravity.CENTER_VERTICAL; ellipsize = android.text.TextUtils.TruncateAt.END
             contentDescription = "LEVI memory usage; measuring"
@@ -315,18 +317,20 @@ class MainActivity : Activity() {
         val memoryRow = row(memoryButton, memoryStatus.sized(0, 30, 1f)) {
             pad(8, 0, 12, 0); background = pressable(box(shade(R.color.solid), 999, 0)); setOnClickListener { panels.memory() }; asButton()
         }.sized(MATCH_PARENT, 32)
-        val status = row(memoryRow.sized(0, 30, 1f), aiButton.sized(52,34).margins(left=8)) { pad(10,0,10,5) }
-        dock = row(backButton, forwardButton, addTabButton, count, menuButton) {
-            pad(6,6)
+        val status = row(spaceButton.sized(48,48),memoryRow.sized(0,42,1f),aiButton.sized(56,40)) { pad(8,2,12,2) }
+        val actions = row(backButton, forwardButton, addTabButton, count, menuButton) {
+            pad(0,2)
             for (i in 0 until childCount) {
                 val slot = FrameLayout(this@MainActivity)
                 val button = getChildAt(i)
                 removeViewAt(i)
-                slot.addView(button, FrameLayout.LayoutParams(dp(if (button === menuButton) 60 else 48),dp(48),Gravity.CENTER))
+                slot.addView(button, FrameLayout.LayoutParams(dp(if (button === addTabButton) 42 else 48),dp(if (button === addTabButton) 42 else 48),Gravity.CENTER))
                 addView(slot,i,LinearLayout.LayoutParams(0,dp(48),1f))
             }
         }
-        tools = column(navigation, status)
+        count.font(13f,750)
+        dock = column(urlPill,actions) { pad(14,6,14,2) }
+        tools = column(status)
         return tools
     }
 
@@ -341,17 +345,26 @@ class MainActivity : Activity() {
         val skin = leviSkin(Browser.skinId)
         root.background = SkinBackdropDrawable(this); cover.background = SkinBackdropDrawable(this)
         page.setBackgroundColor(skin.page)
-        tools.background = SkinBackdropDrawable(this)
-        dock.background = SkinBackdropDrawable(this)
-        ((tools.getChildAt(1) as LinearLayout).getChildAt(0)).background = pressable(box(skin.solid, 999, 0, skin.edge))
-        address.setTextColor(skin.ink); address.background = pressable(box(skin.solid, 999, 2))
-        count.setTextColor(skin.ink); count.background = box(skin.solid, 9, 0)
-        listOf(backButton, forwardButton, reloadButton).forEach { it.imageTintList = ColorStateList.valueOf(skin.ink); it.background = pressable(box(skin.solid, 12, 2)) }
-        memoryButton.imageTintList = ColorStateList.valueOf(skin.muted); memoryButton.background = RippleDrawable(ColorStateList.valueOf(0x33808080), null, null)
+        tools.background = null
+        dock.background = phoneSurface(0)
+        urlPill.background = phoneSurface(28,skin.solid,true)
+        address.background = null
+        count.setTextColor(skin.ink)
+        count.background = android.graphics.drawable.InsetDrawable(
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius=dp(7).toFloat(); setStroke(dp(2),skin.ink)
+            },dp(9),dp(10),dp(9),dp(10))
+        listOf(backButton, forwardButton, reloadButton).forEach {
+            it.imageTintList = ColorStateList.valueOf(skin.ink)
+            it.background = RippleDrawable(ColorStateList.valueOf(0x26808080),null,null)
+        }
         memoryStatus.setTextColor(skin.muted)
-        addTabButton.imageTintList = ColorStateList.valueOf(INK); addTabButton.background = pressable(box(skin.accent, 12, 2))
-        aiButton.setTextColor(INK); aiButton.background = pressable(box(skin.accent, 12, 2))
-        menuButton.setTextColor(skin.ink); menuButton.background = pressable(box(skin.solid, 12, 2))
+        memoryButton.imageTintList = ColorStateList.valueOf(skin.muted)
+        (memoryButton.parent as View).background = null
+        addTabButton.imageTintList = ColorStateList.valueOf(INK)
+        addTabButton.background = pressable(phoneSurface(24,skin.accent))
+        aiButton.setTextColor(skin.ink); aiButton.background = pressable(phoneSurface(24))
+        menuButton.setTextColor(skin.ink); menuButton.background = null
         starButton.setTextColor(skin.ink)
         progress.progressTintList = ColorStateList.valueOf(skin.accent)
         window.statusBarColor = android.graphics.Color.TRANSPARENT; window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -447,6 +460,7 @@ class MainActivity : Activity() {
         progress.progress = tab.progress; progress.visibility = if (tab.loading) View.VISIBLE else View.INVISIBLE
         progress.progressTintList = ColorStateList.valueOf(Browser.here.color)
         val url = tab.url
+        urlPill.visibility = if (url == null) View.GONE else View.VISIBLE
         address.text = when { url == null -> "Search or type an address"; url.startsWith("https://") || url.startsWith("http://") -> (if (url.startsWith("http://")) "Not secure · " else "") + hostOf(url); else -> url }
         address.setTextColor(ink)
         address.contentDescription = "Address: ${address.text}"
@@ -457,7 +471,7 @@ class MainActivity : Activity() {
         starButton.text = if (Browser.bookmarked(Browser.tab?.url) == null) "☆" else "★"
         starButton.isEnabled = Browser.tab?.let { !it.private && it.url != null } == true
         starButton.alpha = if (starButton.isEnabled) 1f else .45f
-        spaceButton.removeAllViews(); spaceButton.addView(badge(Browser.here), FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER)); spaceButton.contentDescription = "Space: ${Browser.here.name}"
+        spaceButton.removeAllViews(); spaceButton.addView(badge(Browser.here).apply { background=phoneSurface(20,Browser.here.color,true) }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER)); spaceButton.contentDescription = "Space: ${Browser.here.name}"
         paintTabStrip()
         fullScreen(tab.full)
     }
@@ -501,7 +515,7 @@ class MainActivity : Activity() {
         val words = label(text, 15f, 600).apply { setTextColor(INK); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }.sized(0, WRAP_CONTENT, 1f)
         val box = row(words) { background = box(Browser.here.color, 14, 4, if (Browser.here.color == 0) INK else shade(R.color.edge)); pad(18, 13, 20, 17) }
         if (action != null) box.addView(TextView(this).font(15f, 750).apply { this.text = action; setTextColor(INK); gravity = Gravity.CENTER; minHeight = dp(48); pad(16, 0, 4, 0); setOnClickListener { hideNote.run(); act() }; asButton() })
-        root.addView(box, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(66)) })
+        root.addView(box, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(125)) })
         note = box; root.removeCallbacks(hideNote); root.postDelayed(hideNote, 4000L + text.length * 60)
     }
     fun copy(text: String) { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("LEVI", text)) }

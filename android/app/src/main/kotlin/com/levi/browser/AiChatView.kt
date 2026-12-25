@@ -70,7 +70,8 @@ class AiChatView(
     }
 
     private fun renderWelcome(config: AiStatus) {
-        content.addView(at.heading("What can I help with?", 23f).margins(0, 10, 0, 8))
+        content.addView(at.row(at.heading("What can I help with?", 23f).sized(0,WRAP_CONTENT,1f),
+            at.panels.mascot().sized(108,108)).sized(MATCH_PARENT,WRAP_CONTENT).margins(top=10,bottom=12))
         content.addView(at.label("LEVI AI sends text to the service you chose. It cannot click links or take actions on websites.", 14f, quiet = true).margins(bottom = 14))
         if (!config.ready) {
             content.addView(at.button("Connect an AI service", at.shade(R.color.yellow), R.drawable.ic_settings) { settings() }.margins(bottom = 14))

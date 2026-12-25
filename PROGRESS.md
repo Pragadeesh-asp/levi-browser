@@ -371,3 +371,7 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 - Android 14 debug trial passed 111/111 page checks and 12/12 revisits in 591.88 seconds. Median times were 4434 ms and 3112 ms. Up to three live sessions were observed in the test Space. An earlier emulator run was interrupted.
 - Large-grid input timed out after the trial. Bounded rendering to five rows and delayed filtering. Reinstalled over the 111 saved tabs, tested SQLite search, pagination, close and wake without another app timeout. The full workload preceded this UI change.
 - All 11 JVM tests, release lint, builds and three APK signing checks passed. Signed x86_64 upgraded over 0.3.4 and reopened example.org. Real ARM hardware, protected credentials and long-duration stability remain unverified. No Windows edits or publication.
+
+## Android 0.3.6 mobile browsing and Space chooser
+- Moved the website address field to the bottom and kept the active editor above the keyboard. Added start-page shortcuts, a compact Space list and a mascot inside LEVI AI only.
+- Debug and release builds, release lint and 11 unit tests passed. Verified all APK signatures and checksums. Upgraded the signed Android 14 emulator app, opened its existing Space and created a mint Space. Checked skins, AI, example.org, Wikipedia and address editing. No physical phone or AI account test. No publication.

@@ -27,20 +27,33 @@ class Panels(private val at: MainActivity) {
         memoryStatus.apply { pad(22, 0, 10, 6) },
     )
     private val scroller = ScrollView(at).apply { addView(column); isFillViewport = true; clipToPadding = false }
-    val layer = at.column(head, scroller.sized(MATCH_PARENT, 0, 1f)) { background = SkinBackdropDrawable(at); isClickable = true; visibility = View.GONE }
+    private val composer = at.column()
+    val layer = at.column {
+        addView(head.sized(MATCH_PARENT,WRAP_CONTENT))
+        addView(scroller.sized(MATCH_PARENT, 0, 1f))
+        addView(composer.sized(MATCH_PARENT, WRAP_CONTENT))
+        background = SkinBackdropDrawable(at); isClickable = true; visibility = View.GONE
+    }
     private var build: (() -> Unit)? = null
     private var typing = false
     private val timer = Handler(Looper.getMainLooper())
     private var breakRunnable: Runnable? = null
     private val isOpen get() = layer.visibility == View.VISIBLE
 
+    private val launcherMemory = at.label("Measuring…",12f,550,quiet=true,lines=1).apply {
+        gravity=Gravity.CENTER_VERTICAL or Gravity.END
+        contentDescription="LEVI memory usage"
+    }
     fun memoryChanged(text: String) {
+        launcherMemory.text = text.removePrefix("Memory · ").removePrefix("Memory usage · ")
+        launcherMemory.contentDescription = "LEVI memory usage: $text"
         memoryStatus.text = text
         memoryStatus.contentDescription = "LEVI memory usage: ${text.removePrefix("Memory · ").removePrefix("Memory usage · ")}"
     }
 
     private fun open(name: String, top: Boolean = true, content: () -> Unit) {
         if (title.text == "Breathing break" && name != "Breathing break") stopBreak()
+        composer.removeAllViews()
         layer.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         head.visibility = if (top) View.VISIBLE else View.GONE
         at.behind(true); title.text = name; typing = false; build = content; draw(); scroller.scrollTo(0, 0)
@@ -50,7 +63,7 @@ class Panels(private val at: MainActivity) {
         }
     }
     private fun draw() { column.removeAllViews(); column.pad(18, 8, 18, 28); build?.invoke() }
-    fun close() { stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
+    fun close() { composer.removeAllViews(); stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
     fun back(): Boolean { if (!isOpen) return false; close(); return true }
     fun refresh() { if (isOpen && !typing) draw() }
     fun skinChanged() {
@@ -71,7 +84,7 @@ class Panels(private val at: MainActivity) {
     private var skinsOpen = false
     private var tip = 0
 
-    private fun mascot(): View {
+    fun mascot(): View {
         val (name, art) = when (Browser.skinId) {
             "a" -> "Patch" to R.drawable.mascot_a
             "c" -> "Nox" to R.drawable.mascot_c
@@ -80,7 +93,7 @@ class Panels(private val at: MainActivity) {
             "f" -> "Coin" to R.drawable.mascot_f
             else -> "Floe" to R.drawable.mascot_b
         }
-        val tips = listOf("Pick a Space", "Tap Skins", "Try split view", "Explore Tools")
+        val tips = listOf("Ask a question", "Explain a page", "Compare tabs", "Ask about text")
         val caption = at.label(tips[tip], 11f, 650, lines = 1).apply { gravity = Gravity.CENTER }
         val figure = android.widget.ImageView(at).apply { setImageResource(art); adjustViewBounds = true }
         return at.column {
@@ -98,50 +111,50 @@ class Panels(private val at: MainActivity) {
         }
     }
 
-    fun launcher(): Unit = open("Choose a Space") {
-        val wide = at.resources.configuration.screenWidthDp >= 600
-        val grid = Flow(at)
+    private var showSetup = false
+
+    fun launcher(): Unit = open("Choose a Space", false) {
+        (launcherMemory.parent as? android.view.ViewGroup)?.removeView(launcherMemory)
+        val top = at.row(at.heading("LEVI",22f), launcherMemory.sized(0,WRAP_CONTENT,1f).margins(left=8),
+            at.iconButton(R.drawable.ic_stop,"Close") { close() })
+        add(top.sized(MATCH_PARENT,WRAP_CONTENT))
+        add(at.heading("Choose a Space",30f).margins(top=22,bottom=6))
+        add(at.label("Separate tabs, history and sign-ins.",15f,quiet=true).margins(bottom=22))
+        val list = at.column { background = at.phoneSurface(); pad(12,6) }
         for (space in Browser.spaces) {
             val n = Browser.tabsOf(space.id).count { it.url != null && !it.private }
-            val tile = at.column {
-                gravity = Gravity.CENTER_HORIZONTAL
-                val face = at.column {
-                    background = at.pressable(at.spacePanel(space.color))
-                    gravity = Gravity.CENTER
-                    addView(at.label(space.name.take(1).uppercase(), 19f, 750).apply {
-                        gravity = Gravity.CENTER; background = at.box(at.shade(R.color.solid), 10, 0)
-                    }.sized(34, 34))
-                    contentDescription = "Open Space ${space.name}"
-                    setOnClickListener { close(); Browser.switch(space.id) }; asButton()
-                }
-                addView(face.sized(66, 66))
-                addView(at.label(space.name, 14f, 750, lines = 1).apply { gravity = Gravity.CENTER }.margins(top = 6))
-                addView(at.label(if (n == 1) "1 tab" else "$n tabs", 12f, quiet = true, lines = 1).apply { gravity = Gravity.CENTER })
-                addView(at.button("Edit") { edit(space) }.apply { contentDescription = "Change ${space.name}"; font(12f, 700); pad(8, 3, 10, 5) }.sized(65, 40).margins(top = 4))
+            val detail = when(n) { 0 -> "No open pages"; 1 -> "1 tab"; else -> "$n tabs" }
+            val initials = at.badge(space,44).apply { background=at.phoneSurface(24,space.color) }
+            val words = at.column(at.label(space.name,17f,650,lines=1),
+                at.label(if (at.protectedSpace(space.id)) "$detail · Locked" else detail,13f,quiet=true))
+            val choose = at.row(initials,words.sized(0,WRAP_CONTENT,1f).margins(left=14)) {
+                minimumHeight=at.dp(74)
+                contentDescription="Open Space ${space.name}"
+                setOnClickListener { close(); Browser.switch(space.id) }; asButton()
             }
-            grid.addView(tile.sized(82, WRAP_CONTENT))
+            list.addView(at.row(choose.sized(0,WRAP_CONTENT,1f),
+                at.iconButton(R.drawable.ic_edit,"Change ${space.name}") { edit(space) }))
+            list.addView(View(at).apply { setBackgroundColor((at.ink and 0xffffff) or 0x16000000) }
+                .sized(MATCH_PARENT,1).margins(left=58))
         }
-        grid.addView(at.column {
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(at.button("+") { edit(null) }.apply { font(25f,750); contentDescription = "New Space" }.sized(66,66))
-            addView(at.label("New Space", 13f, 750).margins(top = 6))
-        }.sized(82, WRAP_CONTENT))
-        val prompt = at.label("Each Space has its own sign-ins, cookies and history.", 14f, quiet = true)
-        val chooser = at.card {
-            background = at.spacePanel(); pad(14,14,17,17)
-            if (wide) addView(prompt.margins(bottom = 14))
-            addView(grid)
-        }
-        if (wide) add(at.row(chooser.sized(0, WRAP_CONTENT, 1f), mascot().sized(178,178).margins(left=12)) { gravity = Gravity.TOP })
-        else {
-            add(at.row(at.column(at.heading("LEVI Browser", 20f), prompt).sized(0, WRAP_CONTENT, 1f), mascot().sized(120,120).margins(left=8)).margins(bottom=12))
-            add(chooser)
-        }
-        add(at.button("Skins    ·    " + leviSkin(Browser.skinId).name + if (skinsOpen) "   ▲" else "   ▼") {
+        list.addView(at.item(R.drawable.ic_plus,"New Space") { edit(null) })
+        add(list.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=16))
+        add(at.item(R.drawable.ic_levi,"Skins",leviSkin(Browser.skinId).name) {
             skinsOpen = !skinsOpen; draw()
-        }.apply { contentDescription = if (skinsOpen) "Collapse skins" else "Expand skins" }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=10))
+        }.apply {
+            background=at.pressable(at.phoneSurface())
+            pad(16,12)
+            addView(at.label(if(skinsOpen) "−" else "+",21f,650))
+            contentDescription=if(skinsOpen) "Collapse skins" else "Expand skins"
+        }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
         if (skinsOpen) skinChoices()
-        launcherSettings()
+        add(at.item(R.drawable.ic_settings,"Sites, links and updates") {
+            showSetup = !showSetup; draw()
+        }.apply {
+            pad(16,10); background=at.pressable(at.phoneSurface())
+            addView(at.label(if(showSetup) "−" else "+",21f,650))
+        }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
+        if (showSetup) launcherSettings()
     }
 
     private fun skinChoices() {
@@ -225,7 +238,7 @@ class Panels(private val at: MainActivity) {
         typing = true
         val tab = Browser.tab; val results = at.column(); val here = tab?.url.orEmpty()
         val field = EditText(at).apply {
-            font(17f, 500); setText(here); hint = "Search or type an address"; setHintTextColor(at.muted); setSingleLine(); setSelectAllOnFocus(true); background = at.box(at.shade(R.color.solid), 14, 3); pad(16, 12, 19, 15)
+            font(17f, 500); setText(here); hint = "Search or type an address"; setHintTextColor(at.muted); setSingleLine(); setSelectAllOnFocus(true); background = at.phoneSurface(26,at.shade(R.color.solid),true); pad(16, 12, 16, 12)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING; contentDescription = "Address"
         }
         fun go(text: String) { if (text.isBlank()) return; close(); navigate(addressOf(text, Browser.search)) }
@@ -244,7 +257,7 @@ class Panels(private val at: MainActivity) {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) = suggest(s.toString())
         })
-        add(at.row(field.sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Close") { close() }) { pad(0, 4, 0, 10) })
+        composer.addView(at.row(field.sized(0, WRAP_CONTENT, 1f), at.iconButton(R.drawable.ic_stop, "Close") { close() }) { pad(14, 8, 6, 10) })
         val engines = android.widget.HorizontalScrollView(at).apply { isHorizontalScrollBarEnabled = false }
         val options = at.row()
         engines.addView(options)
@@ -266,16 +279,42 @@ class Panels(private val at: MainActivity) {
 
     /* ---------- The start page of a tab ---------- */
     fun home(): View = at.column {
-        pad(16, 18, 16, 24)
+        pad(20, 12, 20, 28)
         val space = Browser.here; val tab = Browser.tab
-        addView(at.card(fill = at.shade(R.color.solid)) {
-            background = at.spacePanel(); pad(16,16,19,19)
-            addView(at.label(space.name.uppercase() + " SPACE  ·  " + if (tab?.private == true) "PRIVATE" else "SIGNED IN SEPARATELY", 12f, 750, lines = 1))
-            addView(at.heading("Where to,\n${space.name}?", 34f).margins(top = 12, bottom = 16))
-            addView(at.button("Search or type an address", at.shade(R.color.solid), R.drawable.ic_find) { address() }.apply {
-                background = at.pressable(at.box(at.shade(R.color.solid), 999, 4)); pad(14,8,18,12)
-            }.sized(MATCH_PARENT, WRAP_CONTENT))
-        }.margins(top = 4, bottom = 20))
+        val compact = resources.configuration.screenHeightDp < 600
+        val logo = at.row(at.heading("LEV",50f),at.heading("I",50f).apply {
+            gravity = Gravity.CENTER
+            setTextColor(INK)
+            background = at.phoneSurface(13,at.shade(R.color.yellow))
+            rotation = 5f
+            pad(9,0)
+        }.margins(left=3)) { gravity=Gravity.CENTER }
+        addView(logo.sized(MATCH_PARENT,WRAP_CONTENT).margins(top=if(compact) 0 else 54))
+        addView(at.label(if(tab?.private==true) "Private browsing" else space.name,15f,650,quiet=true,lines=1)
+            .apply { gravity=Gravity.CENTER }.sized(MATCH_PARENT,WRAP_CONTENT).margins(top=6,bottom=24))
+        val find = at.item(R.drawable.ic_find,"Search or enter address") { address() }.apply {
+            background = at.pressable(at.phoneSurface(32,at.shade(R.color.solid),true))
+            pad(18,8); minimumHeight=at.dp(58)
+            addView(at.label("↗",19f,600))
+        }
+        addView(find.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=26))
+        val quick = at.row { gravity=Gravity.TOP }
+        fun shortcut(icon: Int, name: String, color: Int, act: () -> Unit) {
+            quick.addView(at.column {
+                gravity=Gravity.CENTER_HORIZONTAL
+                val glyph = android.widget.ImageView(at).apply {
+                    setImageResource(icon); setColorFilter(INK); background=at.phoneSurface(18,color); pad(13)
+                }
+                addView(glyph.sized(52,52))
+                addView(at.label(name,12f,650,lines=2).apply { gravity=Gravity.CENTER }.margins(top=8))
+                contentDescription=name; setOnClickListener { act() }; asButton()
+            }.sized(0,WRAP_CONTENT,1f))
+        }
+        shortcut(R.drawable.ic_library,"Library",spaceColors[0]) { library() }
+        shortcut(R.drawable.ic_tabs,"Tabs",spaceColors[2]) { tabs() }
+        shortcut(R.drawable.ic_private,"Private",spaceColors[4]) { Browser.open(null,private=true); address() }
+        shortcut(R.drawable.ic_privacy,"Privacy",spaceColors[3]) { privacy() }
+        addView(quick.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=28))
         if (tab?.private == true) addView(at.card(at.label("Private tab", 17f, 700), at.label("LEVI does not save what you do in this tab. You stay signed out, and websites can still see your visit.", 14.5f, quiet = true).margins(top = 4)))
         if (tab?.private == true) return@column
         val next = Browser.prompts.next(space.id); val limit = Browser.limits.of(space.id)
@@ -284,17 +323,22 @@ class Panels(private val at: MainActivity) {
             addView(words(if (limit != null) "Claude’s limit is reached" + (limit.resetAt?.let { ". Ready again in ${timeLeft(it)}." } ?: ".") else "Your next prompt for Claude", 16f, 700))
             if (next != null) { addView(words(next.text, 15f, 400).margins(top = 4, bottom = 12)); addView(buttons(at.button("Open prompt") { Browser.openPrompt(next, space.id) }, at.button("All prompts") { prompts() })) }
         })
-        if (Browser.blocker == null && !Browser.blockerOffered) addView(at.card(at.label("Block ads?", 17f, 700), at.label("LEVI adds uBlock Origin, a free and open-source ad blocker, from Mozilla’s add-on website (about 4 MB).", 14.5f, quiet = true).margins(top = 4, bottom = 12)) {
-            addView(buttons(at.button("Block ads", at.shade(R.color.teal)) { block(true) }, at.button("Not now") { Browser.blockerOffered = true; Browser.save(); at.refresh() }))
-        })
+        if (Browser.blocker == null && !Browser.blockerOffered) addView(
+            at.item(R.drawable.ic_leaf,"Block ads","Set up uBlock Origin") { extensions() }.apply {
+                background=at.phoneSurface()
+                pad(14,10)
+                addView(at.iconButton(R.drawable.ic_stop,"Dismiss") {
+                    Browser.blockerOffered=true; Browser.save(); at.refresh()
+                })
+            }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=16))
         val marks = Browser.bookmarks.filter { it.spaceId == space.id }
         if (marks.isNotEmpty()) addView(at.heading("Bookmarks").margins(2, 6, 0, 4))
         val tiles = Flow(at)
         marks.take(12).forEach { mark ->
             tiles.addView(at.column {
                 gravity = Gravity.CENTER_HORIZONTAL
-                background = at.pressable(at.box(at.shade(R.color.solid), 12, 2))
-                pad(4, 6, 6, 8)
+                background = at.pressable(at.phoneSurface(16))
+                pad(4, 6, 4, 8)
                 addView(at.label(mark.title.take(1).uppercase(), 14f, 750).apply {
                     background = at.box(space.color, 8, 0); setTextColor(INK); gravity = Gravity.CENTER
                 }.sized(28,28))
@@ -304,13 +348,16 @@ class Panels(private val at: MainActivity) {
             }.sized(70,WRAP_CONTENT))
         }
         if (marks.isNotEmpty()) addView(tiles)
-        addView(at.card(at.heading("Open Spaces", 17f)) {
-            Browser.spaces.forEach { other ->
-                val count = Browser.tabsOf(other.id).count { !it.private }
-                addView(at.item(R.drawable.ic_tabs, other.name + if (space.id == other.id) " (here)" else "", if (count == 1) "1 tab" else "$count tabs") { Browser.switch(other.id) })
-            }
-        }.margins(top=12))
-        if (marks.isEmpty()) addView(at.label("Each Space keeps its own tabs, bookmarks and sign-ins, so you can use one account per Space.", 14.5f, quiet = true).margins(2, 4))
+        val recent = Browser.history.filter { it.spaceId==space.id && Workspaces.web(it.url) }.take(3)
+        if (recent.isNotEmpty()) {
+            addView(at.heading("Recently visited",18f).margins(top=12,bottom=10))
+            addView(at.column {
+                background=at.phoneSurface()
+                pad(10,6)
+                recent.forEach { visit -> addView(at.item(R.drawable.ic_forward,
+                    visit.title.ifBlank { hostOf(visit.url) }, hostOf(visit.url)) { navigate(visit.url) }) }
+            }.sized(MATCH_PARENT,WRAP_CONTENT))
+        }
     }
     private fun block(on: Boolean) {
         at.say(if (Browser.blocker == null) "Adding the ad blocker…" else if (on) "Ads are blocked." else "Ad blocking is off.")
@@ -841,18 +888,7 @@ class Panels(private val at: MainActivity) {
     }
 
     /* ---------- Spaces ---------- */
-    fun spaces(): Unit = open("Spaces") {
-        add(at.label("Each Space has its own tabs, bookmarks and sign-ins.", 15f, quiet = true).margins(2, 0, 0, 14))
-        for (space in Browser.spaces) {
-            val shown = space.id == Browser.space; val tabs = Browser.tabsOf(space.id).count { it.url != null }; val limit = Browser.limits.of(space.id)
-            val words = at.column(at.label(space.name, 17f, 700, lines = 1), at.label(listOfNotNull(if (tabs == 1) "1 tab" else "$tabs tabs", limit?.let { "Claude’s limit" + (it.resetAt?.let { end -> " ends in ${timeLeft(end)}" } ?: " is reached") }).joinToString(" · "), 13.5f, quiet = true))
-            if (shown) words.children().forEach { (it as android.widget.TextView).setTextColor(INK) }
-            add(at.row(at.badge(space, 40), words.sized(0, WRAP_CONTENT, 1f).margins(left = 14), at.iconButton(R.drawable.ic_edit, "Change ${space.name}") { edit(space) }.also { if (shown) it.imageTintList = android.content.res.ColorStateList.valueOf(INK) }) {
-                background = at.pressable(at.box(if (shown) space.color else at.shade(R.color.solid))); pad(14, 10, 9, 13); setOnClickListener { close(); Browser.switch(space.id) }; asButton()
-            }.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 12))
-        }
-        add(at.button("New Space", at.shade(R.color.yellow), R.drawable.ic_plus) { edit(null) }.margins(top = 4))
-    }
+    fun spaces() = launcher()
 
     /* ---------- LEVI AI ---------- */
     fun ai(): Unit = open("LEVI AI") {

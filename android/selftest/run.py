@@ -91,7 +91,7 @@ def main():
     tap('Expand skins'); tap('Use skin Sticker Lab'); until(lambda: find('Use skin Sticker Lab, selected'), 'skin selection updates in the launcher')
     assert saved('state.json').get('settings', {}).get('skin') == 'a', 'the chosen skin is saved'
     tap('Open Space Main')
-    until(lambda: find('Search or type an address'), 'the start page opens', 120); shot('2-start'); ok('opens the selected Space')
+    until(lambda: find('Search or enter address'), 'the start page opens', 120); shot('2-start'); ok('opens the selected Space')
     assert find(r'LEVI memory usage.*'), f'memory use stays visible while browsing\n{words()}'; ok('keeps memory use visible in the browser')
 
     visit('/cookie'); until(lambda: seen['cookies'], 'a page opens', 90); time.sleep(3); shot('2-page'); ok('opens a link from another app')
