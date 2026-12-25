@@ -2,11 +2,13 @@
 
 A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are shown by [GeckoView](https://mozilla.github.io/geckoview/), the engine of Firefox, which comes with the app. It needs Android 8 or newer and works without any other LEVI app.
 
-## Local Android 0.3.6 build
+## Local Android 0.3.7 build
 
 Start in the Space list. Tap the pencil to edit a Space or expand Skins to choose a theme. Fresh profiles start with the Windows Frosted Brutal theme and mint accent. Existing Spaces retain their saved colors. The mascot appears on the LEVI AI welcome screen.
 
 New tabs show search and shortcuts for Library, Tabs, Private and Privacy. On a website, tap the address field above the bottom controls to edit the URL or search. The bottom row contains back, forward, new tab, tab count and the three-dot Tools menu. The Space badge, memory and AI stay at the top.
+
+Tap the tab count to see previews in the current Space. The magnifier searches the selected tab group. Tap a card to open it, its × to close it, or + to create a tab in the selected mode. The bottom label shows your Space. Regular tabs use reduced screenshots of the visible website, including when asleep. Preview images are held in a 12 MiB memory cache. A page can show its initial until it has been viewed or after the cache is cleared. Private tabs have no image previews.
 
 Space Lock can ask for the Android device credential again when switching into a selected Space or copying links through Space Transfer. This enables the app lock as well. Everyone who knows the device credential can unlock it. It does not encrypt a Space with a separate password. When deleting a Space you can copy regular web tabs and bookmarks to another Space before confirming deletion.
 

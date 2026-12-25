@@ -54,6 +54,7 @@ class Panels(private val at: MainActivity) {
     private fun open(name: String, top: Boolean = true, content: () -> Unit) {
         if (title.text == "Breathing break" && name != "Breathing break") stopBreak()
         composer.removeAllViews()
+        composer.background=null
         layer.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         head.visibility = if (top) View.VISIBLE else View.GONE
         at.behind(true); title.text = name; typing = false; build = content; draw(); scroller.scrollTo(0, 0)
@@ -625,16 +626,49 @@ class Panels(private val at: MainActivity) {
     }
 
     /* ---------- Tabs ---------- */
-    fun tabs(): Unit = open("Tabs") {
+    fun previewReady(tab: Tab, bitmap: android.graphics.Bitmap) {
+        if (!isOpen || title.text != "Tabs" || tab.private || tab.spaceId != Browser.space) return
+        column.findViewWithTag<android.widget.ImageView>("preview-${tab.id}")?.apply {
+            setImageBitmap(bitmap)
+            visibility = View.VISIBLE
+        }
+    }
+
+    fun tabs(): Unit = open("Tabs",false) {
+        at.capturePreview()
         val space = Browser.here
-        val search = input("", "Find tabs by name or website")
+        var incognito = Browser.tab?.private == true
+        val search = input("", "Search tabs").apply {
+            background=at.phoneSurface(24)
+            pad(18,10)
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            visibility=View.GONE
+        }
         val grid = at.column()
-        val summary = at.label("", 14f, 700, lines=2)
-        add(at.row(at.badge(space, 32), summary.sized(0,WRAP_CONTENT,1f).margins(left=10,right=10),
-            at.button("New tab", at.shade(R.color.yellow), R.drawable.ic_plus) { close(); Browser.open(null); address() }
-        ).sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
+        val normal = at.label("",14f,700,lines=1).apply { gravity=Gravity.CENTER; asButton() }
+        val secret = at.label("Private",14f,700,lines=1).apply { gravity=Gravity.CENTER; asButton() }
+        val switcher = at.row(normal.sized(0,40,1f),secret.sized(0,40,1f)) {
+            pad(4); background=at.phoneSurface(28)
+        }
+        val find = at.iconButton(R.drawable.ic_find,"Search tabs") {
+            val show = search.visibility != View.VISIBLE
+            search.visibility = if(show) View.VISIBLE else View.GONE
+            if (!show) search.setText("")
+            at.keyboard(show,search)
+        }
+        val exit = at.iconButton(R.drawable.ic_stop,"Close") { close() }
+        add(at.row(find,switcher.sized(0,48,1f),exit).sized(MATCH_PARENT,WRAP_CONTENT).margins(top=6,bottom=14))
         add(search.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom=12))
         add(grid.sized(MATCH_PARENT,WRAP_CONTENT))
+        val create = at.iconButton(R.drawable.ic_plus,"New tab",at.shade(R.color.yellow)) {
+            close(); Browser.open(null,private=incognito); address()
+        }.apply { background=at.pressable(at.phoneSurface(26,at.shade(R.color.yellow))) }
+        val summary = at.label("",14f,700,lines=1).apply { gravity=Gravity.CENTER }
+        val done = at.label("Done",16f,750).apply {
+            gravity=Gravity.CENTER; setOnClickListener { close() }; asButton()
+        }
+        composer.background=at.phoneSurface(0)
+        composer.addView(at.row(create,summary.sized(0,WRAP_CONTENT,1f),done.sized(62,48)) { pad(18,8) })
         val perRow = (at.resources.configuration.screenWidthDp / (165 * at.resources.configuration.fontScale.coerceAtLeast(1f))).toInt().coerceIn(1,4)
         // Bound native view construction even for hundreds of restored tabs.
         val pageSize = perRow * 5
@@ -643,11 +677,29 @@ class Panels(private val at: MainActivity) {
             grid.removeAllViews()
             val query = search.text.toString().trim()
             val all = Browser.tabsOf(space.id)
-            val matches = all.filter { query.isBlank() || it.title.contains(query,true) || it.url.orEmpty().contains(query,true) }
+            val regularCount = all.count { !it.private }
+            normal.text = if (regularCount == 1) "1 tab" else "$regularCount tabs"
+            secret.text = if (all.size == regularCount) "Private" else "Private · ${all.size-regularCount}"
+            create.contentDescription = if (incognito) "New private tab" else "New tab"
+            for (label in listOf(normal,secret)) {
+                val active = (label === secret) == incognito
+                label.isSelected=active
+                label.background=if(active) at.phoneSurface(22,if(incognito) spaceColors[2] else space.color) else null
+                label.setTextColor(if(active) INK else at.ink)
+            }
+            val matches = all.filter { it.private == incognito && (query.isBlank() || it.title.contains(query,true) || it.url.orEmpty().contains(query,true)) }
                 .sortedByDescending { it.usedAt }
             if (offset >= matches.size) offset = (offset - pageSize).coerceAtLeast(0)
-            summary.text = space.name + "  ·  " + matches.size + if (matches.size == 1) " tab" else " tabs"
-            if (matches.isEmpty()) grid.addView(at.label("No matching tabs"))
+            summary.text = if(query.isNotBlank()) "${matches.size} found" else space.name + if(incognito) " · Private" else " Space"
+            if (matches.isEmpty()) {
+                val empty = when {
+                    query.isNotBlank() -> "No matching tabs"
+                    incognito -> "No private tabs"
+                    else -> "No open tabs"
+                }
+                grid.addView(at.label(empty,20f,700).apply { gravity=Gravity.CENTER }.sized(MATCH_PARENT,WRAP_CONTENT).margins(top=90))
+                if(query.isBlank()) grid.addView(at.label("Tap + to start browsing",14f,quiet=true).apply { gravity=Gravity.CENTER }.sized(MATCH_PARENT,WRAP_CONTENT).margins(top=8))
+            }
             if (matches.size > pageSize) {
                 val range = at.label("${offset + 1}–${minOf(offset + pageSize,matches.size)} of ${matches.size}",14f,700)
                     .apply { gravity=Gravity.CENTER }
@@ -658,35 +710,63 @@ class Panels(private val at: MainActivity) {
                 grid.addView(at.row(prev,range.sized(0,WRAP_CONTENT,1f),next).sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=10))
             }
             for (group in matches.drop(offset).take(pageSize).chunked(perRow)) {
-                val row = at.row()
+                val row = at.row { gravity = Gravity.TOP }
                 for (index in 0 until perRow) {
                     val tab = group.getOrNull(index)
                     val layout = LinearLayout.LayoutParams(0,WRAP_CONTENT,1f).apply { if (index>0) leftMargin = at.dp(10) }
-                    if (tab == null) { row.addView(View(at),layout); continue }
+                    if (tab == null) { row.addView(View(at),LinearLayout.LayoutParams(0,0,1f).apply { leftMargin=at.dp(10) }); continue }
                     val selected = tab === Browser.tab
                     val host = hostOf(tab.url).ifBlank { "New tab" }
                     val name = tab.title.ifBlank { host }
                     val state = when {
-                        tab.private -> "Private"
                         selected -> "Current"
                         tab.playing -> "Playing"
                         tab.session == null && tab.url != null -> "Sleeping"
                         tab.loading -> "Loading"
-                        else -> "Open"
-                    }
-                    val tag = at.label(state,12f,750,lines=1).apply {
-                        setTextColor(INK); gravity = Gravity.CENTER
-                        background = at.box(if (selected) space.color else at.shade(R.color.yellow),10,0,INK)
+                        else -> ""
                     }
                     val dismiss = at.iconButton(R.drawable.ic_stop,"Close $name") {
                         Browser.close(tab)
                         if (isOpen) render()
-                    }.sized(42,42)
-                    val card = at.column(at.row(tag.sized(0,30,1f), dismiss),
-                        at.label(name,15f,750,lines=2).apply { minLines=2 }.margins(top=8),
-                        at.label(host,12f,quiet=true,lines=1).margins(top=6)) {
-                        background = at.pressable(if (selected) at.spacePanel() else at.box(at.shade(R.color.solid),16,3))
-                        pad(10,6,12,14)
+                    }.sized(42,44)
+                    val caption = at.label(if (tab.private) "Private tab" else name,13f,700,lines=1)
+                    if (selected) {
+                        caption.setTextColor(INK)
+                        dismiss.imageTintList=android.content.res.ColorStateList.valueOf(INK)
+                    }
+                    val header = at.row(caption.sized(0,WRAP_CONTENT,1f),dismiss) { pad(11,0,0,0) }
+                    val preview = FrameLayout(at).apply {
+                        background = at.phoneSurface(13,at.shade(R.color.page))
+                        clipToOutline = true
+                        val fallback = when {
+                            tab.private -> "Private"
+                            tab.url == null -> "LEVI"
+                            else -> host.take(1).uppercase()
+                        }
+                        addView(at.label(fallback,if (tab.private) 18f else 30f,750).apply {
+                            gravity=Gravity.CENTER; setTextColor(INK)
+                            background = at.spacePanel(if (tab.private) spaceColors[2] else space.color)
+                        },FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT))
+                        if(!tab.private) addView(android.widget.ImageView(at).apply {
+                            tag = "preview-${tab.id}"
+                            scaleType=android.widget.ImageView.ScaleType.CENTER_CROP
+                            val image = PagePreviews.get(tab)
+                            setImageBitmap(image)
+                            visibility = if(image == null) View.GONE else View.VISIBLE
+                        },FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT))
+                        if(state.isNotEmpty()) addView(at.label(state,11f,700,lines=1).apply {
+                            background=at.phoneSurface(16,if(selected) space.color else at.shade(R.color.yellow))
+                            setTextColor(INK); pad(9,4)
+                        },FrameLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT,Gravity.BOTTOM or Gravity.START).apply {
+                            setMargins(at.dp(7),0,0,at.dp(7))
+                        })
+                    }
+                    val card = at.column {
+                        background=at.pressable(at.box(if(selected) space.color else at.shade(R.color.solid),18,if(selected) 3 else 1))
+                        pad(5,0,if(selected) 8 else 6,if(selected) 8 else 6)
+                        addView(header.sized(MATCH_PARENT,44))
+                        val height = ((at.resources.configuration.screenWidthDp-36)/perRow-22).coerceIn(125,240)
+                        addView(preview.sized(MATCH_PARENT,height))
                         setOnClickListener { close(); Browser.show(tab) }; asButton()
                     }
                     row.addView(card,layout)
@@ -694,6 +774,16 @@ class Panels(private val at: MainActivity) {
                 grid.addView(row.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
             }
         }
+        fun mode(privateMode: Boolean) {
+            if (privateMode == incognito) return
+            incognito = privateMode
+            offset = 0
+            search.setText("")
+            scroller.scrollTo(0,0)
+            render()
+        }
+        normal.setOnClickListener { mode(false) }
+        secret.setOnClickListener { mode(true) }
         val update = Runnable { if (search.isAttachedToWindow) { offset = 0; render() } }
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s:CharSequence?, start:Int, count:Int, after:Int) {}

@@ -18,8 +18,8 @@ android {
         applicationId = "com.levi.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 306
-        versionName = "0.3.6"
+        versionCode = 307
+        versionName = "0.3.7"
         buildConfigField("String", "CLAUDE", "\"https://claude.ai\"")
     }
     signingConfigs {

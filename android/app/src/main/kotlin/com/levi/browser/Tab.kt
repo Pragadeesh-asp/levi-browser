@@ -12,6 +12,8 @@ import org.mozilla.geckoview.WebExtension
 
 /** One tab. It has a page only while it is awake; asleep, it is an address and a saved state. */
 class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSession.ContentDelegate, GeckoSession.NavigationDelegate, GeckoSession.ProgressDelegate, MediaSession.Delegate, org.mozilla.geckoview.ContentBlocking.Delegate {
+    internal var previewRevision = 0
+    internal var previewBusy = false
     var blocked = 0
         private set
     internal var trialData: org.json.JSONObject? = null
@@ -64,6 +66,7 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
         return make().also { it.open(Browser.runtime); if (state != null && state.size > 0) it.restoreState(state) else it.loadUri(address) }
     }
     fun go(address: String) {
+        PagePreviews.forget(this)
         selectedText = ""
         if (Browser.focusBlocked(address)) {
             url = address; failed = "This site is set aside while you focus."; loading = false; progress = 0; changed(); return
@@ -96,6 +99,7 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     }
     override fun onLocationChange(session: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
         if (url == null || url == "about:blank" && this.url != null) return
+        if (this.url != url) PagePreviews.forget(this)
         this.url = url; page = url; failed = null
         selectedText = ""
         Browser.applySiteLook(this)
@@ -103,8 +107,19 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     }
     override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { canBack = canGoBack; changed() }
     override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { canForward = canGoForward; changed() }
-    override fun onPageStart(session: GeckoSession, url: String) { loading = true; progress = 5; changed() }
-    override fun onPageStop(session: GeckoSession, success: Boolean) { loading = false; changed() }
+    override fun onPageStart(session: GeckoSession, url: String) {
+        if (this.session !== session) return
+        if (this.url != url) PagePreviews.forget(this)
+        loading = true; progress = 5; changed()
+    }
+    override fun onFirstContentfulPaint(session: GeckoSession) {
+        if (this.session === session) Browser.screen?.schedulePreview(this)
+    }
+    override fun onPageStop(session: GeckoSession, success: Boolean) {
+        if (session !== this.session) return
+        loading = false; changed()
+        if (success) Browser.screen?.schedulePreview(this) else PagePreviews.forget(this)
+    }
     override fun onProgressChange(session: GeckoSession, progress: Int) { this.progress = progress; changed() }
     override fun onSecurityChange(session: GeckoSession, securityInfo: GeckoSession.ProgressDelegate.SecurityInformation) { secure = securityInfo.isSecure; changed() }
     override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) { sessionState.toString()?.let { Browser.savePage(this, it) } }

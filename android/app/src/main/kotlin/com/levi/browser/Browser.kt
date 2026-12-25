@@ -25,7 +25,7 @@ class App : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         @Suppress("DEPRECATION")
-        if (Browser.started && (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE)) Browser.sleepOthers(0)
+        if (Browser.started && (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE)) { PagePreviews.clear(); Browser.sleepOthers(0) }
     }
 }
 
@@ -270,6 +270,7 @@ object Browser {
     fun close(gone: Tab) {
         val at = tabsOf(gone.spaceId).indexOf(gone); val shown = gone === tab
         if (at < 0) return
+        PagePreviews.forget(gone)
         gone.end(); tabs.remove(gone); forgetPage(gone)
         val closesSplit = splitId == gone.id || shown && splitId != null
         if (closesSplit) splitId = null
@@ -296,7 +297,7 @@ object Browser {
     /** Deletes a Space with its tabs, sign-ins and bookmarks. */
     fun deleteSpace(gone: Space) {
         if (spaces.size < 2) return
-        tabsOf(gone.id).forEach { it.end(); tabs.remove(it); forgetPage(it); it.prompt?.let(::back) }
+        tabsOf(gone.id).forEach { PagePreviews.forget(it); it.end(); tabs.remove(it); forgetPage(it); it.prompt?.let(::back) }
         workspaces.data.remove(gone.id)
         spaces.remove(gone); current.remove(gone.id)
         bookmarks.removeAll { it.spaceId == gone.id }; history.removeAll { it.spaceId == gone.id }
@@ -308,7 +309,7 @@ object Browser {
     }
     /** Signs a Space out everywhere and deletes what websites stored in it. */
     fun clearSpace(id: String) {
-        tabsOf(id).forEach { it.sleep() }
+        tabsOf(id).forEach { PagePreviews.forget(it); it.sleep() }
         runtime.storageController.clearDataForSessionContext(id)
         if (id == space) screen?.showTab()
     }

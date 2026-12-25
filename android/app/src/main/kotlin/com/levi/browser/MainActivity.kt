@@ -271,7 +271,7 @@ class MainActivity : Activity() {
     }
     override fun onStart() { super.onStart(); if (shielded && !askingCredential) authenticate(); visible = true; Browser.screen = this; Browser.tab?.session?.setActive(true); Browser.splitTab?.session?.setActive(true); memoryHandler.removeCallbacks(memoryTicker); memoryHandler.post(memoryTicker) }
     override fun onStop() { if (lockEnabled) shield(); super.onStop(); visible = false; memoryHandler.removeCallbacks(memoryTicker); if (!isChangingConfigurations) { Browser.tab?.takeIf { !it.playing }?.session?.setActive(false); Browser.splitTab?.takeIf { !it.playing }?.session?.setActive(false) }; Browser.tab?.session?.flushSessionState(); Browser.splitTab?.session?.flushSessionState(); Browser.saveAtOnce() }
-    override fun onDestroy() { memoryHandler.removeCallbacks(memoryTicker); if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
+    override fun onDestroy() { view.removeCallbacks(previewTask); memoryHandler.removeCallbacks(memoryTicker); if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
 
     /** Links from other apps, shared text, and a tap on "Claude is ready again". */
     private fun take(intent: Intent) {
@@ -401,6 +401,19 @@ class MainActivity : Activity() {
     }
 
     /* ---------- The open tab ---------- */
+    private val previewTask = Runnable { capturePreview() }
+    fun schedulePreview(tab: Tab) {
+        if (tab !== Browser.tab || tab.private || !visible) return
+        view.removeCallbacks(previewTask)
+        view.postDelayed(previewTask, 650)
+    }
+    fun capturePreview() {
+        view.removeCallbacks(previewTask)
+        val tab = Browser.tab ?: return
+        if (!visible || shielded || tab.private || tab.full || tab.failed != null) return
+        PagePreviews.capture(view,tab) { bitmap -> panels.previewReady(tab,bitmap) }
+    }
+
     fun showTab() {
         val tab = Browser.tab ?: return
         closeFind()

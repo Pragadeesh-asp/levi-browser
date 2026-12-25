@@ -375,3 +375,8 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 ## Android 0.3.6 mobile browsing and Space chooser
 - Moved the website address field to the bottom and kept the active editor above the keyboard. Added start-page shortcuts, a compact Space list and a mascot inside LEVI AI only.
 - Debug and release builds, release lint and 11 unit tests passed. Verified all APK signatures and checksums. Upgraded the signed Android 14 emulator app, opened its existing Space and created a mint Space. Checked skins, AI, example.org, Wikipedia and address editing. No physical phone or AI account test. No publication.
+
+## Android 0.3.7 preview switcher
+- Added viewport thumbnails in a 12 MiB in-memory cache, regular/private filters, search, bottom actions and bounded rows. Private tabs skip image capture.
+- Android 14 signed x86_64 retest showed six live-site thumbnails, including sleeping tabs. Verified single and odd layouts, search, wake, closing, private window protection and updating Mozilla to MDN. Earlier GitHub interaction timed out before a system graphics crash. No new LEVI timeout or crash in the final retest with other sites.
+- Release lint, 11 unit tests, three APK signatures and checksums passed. Physical phones and a fresh 111-tab preview run remain untested. No Windows edits or publication.
