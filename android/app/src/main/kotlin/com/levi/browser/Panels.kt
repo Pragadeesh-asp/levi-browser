@@ -34,6 +34,17 @@ class Panels(private val at: MainActivity) {
         addView(composer.sized(MATCH_PARENT, WRAP_CONTENT))
         background = SkinBackdropDrawable(at); isClickable = true; visibility = View.GONE
     }
+    private var toolsSheet: ToolsSheet? = null
+
+    private fun resetSheet() {
+        val sheet = toolsSheet ?: return
+        layer.removeView(sheet)
+        toolsSheet = null
+        layer.background = SkinBackdropDrawable(at)
+        scroller.visibility = View.VISIBLE
+        composer.visibility = View.VISIBLE
+    }
+
     private var build: (() -> Unit)? = null
     private var typing = false
     private val timer = Handler(Looper.getMainLooper())
@@ -47,11 +58,13 @@ class Panels(private val at: MainActivity) {
     fun memoryChanged(text: String) {
         launcherMemory.text = text.removePrefix("Memory · ").removePrefix("Memory usage · ")
         launcherMemory.contentDescription = "LEVI memory usage: $text"
+        toolsSheet?.updateMemory(text)
         memoryStatus.text = text
         memoryStatus.contentDescription = "LEVI memory usage: ${text.removePrefix("Memory · ").removePrefix("Memory usage · ")}"
     }
 
     private fun open(name: String, top: Boolean = true, content: () -> Unit) {
+        resetSheet()
         if (title.text == "Breathing break" && name != "Breathing break") stopBreak()
         composer.removeAllViews()
         composer.background=null
@@ -64,11 +77,11 @@ class Panels(private val at: MainActivity) {
         }
     }
     private fun draw() { column.removeAllViews(); column.pad(18, 8, 18, 28); build?.invoke() }
-    fun close() { composer.removeAllViews(); stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
+    fun close() { resetSheet(); composer.removeAllViews(); stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
     fun back(): Boolean { if (!isOpen) return false; close(); return true }
     fun refresh() { if (isOpen && !typing) draw() }
     fun skinChanged() {
-        layer.background = SkinBackdropDrawable(at)
+        if (toolsSheet == null) layer.background = SkinBackdropDrawable(at)
         title.font(24f, 750, true)
         memoryStatus.font(12f, 600); memoryStatus.setTextColor(at.muted)
         ((head.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? android.widget.ImageButton)?.let {
@@ -586,31 +599,36 @@ class Panels(private val at: MainActivity) {
     }
 
     /* ---------- Menu ---------- */
-    fun menu(): Unit = open("Tools") {
-        add(at.button("Space tools", Browser.here.color, R.drawable.ic_settings) { spaceTools() }.sized(MATCH_PARENT,WRAP_CONTENT))
-        add(at.item(R.drawable.ic_download, "Import from another Space", "Copy bookmarks or open tabs") { transfer(true) })
+    fun menu(): Unit = open("Tools", false) {
+        val sheet = toolsSheet ?: ToolsSheet(at, { close() }, { settings() }, { memory() }).also {
+            toolsSheet = it
+            at.keyboard(false, layer)
+            scroller.visibility = View.GONE
+            composer.visibility = View.GONE
+            layer.background = null
+            layer.addView(it.sized(MATCH_PARENT, MATCH_PARENT))
+            it.updateMemory(memoryStatus.text.toString())
+        }
+        sheet.body.removeAllViews()
+        sheet.shortcuts({ spaceTools() }, { library() }, { close(); at.downloads() }, { ai() })
         val tab = Browser.tab; val page = tab?.url != null
         val quick = ArrayList<View>()
         if (tab != null && page) {
-            quick += at.iconButton(R.drawable.ic_back, "Back", at.shade(R.color.solid)) { close(); tab.session?.goBack() }.apply { isEnabled = tab.canBack; alpha = if (tab.canBack) 1f else .4f }
-            quick += at.iconButton(R.drawable.ic_forward, "Forward", at.shade(R.color.solid)) { close(); tab.session?.goForward() }.apply { isEnabled = tab.canForward; alpha = if (tab.canForward) 1f else .4f }
-            quick += at.iconButton(if (tab.loading) R.drawable.ic_stop else R.drawable.ic_reload, if (tab.loading) "Stop loading" else "Reload", at.shade(R.color.solid)) { close(); if (tab.loading) tab.session?.stop() else if (tab.session == null) at.showTab() else tab.session?.reload() }
-            quick += at.iconButton(R.drawable.ic_send, "Share", at.shade(R.color.solid)) { close(); at.share(tab.url!!) }
+            quick += at.iconButton(R.drawable.ic_back, "Back") { close(); tab.session?.goBack() }.apply { isEnabled = tab.canBack; alpha = if (tab.canBack) 1f else .4f }
+            quick += at.iconButton(R.drawable.ic_forward, "Forward") { close(); tab.session?.goForward() }.apply { isEnabled = tab.canForward; alpha = if (tab.canForward) 1f else .4f }
+            quick += at.iconButton(if (tab.loading) R.drawable.ic_stop else R.drawable.ic_reload, if (tab.loading) "Stop loading" else "Reload") { close(); if (tab.loading) tab.session?.stop() else if (tab.session == null) at.showTab() else tab.session?.reload() }
+            quick += at.iconButton(R.drawable.ic_send, "Share") { close(); tab.url?.let(at::share) }
             if (!tab.private) { val marked = Browser.bookmarked(tab.url) != null; quick += at.iconButton(R.drawable.ic_leaf, if (marked) "Edit bookmark" else "Add bookmark", at.shade(if (marked) R.color.yellow else R.color.solid)) { bookmark() } }
-            add(at.row { quick.forEach { addView(it.margins(right = 10)) }; pad(0, 2, 0, 12) })
+            sheet.body.addView(at.row {
+                background = at.phoneSurface(20)
+                quick.forEach { addView(it.sized(0,48,1f)) }
+            }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
         }
+        var group = sheet.group()
+        fun add(view: View) { group.addView(view.sized(MATCH_PARENT,WRAP_CONTENT)) }
         add(at.item(R.drawable.ic_plus, "New tab") { close(); Browser.open(null); address() })
         add(at.item(R.drawable.ic_private, "New private tab", "Nothing from it is saved") { close(); Browser.open(null, private = true); address() })
-        val waiting = Browser.prompts.open.size; val limit = Browser.limits.of(Browser.space)
-        add(at.item(R.drawable.ic_ask, "LEVI AI", if (AiAssistant.status(at).ready) "Ask about pages or start a chat" else "Connect an AI service, then ask questions") { ai() })
-        add(at.item(R.drawable.ic_list, "Prompts and limits", if (limit != null) "Claude’s limit is reached" + (limit.resetAt?.let { ", ready again in ${timeLeft(it)}" } ?: "") else if (waiting > 0) "$waiting waiting" else "Keep prompts for Claude until later") { prompts() })
-        add(at.item(R.drawable.ic_meter, "Memory and storage", "What each tab and Space uses") { memory() })
-        add(at.item(R.drawable.ic_library, "Bookmarks and history") { library() })
-        add(at.item(R.drawable.ic_key, "Passwords", "Use the password manager selected in Android") { close(); at.passwordSettings() })
-        add(at.item(R.drawable.ic_download, "Import bookmarks", "From a Netscape HTML bookmark file") { close(); at.importBookmarks() })
-        add(at.item(R.drawable.ic_send, "Export bookmarks", "Save this Space as an HTML file") { close(); at.exportBookmarks() })
         if (tab?.url?.startsWith("http") == true) add(at.item(R.drawable.ic_reader, "Reading mode", "Read the article without page clutter") { close(); reader() })
-        add(at.item(R.drawable.ic_download, "Downloads") { close(); at.downloads() })
         if (Browser.splitTab != null) add(at.item(R.drawable.ic_split, "Close split view", "Return to one page") { Browser.splitWith(null); close() })
         else add(at.item(R.drawable.ic_split, "Split view", "Show another tab beside this page") { splitPicker() })
         if (tab != null && page) {
@@ -618,11 +636,18 @@ class Panels(private val at: MainActivity) {
             add(at.item(R.drawable.ic_reader, "Change this website’s look", "Use a LEVI colour treatment on this site") { siteAppearance() })
             add(at.switch("Desktop website", "Ask for the version made for computers", tab.desktop) { tab.showDesktop(it); close() })
         }
+        group = sheet.group()
+        add(at.item(R.drawable.ic_download, "Import from another Space", "Copy bookmarks or open tabs") { transfer(true) })
+        val waiting = Browser.prompts.open.size; val limit = Browser.limits.of(Browser.space)
+        add(at.item(R.drawable.ic_list, "Prompts and limits", if (limit != null) "Claude’s limit is reached" + (limit.resetAt?.let { ", ready again in ${timeLeft(it)}" } ?: "") else if (waiting > 0) "$waiting waiting" else "Keep prompts for Claude until later") { prompts() })
+        add(at.item(R.drawable.ic_key, "Passwords", "Use the password manager selected in Android") { close(); at.passwordSettings() })
+        add(at.item(R.drawable.ic_download, "Import bookmarks", "From a Netscape HTML bookmark file") { close(); at.importBookmarks() })
+        add(at.item(R.drawable.ic_send, "Export bookmarks", "Save this Space as an HTML file") { close(); at.exportBookmarks() })
+        group = sheet.group()
         add(at.switch("Block ads", if (Browser.blocker == null) "Adds uBlock Origin from Mozilla’s add-on website" else "With uBlock Origin", Browser.blocking) { block(it) })
         add(at.item(R.drawable.ic_privacy, "Privacy and site data", "Tracking protection, permissions and clear data") { privacy() })
         add(at.item(R.drawable.ic_leaf, "Focus and breaks", if (Browser.focusUntil > now()) "${((Browser.focusUntil - now() + 59) / 60)} min left" else "Set distracting sites aside and rest") { focus() })
         add(at.item(R.drawable.ic_command, "Shortcuts", "Keyboard controls for a phone or tablet") { shortcuts() })
-        add(at.item(R.drawable.ic_settings, "Settings") { settings() })
     }
 
     /* ---------- Tabs ---------- */

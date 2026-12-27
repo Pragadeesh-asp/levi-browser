@@ -380,3 +380,8 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 - Added viewport thumbnails in a 12 MiB in-memory cache, regular/private filters, search, bottom actions and bounded rows. Private tabs skip image capture.
 - Android 14 signed x86_64 retest showed six live-site thumbnails, including sleeping tabs. Verified single and odd layouts, search, wake, closing, private window protection and updating Mozilla to MDN. Earlier GitHub interaction timed out before a system graphics crash. No new LEVI timeout or crash in the final retest with other sites.
 - Release lint, 11 unit tests, three APK signatures and checksums passed. Physical phones and a fresh 111-tab preview run remain untested. No Windows edits or publication.
+
+## Android 0.3.8 bottom Tools menu
+- Replaced the full-screen menu with an expandable, skin-aware bottom sheet. Preserved existing action handlers, grouped page and Space actions, and pinned memory and Settings.
+- Debug and signed release builds, release vital lint, 11 unit tests and all three APK signature and checksum checks passed. Updated selftest gestures and checked Python syntax. Full selftest and physical phones remain untested.
+- Upgraded the Android 14 x86_64 emulator. Verified MDN underneath, Show all/less, drag up/down, outside tap, Back, scrolling to Shortcuts, Space tools, memory and Settings. System UI timed out at boot and recovered. No LEVI crash or ANR logged. Local screenshots in release/android038/screenshots. Windows unchanged and no publication.
