@@ -41,6 +41,9 @@ export function installToolsMenu({ root, profileId, privateMode, setOverlay, clo
     ['space-settings', 'Space tools', 'Pulse, Focus, Lock, Snapshots, Tab Islands, QR & transfer'],
     ['space-import', 'Import from another Space', 'Copy bookmarks or saved logins'],
   )
+  menuGroups[0][1].push(['translate-page','Translate to English','Open with Google Translate after confirmation'],
+    ['tor-browser','Tor Browser','Separate browser • choose its launcher on Windows or get Tor elsewhere'],
+    ['page-devtools','Developer tools','Inspect the current website','F12'])
   if (!privateMode) menuGroups[0][1].push(['extensions-button', 'Extensions', 'Add compatible extensions to this Space'])
   root.querySelector('.toolbar-tools')!.insertAdjacentHTML('beforeend', `<button class="icon-button lift named-button" id="tools-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tools-menu" title="Passwords, history, split view and more">${icon('tools')}<span>Tools</span></button>`)
   root.insertAdjacentHTML('beforeend', `<section class="pop-panel tools-menu" id="tools-menu" aria-label="Tools" hidden></section>
@@ -133,6 +136,15 @@ export function installToolsMenu({ root, profileId, privateMode, setOverlay, clo
       } catch (error) { done(); showMessage(String(error)) }
     })
   }
+  $('#translate-page').addEventListener('click', () => set(false))
+  $('#tor-browser').addEventListener('click', () => {
+    set(false)
+    void invoke('browser_tor', { profileId }).catch(error => showMessage(String(error)))
+  })
+  $('#page-devtools').addEventListener('click', () => {
+    set(false)
+    void invoke('browser_devtools', { profileId }).catch(error => showMessage(String(error)))
+  })
   $('#import-button').addEventListener('click', () => { set(false); importBookmarks() })
   root.querySelector<HTMLButtonElement>('#extensions-button')?.addEventListener('click', () => { set(false); openExtensions() })
   $('#google-button').addEventListener('click', () => void invoke('browser_google', { profileId }).catch(error => showMessage(String(error))))

@@ -24,7 +24,7 @@ type Snapshot = {
   scamUpdatedAt: string | null
   scamSites: number
 }
-type Download = { id: string; filename: string; state: string; receivedBytes: number; totalBytes: number; startedAt: number }
+type Download = { id: string; filename: string; state: string; bytesPerSecond?: number; receivedBytes: number; totalBytes: number; startedAt: number }
 
 const command = <T = unknown>(name: string, profileId: string, values: Record<string, unknown> = {}) =>
   invoke<T>(name, { profileId, ...values })
@@ -394,10 +394,16 @@ export function installBrowserTools(
         const name = document.createElement('strong'); name.textContent = item.filename
         const status = document.createElement('small')
         const progress = item.totalBytes > 0 ? Math.min(100, Math.round(item.receivedBytes / item.totalBytes * 100)) : null
-        status.textContent = item.state === 'progressing' ? `${progress === null ? 'Downloading' : `${progress}%`} · ${formatBytes(item.receivedBytes)}` : ({ completed: `Done · ${formatBytes(item.receivedBytes)}`, paused: `Paused · ${formatBytes(item.receivedBytes)}`, interrupted: 'Connection lost. Resume to continue.', cancelled: 'Cancelled', stopped: 'Stopped when LEVI closed. Download it again from the site.' } as Record<string, string>)[item.state] ?? item.state
+        const amount = `${formatBytes(item.receivedBytes)} of ${item.totalBytes > 0 ? formatBytes(item.totalBytes) : 'unknown size'}`
+        status.textContent = item.state === 'progressing' ? `${progress === null ? 'Downloading' : progress + '%'} · ${amount} · ↓ ${formatBytes(item.bytesPerSecond ?? 0)}/s · ↑ N/A`  : ({ completed: `Done · ${formatBytes(item.receivedBytes)}`, paused: `Paused · ${amount}`, interrupted: 'Connection lost. Resume to continue.', cancelled: 'Cancelled', stopped: 'Stopped when LEVI closed. Download it again from the site.' } as Record<string, string>)[item.state] ?? item.state
         info.append(name, status)
-        if (progress !== null && item.state === 'progressing') {
-          const bar = document.createElement('i'); bar.className = 'download-progress'; bar.style.width = `${progress}%`; info.append(bar)
+        if (item.state === 'progressing' || item.state === 'paused') {
+          const bar = document.createElement('progress')
+          bar.max = 100
+          if (progress !== null) bar.value = progress
+          bar.setAttribute('aria-label', item.filename)
+          bar.style.cssText = 'width:100%;height:8px;accent-color:var(--space)'
+          info.append(bar)
         }
         li.append(info)
         if (item.state === 'completed') li.append(button('Show in folder', async () => {

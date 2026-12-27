@@ -283,20 +283,33 @@ function extensionRowsFor(owner, rows) {
   })
 }
 
-async function chooseExtensionFolder(owner, fromChrome) {
+async function chooseExtensionFolder(owner, fromChrome, chromeId) {
   if (owner.private || !owner.profileId) throw new Error('Extensions are available only in regular Spaces, not private windows.')
   const chromeRoot = process.platform === 'win32' && process.env.LOCALAPPDATA
     ? join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data')
     : join(app.getPath('home'), ...(process.platform === 'darwin' ? ['Library', 'Application Support', 'Google', 'Chrome'] : ['.config', 'google-chrome']))
+  if (chromeId && (!fromChrome || typeof chromeId !== 'string' || !/^[a-p]{32}$/.test(chromeId))) throw new Error('Invalid Chrome extension ID.')
+  let suggested = join(chromeRoot, 'Default', 'Extensions')
+  if (chromeId) {
+    const profiles = (await readdir(chromeRoot, { withFileTypes: true }).catch(() => []))
+      .filter(p => p.isDirectory() && /^(Default|Profile [0-9]+)$/.test(p.name))
+    const paths = profiles.map(p => join(chromeRoot,p.name,'Extensions',chromeId))
+    const installed = []
+    for (const path of paths) if ((await lstat(path).catch(() => null))?.isDirectory()) installed.push(path)
+    if (!installed.length) throw new Error('This extension is not installed in Chrome. Install it in Chrome first or use Add folder for an unpacked copy.')
+    suggested = installed[0]
+  }
   const choice = await dialog.showOpenDialog(owner.win, {
-    ...(fromChrome ? { defaultPath: join(chromeRoot, 'Default', 'Extensions') } : {}),
+    ...(fromChrome ? { defaultPath: suggested } : {}),
     title: fromChrome ? 'Select the Chrome extension ID or version folder' : 'Choose an unpacked extension folder', buttonLabel: 'Review extension', properties: ['openDirectory'] })
   if (choice.canceled || !choice.filePaths[0]) return null
   let source = await realpath(choice.filePaths[0])
+  if (chromeId && basename(source) !== chromeId && basename(dirname(source)) !== chromeId) throw new Error('Select the matching Chrome ID or version folder.')
   if (fromChrome && /^[a-p]{32}$/.test(basename(source))) {
     const versions = (await readdir(source, { withFileTypes: true }))
       .filter(entry => entry.isDirectory() && /^\d+(?:\.\d+){0,3}_\d+$/.test(entry.name))
-    if (versions.length !== 1) throw new Error('Open the extension ID folder and choose the exact version folder containing manifest.json.')
+    versions.sort((a,b) => b.name.localeCompare(a.name, 'en', { numeric: true }))
+    if (!versions.length) throw new Error('Open the extension ID folder and choose the exact version folder containing manifest.json.')
     source = join(source, versions[0].name)
   }
   if (!(await lstat(join(source, 'manifest.json')).catch(() => null))?.isFile()) {
@@ -645,7 +658,7 @@ const hasPage = tab => !tab.error && !tab.reader && !calm.covered(tab) && Boolea
 function areaOf(ctx) {
   const { width, height } = ctx.win.getContentBounds()
   return pageLayout({
-    width, height, top: chromeHeight + (ctx.findOpen ? findBarHeight : 0), edge: ctx.win.isMaximized() || ctx.win.isFullScreen() ? 0 : frame,
+    width, height, top: chromeHeight + (ctx.bookmarkBar ? 38 : 0) + (ctx.findOpen ? findBarHeight : 0), edge: ctx.win.isMaximized() || ctx.win.isFullScreen() ? 0 : frame,
     tabs: ctx.profileId && appSettings.verticalTabs ? tabColumn : 0,
     panel: ctx.panel.open ? ctx.panel.width : null, ratio: activeTab(ctx)?.pair?.ratio ?? null,
   })
@@ -873,6 +886,7 @@ function registerDownloadHandling(ctx) {
     emitDownload(owner.ctx, entry)
     item.on('updated', (_event, state) => {
       entry.state = item.isPaused() ? 'paused' : state === 'interrupted' ? 'interrupted' : 'progressing'
+      entry.bytesPerSecond = item.getCurrentBytesPerSecond?.() ?? 0
       entry.receivedBytes = item.getReceivedBytes(); entry.totalBytes = item.getTotalBytes()
       if (!owner.ctx.private) void persistDownload(owner.ctx.profileId, entry)
       emitDownload(owner.ctx, entry)
@@ -1397,6 +1411,9 @@ function pageKey(ctx, input, from = null) {
   const run = work => { void Promise.resolve(work).catch(error => console.error('[LEVI] shortcut failed:', error?.message)); return true }
   if (input.alt && !mod && (key === 'arrowleft' || key === 'arrowright')) return run(stepTab(ctx, tab, key === 'arrowleft' ? -1 : 1))
   if (key === 'f5') return run(reloadTab(ctx, tab))
+  if (!aside && (key === 'f12' || (mod && input.shift && key === 'i')) && /^https?:/.test(wc?.getURL() ?? '')) {
+    return run(wc.toggleDevTools())
+  }
   if (key === 'home' && input.alt && !mod) return run(showLeviPage(ctx, activeTab(ctx)))
   if (key === 'i' && input.alt && !mod) { ai.openMini(ctx, !ctx.ai.open); return true }
   if (key === 'f3' || (key === 'g' && mod && !input.alt)) { sendEvent(ctx, 'browser:shortcut', input.shift ? 'find-previous' : 'find-next'); return true }
@@ -1569,6 +1586,14 @@ function installPageSecurity(ctx, tab) {
   wc.on('zoom-changed', (_event, direction) => zoomPage(ctx, tab, direction)) // Ctrl and the mouse wheel.
   wc.on('dom-ready', () => void calm.dress(ctx, tab))
   wc.on('did-finish-load', () => {
+    const address = wc.getURL()
+    if (/^https?:/.test(address) && !ctx.private && activeTab(ctx) === tab && !ctx.overlay) {
+      void wc.executeJavaScriptInIsolatedWorld(677, [{ code: 'document.documentElement.lang.slice(0,16)' }]).then(lang => {
+        if (!wc.isDestroyed() && wc.getURL() === address && activeTab(ctx) === tab && /^[a-z]{2,3}(-|$)/i.test(lang) && !/^(en|und|zxx)(-|$)/i.test(lang)) {
+          sendEvent(ctx, 'browser:language', { url: address, id: tab.id, lang })
+        }
+      }).catch(() => {}) // Navigating away can destroy the isolated world.
+    }
     const scroll = tab.scroll
     tab.scroll = null
     if (scroll) void wc.executeJavaScript(`window.scrollTo(${Number(scroll.x) || 0}, ${Number(scroll.y) || 0})`).catch(() => undefined)
@@ -2968,6 +2993,34 @@ function registerIpc() {
       case 'browser_navigate': return await navigateCommand(ctx, args)
       case 'browser_back': return await moveHistory(ctx, args.profileId, args.tabId, -1)
       case 'browser_forward': return await moveHistory(ctx, args.profileId, args.tabId, 1)
+      case 'browser_bookmark_bar': {
+        const owner = needProfile(ctx, args.profileId)
+        owner.bookmarkBar = args.open === true
+        updatePageBounds(owner)
+        return null
+      }
+      case 'browser_tor': {
+        const owner = needProfile(ctx,args.profileId)
+        if (process.platform === 'win32') {
+          const choice = await dialog.showOpenDialog(owner.win, {
+            title: 'Launch your installed Tor Browser • select Browser/firefox.exe',
+            defaultPath: join(app.getPath('desktop'),'Tor Browser','Browser','firefox.exe'),
+            buttonLabel: 'Launch Tor Browser', properties: ['openFile'], filters: [{ name:'Tor Browser', extensions:['exe'] }]
+          })
+          if (choice.canceled) return null
+          const path = choice.filePaths[0]
+          if (basename(path).toLowerCase() !== 'firefox.exe' || !(await lstat(join(dirname(path),'TorBrowser','Tor','tor.exe')).catch(() => null))?.isFile()) throw new Error('Choose firefox.exe inside the installed Tor Browser folder.')
+          const error = await shell.openPath(path)
+          if (error) throw new Error(error)
+        } else await createTab(owner, 'https://www.torproject.org/download/')
+        return null
+      }
+      case 'browser_devtools': {
+        const tab = activeTab(needProfile(ctx, args.profileId))
+        if (!tab?.view || !/^https?:/.test(tab.view.webContents.getURL())) throw new Error('Open a website first.')
+        tab.view.webContents.openDevTools({ mode: 'detach' })
+        return null
+      }
       case 'browser_reload': {
         const owner = needProfile(ctx, args.profileId), tab = owner.tabs.find(item => item.id === args.tabId)
         if (!tab) throw new Error('The tab is closed.')
@@ -3127,7 +3180,7 @@ function registerIpc() {
         if (owner.private) return []
         return extensionRowsFor(owner, await readExtensionRegistry(owner.profileId))
       }
-      case 'browser_extensions_choose': return await chooseExtensionFolder(needProfile(ctx, args.profileId), args.fromChrome === true)
+      case 'browser_extensions_choose': return await chooseExtensionFolder(needProfile(ctx, args.profileId), args.fromChrome === true, args.chromeId)
       case 'browser_extensions_cancel': return await discardExtensionCandidate(needProfile(ctx, args.profileId), args.token)
       case 'browser_extensions_install': return await installExtensionCandidate(needProfile(ctx, args.profileId), args.token)
       case 'browser_extensions_toggle': return await setExtensionEnabled(needProfile(ctx, args.profileId), args.id, args.enabled === true)
@@ -3365,7 +3418,7 @@ app.whenReady().then(async () => {
     dataRoot, preloadPath, chromeContexts, pageKey, activeTab, broadcast, focusPage, settings: () => appSettings,
     saveSettings,
     send: sendEvent, pageUrlFor: appPageUrl, chatsFile: aiChatsFile, openTab: createTab, showPage: openAiPage,
-    chromeTop: ctx => chromeHeight + (ctx.findOpen ? findBarHeight : 0),
+    chromeTop: ctx => chromeHeight + (ctx.bookmarkBar ? 38 : 0) + (ctx.findOpen ? findBarHeight : 0),
     contexts: () => [...contexts].filter(ctx => ctx.ai && !ctx.closed),
   })
   await Promise.all([
@@ -3390,7 +3443,7 @@ app.whenReady().then(async () => {
   await prompts.start()
   passwords = createPasswords({
     ask: ask.ask, choose: ask.choose, chromeContexts, contentOwners, createTab, isChromeUrl, isShown, pageUrlFor: appPageUrl, preloadPath, sendEvent, fileFor: passwordsFile,
-    chromeTop: ctx => chromeHeight + (ctx.findOpen ? findBarHeight : 0), cursor: () => screen.getCursorScreenPoint(),
+    chromeTop: ctx => chromeHeight + (ctx.bookmarkBar ? 38 : 0) + (ctx.findOpen ? findBarHeight : 0), cursor: () => screen.getCursorScreenPoint(),
   })
   passwords.start(ipcMain)
   usage.settle()

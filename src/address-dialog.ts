@@ -57,6 +57,7 @@ export function createAddressDialog(onOpenChange: (open: boolean) => void) {
       dialog.querySelector('h2')!.textContent = next.heading
       name.value = next.name; name.placeholder = next.nameHint ?? ''; url.value = next.url; problem.textContent = ''
       if (!dialog.open) { dialog.showModal(); onOpenChange(true) }
+      dialog.classList.toggle('bookmark-anchor', next.eyebrow === 'Bookmark')
       name.focus(); name.select()
     },
   }

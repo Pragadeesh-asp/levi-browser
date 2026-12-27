@@ -80,6 +80,7 @@ root.innerHTML = `
       <span class="site-pill" id="site-pill" aria-hidden="true">⌕ Search</span>
       <input id="address" type="text" autocomplete="off" spellcheck="false" placeholder="Search or enter a website address" aria-label="Search or enter a website address" />
       <button class="engine-button" id="engine-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="engine-menu" title="Search engine for typed searches"><span class="engine-mark" id="engine-mark" aria-hidden="true"></span><span id="engine-name"></span>${icon('chevron')}</button>
+      <button class="bookmark-button" type="button" id="marks-toggle" title="Bookmarks bar" aria-label="Bookmarks bar" aria-expanded="false" aria-controls="marks-bar">▾</button>
       <button class="bookmark-button" id="bookmark" type="button" aria-label="Bookmark this page" aria-pressed="false" title="Bookmark this page" disabled>☆</button>
       <button class="go-button lift" type="button" aria-label="Go" title="Go (Enter)">Go →</button>
       <div class="suggest-panel" id="suggest-panel" hidden>
@@ -97,6 +98,7 @@ root.innerHTML = `
       <button class="icon-button lift theme-button" id="theme-button" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-panel" title="Theme and motion">${icon('theme')}</button>
     </div>
   </header>
+  <nav id="marks-bar" aria-label="Bookmarks bar" hidden></nav>
   <form class="find-bar" id="find-bar" role="search" aria-label="Find on this page" hidden>
     <input id="find-input" type="text" autocomplete="off" spellcheck="false" placeholder="Find on this page" aria-label="Find on this page" />
     <span id="find-count" aria-live="polite"></span>
@@ -149,8 +151,8 @@ root.innerHTML = `
         <h1>Where to,<br /><em id="hero-name">friend</em>?</h1>
         <p class="empty-copy">Every tab in this Space keeps its own sign-ins, cookies and history, apart from your other Spaces.</p>
         <form class="big-search" id="big-search"><span aria-hidden="true">⌕</span><input id="big-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search or type an address" aria-label="Search or type an address" /><button class="neo-btn primary lift" type="submit">Search</button></form>
+        <div class="tiles" id="tiles" aria-label="Bookmarks in this Space"></div>
       </section>
-      <div class="tiles" id="tiles" aria-label="Bookmarks in this Space"></div>
     </div>
     <aside class="nt-side">
       <section class="glass nt-card"><h2>Open Spaces <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>live</span></h2><div id="running"></div></section>
@@ -330,6 +332,7 @@ function editBookmark(mark: { url: string; title: string }) {
   })
 }
 async function bookmarksChanged() {
+  if (!marksBar.hidden) void renderMarks()
   if (!emptyState.hidden) void paintNewTab()
   if (!libraryPanel.hidden && libraryView === 'bookmarks') void loadLibrary()
   await refreshBookmark(bookmarkUrl)
@@ -430,6 +433,59 @@ for (const [choice, open] of [[scamBack, false], [scamOpen, true]] as const) cho
 
 /* ---------- Bookmark star ---------- */
 const bookmarkButton = root.querySelector<HTMLButtonElement>('#bookmark')!
+const marksBar = root.querySelector<HTMLElement>('#marks-bar')!
+const marksToggle = root.querySelector<HTMLButtonElement>('#marks-toggle')!
+async function renderMarks() {
+  try {
+    const marks = await invoke<Bookmark[]>('browser_bookmarks', { profileId })
+    marksBar.replaceChildren()
+    for (const mark of marks) {
+      const button = document.createElement('button')
+      button.textContent = mark.title || hostOf(mark.url)
+      button.title = button.textContent + ' · ' + mark.url
+      button.onclick = () => void navigate(mark.url)
+      button.oncontextmenu = event => { event.preventDefault(); editBookmark(mark) }
+      marksBar.append(button)
+    }
+    const all = document.createElement('button')
+    all.textContent = marks.length ? 'All bookmarks' : 'No bookmarks yet · Open Library'
+    all.onclick = () => setLibrary(true, 'bookmarks')
+    marksBar.append(all)
+  } catch (error) { showMessage(String(error)) }
+}
+marksToggle.onclick = async () => {
+  const open = Boolean(marksBar.hidden)
+  await invoke('browser_bookmark_bar', { profileId, open })
+  marksBar.hidden = !open
+  marksToggle.setAttribute('aria-expanded', String(open))
+  document.documentElement.classList.toggle('show-marks', open)
+  if (open) void renderMarks()
+}
+function offerTranslation(url: string, lang = '') {
+  if (!/^https?:/.test(url) || document.querySelector('dialog[open]')) return
+  const page = new URL(url)
+  if (page.username || page.password || /(^|\.)translate\.goog$/.test(page.hostname) || page.hostname === 'translate.google.com') return
+  page.hash = ''
+  const dialog = document.createElement('dialog')
+  dialog.className = 'space-tools bookmark-scope'
+  dialog.innerHTML = '<header><strong>Translate to English?</strong></header><p></p><form method="dialog"><button class="neo-btn" value="cancel" autofocus>Cancel</button> <button class="neo-btn primary" value="translate">Translate</button></form>'
+  dialog.querySelector('p')!.textContent = (lang ? 'Page language: ' + lang + '. ' : '') + 'Google Translate will receive the full address of this page on ' + page.hostname + ', including any query parameters. Only translate public pages. Opens in another tab.'
+  document.body.append(dialog)
+  setOverlay('translate', true)
+  dialog.onclose = () => {
+    dialog.remove()
+    setOverlay('translate', false)
+    if (dialog.returnValue === 'translate' && frontTab()?.currentUrl === url) {
+      void openLaunchUrl('https://translate.google.com/translate?sl=auto&tl=en&u=' + encodeURIComponent(page.href)).catch(error => showMessage(String(error)))
+    }
+  }
+  dialog.showModal()
+}
+root.querySelector('#translate-page')?.addEventListener('click', () => {
+  const url = frontTab()?.currentUrl
+  if (url) offerTranslation(url)
+  else showMessage('Open a website first.')
+})
 let bookmarkUrl: string | null = null
 function paintBookmark(on: boolean) {
   bookmarkButton.textContent = on ? '★' : '☆'
@@ -1284,6 +1340,9 @@ void Promise.all([
   listen<Record<string, string> | null>('browser:page-snapshot', event => pageViews.stills(event.payload ?? {})),
   listen<Layout>('browser:layout', event => pageViews.place(event.payload)),
   listen<PanelState>('browser:panel', event => pageViews.panel(event.payload)),
+  listen<{ url: string; id: string; lang: string }>('browser:language', ({ payload }) => {
+    if (activeTabId() === payload.id && frontTab()?.currentUrl === payload.url) offerTranslation(payload.url, payload.lang)
+  }),
   listen<{ url: string; title: string }>('browser:edit-bookmark', event => editBookmark(event.payload)),
   listen<{ id: string; url: string; name: string }>('browser:edit-site', event => pageViews.editSite(event.payload)),
   listen<{ id: string; name: string }>('browser:edit-group', event => nameGroup(event.payload)),

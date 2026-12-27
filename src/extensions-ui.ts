@@ -54,8 +54,11 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
           <p>Extensions that filter network requests may conflict with LEVI’s own privacy and blocking controls. Keep LEVI’s protections enabled and check that pages still work after installing an extension.</p>
           <p>Install only extensions from a source you trust. Extensions are kept separate for each Space and never run in private windows.</p>
         </aside>
+        <label>Find an installed Chrome extension
+          <input id="chrome-source" type="text" autocomplete="off" placeholder="Chrome Web Store link or ID (optional)" style="width:100%;padding:10px;border:2px solid var(--edge);border-radius:12px;background:var(--solid);color:var(--ink)">
+        </label>
         <div class="extension-heading">
-          <div><h3>Installed in this Space</h3><p>In chrome://extensions, find the ID under Details. Choose that ID folder under your Chrome profile’s Extensions folder, or select an unpacked folder containing manifest.json.</p></div>
+          <div><h3>Installed in this Space</h3><p>In chrome://extensions, find the ID under Details. Choose that ID folder to review its latest installed version, or select an unpacked folder containing manifest.json.</p></div>
           <button type="button" class="neo-btn lift" id="extensions-chrome">Import from Chrome</button>
           <button type="button" class="neo-btn primary lift" id="extensions-add">Add folder</button>
         </div>
@@ -186,7 +189,10 @@ export function installExtensionsUI({ root, profileId, privateMode, setOverlay, 
     busy = true; addButton.disabled = true; setMessage('Choose an unpacked extension folder…')
     try {
       await cancelReview()
-      const result = await invoke<ExtensionReview | null>('browser_extensions_choose', { profileId, fromChrome })
+      const text = fromChrome ? node<HTMLInputElement>(panel, '#chrome-source').value.trim() : ''
+      const chromeId = text.match(/(?:^|^https:\/\/chrome(?:webstore\.google\.com|\.google\.com)\/[^?#]*\/)([a-p]{32})(?:[/?#]|$)/)?.[1]
+      if (text && !chromeId) throw new Error('Paste a Chrome Web Store listing link or its 32-letter extension ID.')
+      const result = await invoke<ExtensionReview | null>('browser_extensions_choose', { profileId, fromChrome, chromeId })
       if (result) { drawReview(result); setMessage('Review the access above, then confirm to install.') }
       else setMessage('')
     } catch (error) { setMessage(cleanError(error), true); showMessage(cleanError(error)) }

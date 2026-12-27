@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 const commands = new Set([
   'open_profile', 'close_profile', 'profile_directory', 'profile_open_folder', 'list_profiles', 'create_profile', 'update_profile', 'delete_profile', 'show_profile_manager',
   'browser_navigate', 'browser_state', 'browser_tabs_state', 'browser_new_tab', 'browser_select_tab', 'browser_close_tab',
-  'browser_back', 'browser_forward', 'browser_reload', 'browser_stop', 'browser_history', 'browser_clear_history',
+  'browser_back', 'browser_forward', 'browser_tor', 'browser_devtools', 'browser_bookmark_bar', 'browser_reload', 'browser_stop', 'browser_history', 'browser_clear_history',
   'browser_bookmarks', 'browser_suggest_local', 'browser_suggest_remote', 'browser_toggle_bookmark', 'browser_is_bookmarked', 'browser_last_session', 'browser_set_overlay',
   'browser_all_tabs', 'browser_focus_tab', 'browser_take_launch_urls',
   'privacy_snapshot', 'privacy_set_setting', 'privacy_set_site_rule', 'privacy_allow_tracker_once', 'privacy_revoke_permission',
@@ -24,7 +24,7 @@ const events = new Set([
   'browser:profiles-changed', 'browser:open-request', 'browser:navigation-state', 'browser:tabs-state',
   'browser:permission-request', 'browser:download-changed', 'browser:privacy-changed',
   'browser:shortcut', 'browser:notice', 'browser:find-result', 'browser:page-snapshot', 'browser:select-tab',
-  'browser:layout', 'browser:panel', 'browser:edit-bookmark', 'browser:edit-site', 'browser:bookmarks-changed',
+  'browser:layout', 'browser:panel', 'browser:language', 'browser:edit-bookmark', 'browser:edit-site', 'browser:bookmarks-changed',
   'browser:edit-group', 'browser:rules-changed', 'browser:pick-changed', 'browser:calm', 'browser:break', 'browser:update', 'browser:usage', 'browser:prompts', 'browser:usage-card', 'browser:extensions-changed',
   'ai:status', 'ai:chats', 'ai:chat', 'ai:text', 'ai:mini', 'ai:page', 'ai:problem',
   'passwords:box', 'passwords:changed', 'passwords:search',

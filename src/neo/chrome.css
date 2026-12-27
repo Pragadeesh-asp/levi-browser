@@ -243,3 +243,12 @@ button.space-line:hover .n { background: var(--space-fill); color: #121212; }
 .choice-row .neo-btn { padding: 7px 12px; font-size: 13px; }
 .choice-row [aria-pressed="true"] { background: var(--space-fill); color: #121212; }
 #clear-site { margin-top: 8px; }
+
+#marks-bar:not([hidden]) { position:absolute; inset:102px 0 auto; z-index:3; display:flex; align-items:center; gap:6px; overflow-x:auto; height:38px; padding:0 12px; background:var(--solid); border-bottom:2px solid var(--edge); scrollbar-width:thin; }
+#marks-bar button { flex:none; white-space:nowrap; text-overflow:ellipsis; max-width:165px; overflow:hidden; border:0; color:var(--ink); background:transparent; font:inherit; font-size:13px; font-weight:650; border-radius:10px; padding:4px 9px; cursor:pointer; }
+#marks-bar button:is(:hover,:focus-visible), #marks-toggle[aria-expanded=true] { background:var(--space);color:#121212 }
+.show-marks .find-bar { top:140px }
+.show-marks .browser-empty { padding-top:48px }
+.nt-hero .tiles { position:relative; z-index:1; margin-top:20px }
+#bookmark { anchor-name:--save-mark }
+dialog:is(.bookmark-scope,.bookmark-anchor)[open] { position:fixed; position-anchor:--save-mark; inset:108px 18px auto auto; right:max(14px,anchor(right,18px)); margin:0; transform:none; max-height:calc(100dvh - 125px); overflow:auto; width:min(420px,94vw); }
