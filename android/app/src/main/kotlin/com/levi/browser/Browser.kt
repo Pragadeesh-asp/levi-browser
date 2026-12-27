@@ -30,7 +30,7 @@ class App : Application() {
 }
 
 class Space(val id: String, var name: String, var color: Int)
-class Bookmark(val spaceId: String, val url: String, val title: String)
+class Bookmark(val spaceId: String, val url: String, val title: String, var slot: Int = -1)
 class Visit(val spaceId: String, val url: String, var title: String, var at: Long)
 
 val searches = listOf(
@@ -147,7 +147,7 @@ object Browser {
             else Tab(id, where, false).apply { url = row.text("url"); title = row.optString("title"); usedAt = row.optLong("used") }
         }
         state?.optJSONObject("current")?.let { row -> for (key in row.keys()) current[key] = row.optString(key) }
-        bookmarks += state?.optJSONArray("bookmarks").rows { Bookmark(it.optString("space"), it.optString("url"), it.optString("title")) }
+        bookmarks += state?.optJSONArray("bookmarks").rows { Bookmark(it.optString("space"), it.optString("url"), it.optString("title"), it.optInt("slot",-1)) }
         history += read("history.json")?.optJSONArray("visits").rows { Visit(it.optString("space"), it.optString("url"), it.optString("title"), it.optLong("at")) }
         space = state?.text("space")?.takeIf { it in known } ?: spaces[0].id
         state?.optJSONObject("settings")?.let {
@@ -171,7 +171,7 @@ object Browser {
             .put("spaces", JSONArray(spaces.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color) }))
             .put("tabs", JSONArray(tabs.filter { !it.private }.map { JSONObject().put("id", it.id).put("space", it.spaceId).put("url", it.url ?: JSONObject.NULL).put("title", it.title).put("used", it.usedAt) }))
             .put("current", JSONObject(current.toMap<String, Any>()))
-            .put("bookmarks", JSONArray(bookmarks.map { JSONObject().put("space", it.spaceId).put("url", it.url).put("title", it.title) }))
+            .put("bookmarks", JSONArray(bookmarks.map { JSONObject().put("slot",it.slot).put("space", it.spaceId).put("url", it.url).put("title", it.title) }))
             .put("settings", JSONObject().put("search", search).put("watchLimits", watchLimits).put("autoNext", autoNext).put("blockerOffered", blockerOffered).put("skin", skinId).put("motion", motion).put("split", splitId ?: "").put("focusUntil", focusUntil).put("focusSites", JSONArray(focusSites)).put("breakEvery", breakEvery).put("siteLooks", JSONObject(siteLooks as Map<*, *>)))
             .toString())
         write(File(folder, "history.json"), JSONObject().put("visits", JSONArray(history.map { JSONObject().put("space", it.spaceId).put("url", it.url).put("title", it.title).put("at", it.at) })).toString())
@@ -270,6 +270,7 @@ object Browser {
     fun close(gone: Tab) {
         val at = tabsOf(gone.spaceId).indexOf(gone); val shown = gone === tab
         if (at < 0) return
+        TransferProgress.rows.removeAll { it.privateTab == gone.id }
         PagePreviews.forget(gone)
         gone.end(); tabs.remove(gone); forgetPage(gone)
         val closesSplit = splitId == gone.id || shown && splitId != null
@@ -300,6 +301,7 @@ object Browser {
         tabsOf(gone.id).forEach { PagePreviews.forget(it); it.end(); tabs.remove(it); forgetPage(it); it.prompt?.let(::back) }
         workspaces.data.remove(gone.id)
         spaces.remove(gone); current.remove(gone.id)
+        TransferProgress.rows.removeAll { it.space == gone.id }
         bookmarks.removeAll { it.spaceId == gone.id }; history.removeAll { it.spaceId == gone.id }
         prompts.rows.filter { it.spaceId == gone.id }.forEach { prompts.edit(it.id, it.text, null) }
         limits.forget(gone.id); queueChanged()

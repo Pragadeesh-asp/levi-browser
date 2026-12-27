@@ -46,6 +46,7 @@ class Panels(private val at: MainActivity) {
     }
 
     private var build: (() -> Unit)? = null
+    private var settingsChild = false
     private var typing = false
     private val timer = Handler(Looper.getMainLooper())
     private var breakRunnable: Runnable? = null
@@ -77,8 +78,16 @@ class Panels(private val at: MainActivity) {
         }
     }
     private fun draw() { column.removeAllViews(); column.pad(18, 8, 18, 28); build?.invoke() }
-    fun close() { resetSheet(); composer.removeAllViews(); stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
-    fun back(): Boolean { if (!isOpen) return false; close(); return true }
+    fun close() { settingsChild = false; resetSheet(); composer.removeAllViews(); stopBreak(); at.behind(false); at.keyboard(false, layer); layer.visibility = View.GONE; column.removeAllViews(); build = null }
+    fun back(): Boolean {
+        if (!isOpen) return false
+        if (settingsChild) {
+            settingsChild=false
+            at.keyboard(false, layer)
+            settings()
+        } else close()
+        return true
+    }
     fun refresh() { if (isOpen && !typing) draw() }
     fun skinChanged() {
         if (toolsSheet == null) layer.background = SkinBackdropDrawable(at)
@@ -292,6 +301,30 @@ class Panels(private val at: MainActivity) {
     }
 
     /* ---------- The start page of a tab ---------- */
+    private fun shortcutsHome(): Unit = open("Home shortcuts") {
+        repeat(4) { i ->
+            val mark = Browser.bookmarks.firstOrNull { it.spaceId == Browser.space && it.slot == i }
+            add(at.item(R.drawable.ic_leaf,"Shortcut ${i+1}",mark?.title ?: "Choose a bookmark") { pinSite(i) })
+        }
+    }
+
+    private fun pinSite(index: Int): Unit = open("Choose shortcut ${index+1}") {
+        val marks = Browser.bookmarks.filter { it.spaceId == Browser.space }
+        fun setPin(pin: Bookmark?) {
+            marks.filter { it.slot == index }.forEach { it.slot = -1 }
+            pin?.slot = index
+            Browser.save()
+            close()
+            at.refresh()
+        }
+        if (marks.any { it.slot == index }) add(at.item(R.drawable.ic_stop,"Clear shortcut") { setPin(null) })
+        if (marks.isEmpty()) add(at.label("Bookmark a website with the star first, or import bookmarks from Library.",15f))
+        marks.forEach { mark ->
+            add(at.item(R.drawable.ic_leaf,mark.title,hostOf(mark.url)) { setPin(mark) })
+        }
+        add(at.item(R.drawable.ic_library,"Open Library") { library() })
+    }
+
     fun home(): View = at.column {
         pad(20, 12, 20, 28)
         val space = Browser.here; val tab = Browser.tab
@@ -312,6 +345,29 @@ class Panels(private val at: MainActivity) {
             addView(at.label("↗",19f,600))
         }
         addView(find.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=26))
+        if (tab?.private != true) {
+            val pins = Browser.bookmarks.filter { it.spaceId == space.id }
+            addView(at.row {
+                gravity = Gravity.TOP
+                repeat(4) { index ->
+                    val pin = pins.firstOrNull { it.slot == index }
+                    val name = pin?.title?.ifBlank { hostOf(pin.url) } ?: "Add site"
+                    addView(at.column {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        addView(at.label(pin?.let { name.take(1).uppercase() } ?: "+",22f,750).apply {
+                            gravity = Gravity.CENTER
+                            setTextColor(INK)
+                            background = at.phoneSurface(17,spaceColors[listOf(0,2,4,3)[index]],true)
+                        }.sized(52,52))
+                        addView(at.label(name,12f,650,lines=1).apply { gravity=Gravity.CENTER; pad(2,6) })
+                        contentDescription = "Shortcut ${index+1}, $name"
+                        setOnClickListener { if (pin == null) pinSite(index) else navigate(pin.url) }
+                        setOnLongClickListener { pinSite(index); true }
+                        asButton()
+                    }.sized(0,WRAP_CONTENT,1f))
+                }
+            }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=12))
+        }
         val quick = at.row { gravity=Gravity.TOP }
         fun shortcut(icon: Int, name: String, color: Int, act: () -> Unit) {
             quick.addView(at.column {
@@ -345,23 +401,7 @@ class Panels(private val at: MainActivity) {
                     Browser.blockerOffered=true; Browser.save(); at.refresh()
                 })
             }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=16))
-        val marks = Browser.bookmarks.filter { it.spaceId == space.id }
-        if (marks.isNotEmpty()) addView(at.heading("Bookmarks").margins(2, 6, 0, 4))
-        val tiles = Flow(at)
-        marks.take(12).forEach { mark ->
-            tiles.addView(at.column {
-                gravity = Gravity.CENTER_HORIZONTAL
-                background = at.pressable(at.phoneSurface(16))
-                pad(4, 6, 4, 8)
-                addView(at.label(mark.title.take(1).uppercase(), 14f, 750).apply {
-                    background = at.box(space.color, 8, 0); setTextColor(INK); gravity = Gravity.CENTER
-                }.sized(28,28))
-                addView(at.label(mark.title, 11f, 650, lines = 1).apply { gravity = Gravity.CENTER })
-                contentDescription = mark.title
-                setOnClickListener { navigate(mark.url) }; asButton()
-            }.sized(70,WRAP_CONTENT))
-        }
-        if (marks.isNotEmpty()) addView(tiles)
+        addView(at.item(R.drawable.ic_leaf,"Customize shortcuts","Choose four bookmarks for this Space") { shortcutsHome() })
         val recent = Browser.history.filter { it.spaceId==space.id && Workspaces.web(it.url) }.take(3)
         if (recent.isNotEmpty()) {
             addView(at.heading("Recently visited",18f).margins(top=12,bottom=10))
@@ -628,6 +668,16 @@ class Panels(private val at: MainActivity) {
         fun add(view: View) { group.addView(view.sized(MATCH_PARENT,WRAP_CONTENT)) }
         add(at.item(R.drawable.ic_plus, "New tab") { close(); Browser.open(null); address() })
         add(at.item(R.drawable.ic_private, "New private tab", "Nothing from it is saved") { close(); Browser.open(null, private = true); address() })
+        add(at.item(R.drawable.ic_privacy,"Open Tor Browser","Separate app • LEVI tabs stay on their current connection") {
+            val intent = at.packageManager.getLaunchIntentForPackage("org.torproject.torbrowser")
+            if (intent == null) at.confirm("Get Tor Browser?","Open the Tor Project download page in LEVI?","Open") {
+                close(); Browser.open("https://www.torproject.org/download/")
+            } else runCatching { at.startActivity(intent) }.onFailure { at.say("Could not launch Tor Browser.") }
+        })
+        if (tab?.url?.startsWith("http") == true) add(at.item(R.drawable.ic_reader, if (tab.language.translated) "Show original" else "Translate to English") {
+            close(); tab.language.ask()
+        })
+        if (page && tab != null) add(at.item(R.drawable.ic_forward,"Translate with Google","For public pages only") { close(); tab.language.web() })
         if (tab?.url?.startsWith("http") == true) add(at.item(R.drawable.ic_reader, "Reading mode", "Read the article without page clutter") { close(); reader() })
         if (Browser.splitTab != null) add(at.item(R.drawable.ic_split, "Close split view", "Return to one page") { Browser.splitWith(null); close() })
         else add(at.item(R.drawable.ic_split, "Split view", "Show another tab beside this page") { splitPicker() })
@@ -1178,9 +1228,98 @@ class Panels(private val at: MainActivity) {
         else add(at.button("Clear history of this Space") { at.confirm("Clear the history?", "This removes the list of visited pages in ${Browser.here.name}. It cannot be undone.", "Clear") { Browser.history.removeAll { it.spaceId == Browser.space }; Browser.save(); refresh() } }.margins(bottom = 8))
         visits.take(150).forEach { line(R.drawable.ic_forward, it.title, it.url) { Browser.history.remove(it) } }
     }
+    private val downloadTick = Runnable {
+        if (isOpen && title.text == "Downloads") refresh()
+    }
+
+    fun downloadsPanel(): Unit = open("Downloads") {
+        add(at.item(R.drawable.ic_download,"Open system Downloads") { at.systemDownloads() })
+        val rows = TransferProgress.rows.filter { it.space == Browser.space && it.privateTab == Browser.tab?.takeIf { t -> t.private }?.id }
+        if (rows.isEmpty()) add(at.label("No downloads in this session.",15f))
+        rows.forEach { job ->
+            val total = job.total ?: job.received.takeIf { job.result == true }
+            val pct = total?.takeIf { it > 0 }?.let { (100.0*job.received/it).toInt().coerceIn(0,100) }
+            val speed = if (System.nanoTime()-job.sampled > 2_000_000_000L) 0L else job.rate
+            val state = when(job.result) {
+                true -> "Saved"
+                false -> "Failed"
+                null -> "↓ ${sizeText(speed)}/s   ↑ N/A"
+            }
+            add(at.column {
+                background=at.phoneSurface()
+                pad(16,12)
+                addView(at.label(job.name,16f,700,lines=2))
+                addView(at.bar(pct ?: 0,Browser.here.color).apply { isIndeterminate = pct == null && job.result == null })
+                addView(at.label("${sizeText(job.received)} of ${total?.let(::sizeText) ?: "unknown size"}  ${pct?.let { "$it%" }.orEmpty()}",14f))
+                addView(at.label(state,14f,quiet=true))
+            }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=10))
+        }
+        timer.removeCallbacks(downloadTick)
+        if (rows.any { it.result == null }) timer.postDelayed(downloadTick,600)
+    }
+
     private fun settings(): Unit = open("Settings") {
-        head("LEVI AI")
-        add(at.item(R.drawable.ic_ask, "AI service", if (AiAssistant.status(at).ready) "${AiAssistant.status(at).name} · ${AiAssistant.status(at).model}" else "Connect a service you choose") { aiSettings() })
+        fun section(name: String, vararg rows: View) {
+            add(at.label(name,13f,700,quiet=true).apply { pad(8,10,0,7) })
+            add(at.column {
+                background=at.phoneSurface(22)
+                pad(10,3)
+                rows.forEachIndexed { i,row ->
+                    if (i>0) addView(View(at).apply { setBackgroundColor(at.muted); alpha=.14f }.sized(MATCH_PARENT,1).margins(left=48))
+                    addView(row.sized(MATCH_PARENT,WRAP_CONTENT))
+                }
+            }.sized(MATCH_PARENT,WRAP_CONTENT).margins(bottom=6))
+        }
+        fun entry(icon: Int, name: String, tint: Int, value: String="", run: ()->Unit) =
+            at.row {
+                pad(5,6)
+                minimumHeight=at.dp(54)
+                addView(android.widget.ImageView(at).apply {
+                    setImageResource(icon); setColorFilter(INK); pad(7)
+                    background=at.phoneSurface(11,spaceColors[tint])
+                }.sized(34,34))
+                addView(at.label(name,15f,650,lines=2).sized(0,WRAP_CONTENT,1f).margins(left=12))
+                if(value.isNotEmpty()) addView(at.label(value,12f,550,quiet=true,lines=1).apply { maxWidth=at.dp(110) })
+                addView(at.label("›",22f,600,quiet=true).margins(left=8))
+                setOnClickListener {
+                    run()
+                    settingsChild = isOpen && title.text != "Settings"
+                }
+                asButton()
+            }
+        section("Browser",
+            entry(R.drawable.ic_find,"Search engine",0,searches.firstOrNull { it.second == Browser.search }?.first.orEmpty()) { searchSettings() },
+            entry(R.drawable.ic_leaf,"Appearance",2,leviSkin(Browser.skinId).name) { appearance() },
+            entry(R.drawable.ic_home,"Home shortcuts",3) { shortcutsHome() },
+            entry(R.drawable.ic_forward,"Default browser",4) { at.makeDefault() })
+        section("Privacy and tools",
+            entry(R.drawable.ic_privacy,"Privacy and site data",0) { privacy() },
+            entry(R.drawable.ic_key,"Passwords and sign-in",3) { at.passwordSettings() },
+            entry(R.drawable.ic_ask,"LEVI AI",2) { aiSettings() },
+            entry(R.drawable.ic_reader,"Translation",4,"English") { languageSettings() },
+            entry(R.drawable.ic_download,"Downloads",0) { downloadsPanel() },
+            entry(R.drawable.ic_command,"Extensions",2) { extensions() })
+        section("Advanced",
+            entry(R.drawable.ic_settings,"Developer options",4) { developer() },
+            entry(R.drawable.ic_download,"Look for an update",0) { close(); Browser.open("https://github.com/Pragadeesh-asp/levi-browser/releases") },
+            entry(R.drawable.ic_library,"About LEVI",3,BuildConfig.VERSION_NAME) { about() })
+    }
+
+    private fun developer(): Unit = open("Developer options") {
+        val config = Browser.runtime.settings
+        add(at.switch("USB debugging","Inspect tabs from Firefox about:debugging on a trusted computer. Access can expose private page data. Resets on app restart.",config.remoteDebuggingEnabled) {
+            config.setRemoteDebuggingEnabled(it)
+        })
+        add(at.label("GeckoView ${org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION}",14f))
+    }
+
+    private fun languageSettings(): Unit = open("Translation") {
+        add(at.switch("Offer English translation","Use GeckoView on this device. Language models may need to download.",PageLanguage.offer) {
+            PageLanguage.offer=it
+        })
+    }
+
+    private fun appearance(): Unit = open("Appearance") {
         head("Browser skin")
         add(at.label("The same six LEVI skins as the Windows browser.", 14f, quiet = true).margins(2, 0, 0, 8))
         for (skin in leviSkins) {
@@ -1197,13 +1336,14 @@ class Panels(private val at: MainActivity) {
             }.sized(MATCH_PARENT, WRAP_CONTENT).margins(bottom = 8))
         }
         add(at.switch("Motion effects", "Animate panels and tab changes", Browser.motion) { Browser.motion = it; Browser.save(); refresh() })
-        head("Search with"); val picks = Flow(at)
+    }
+
+    private fun searchSettings(): Unit = open("Search engine") {
+        val picks = Flow(at)
         searches.forEach { (name, url) -> picks.addView(at.button(name, at.shade(if (Browser.search == url) R.color.yellow else R.color.solid)) { Browser.search = url; Browser.save(); refresh() }.apply { isSelected = Browser.search == url }) }; add(picks)
-        head("LEVI")
-        add(at.item(R.drawable.ic_home, "Open links from other apps in LEVI", "Makes LEVI the browser of this phone") { at.makeDefault() })
-        add(at.item(R.drawable.ic_download, "Look for an update", "This is version ${BuildConfig.VERSION_NAME}") { close(); Browser.open("https://github.com/Pragadeesh-asp/levi-browser/releases") })
-        head("Privacy")
-        add(at.item(R.drawable.ic_key, "Passwords and sign-in", "Android autofill protects logins") { at.passwordSettings() })
+    }
+
+    private fun about(): Unit = open("About LEVI") {
         add(at.label("LEVI has no account and sends nothing to its makers. Tabs, prompts and limits stay on this phone. Known trackers are blocked; the page engine gets lists of dangerous websites from Mozilla.", 14.5f, quiet = true))
         head("Open source")
         add(at.label("Pages are shown by GeckoView ${org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION} from Mozilla (MPL 2.0, source at searchfox.org). Fonts: Bricolage Grotesque and Instrument Sans (SIL Open Font License). The ad blocker, when added, is uBlock Origin (GPLv3).", 14.5f, quiet = true))

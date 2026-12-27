@@ -663,32 +663,40 @@ class MainActivity : Activity() {
         fun header(name: String) = response.headers.entries.firstOrNull { it.key.equals(name, true) }?.value
         val type = header("Content-Type")?.substringBefore(';')?.trim()
         val name = (fileName(response.uri, header("Content-Disposition")) ?: URLUtil.guessFileName(response.uri, null, type)).replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trimStart('.').ifBlank { "download" }.let { if (it.length > 120) it.substringBeforeLast('.').take(100) + "." + it.substringAfterLast('.', "").take(15) else it }
+        val expected = header("Content-Length")?.toLongOrNull()?.takeIf { it >= 0 && header("Content-Encoding").isNullOrEmpty() }
+        val transfer = TransferProgress(name,expected,Browser.space,Browser.tab?.takeIf { it.private }?.id)
         val size = header("Content-Length")?.toLongOrNull()?.let { " (${sizeText(it)})" }.orEmpty()
         var chosen = false
         AlertDialog.Builder(this, dialogStyle).setTitle("Download this file?").setMessage("$name$size\nfrom ${hostOf(response.uri)}" + if (name.endsWith(".apk", true)) "\n\nThis file can install an app. Only continue if you trust the website." else "")
             .setPositiveButton("Download") { _, _ ->
                 chosen = true
-                if (Build.VERSION.SDK_INT >= 29) save(body, name, type) else permissions(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)) { if (it) save(body, name, type) else body.close() }
+                if (Build.VERSION.SDK_INT >= 29) save(body, name, type, transfer) else permissions(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)) { if (it) save(body, name, type, transfer) else body.close() }
             }.setNegativeButton("Cancel", null).setOnDismissListener { if (!chosen) Thread { body.close() }.start() }.show().leviAccent(this)
     }
-    private fun save(body: InputStream, name: String, type: String?) {
-        say("Downloading $name"); val context = Browser.app
+    private fun save(body: InputStream, name: String, type: String?, transfer: TransferProgress) {
+        TransferProgress.rows.add(0,transfer)
+        say("Downloading $name","Show") { downloads() }; val context = Browser.app
         Thread {
             var row: Uri? = null; var file: File? = null
             val done = runCatching {
                 if (Build.VERSION.SDK_INT >= 29) {
                     row = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name); if (type != null && '.' !in name) put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.IS_PENDING, 1) })!!
-                    context.contentResolver.openOutputStream(row!!)!!.use { out -> body.use { it.copyTo(out, 1 shl 16) } }
+                    context.contentResolver.openOutputStream(row!!)!!.use { out -> body.use { transfer.copy(it,out) } }
                     context.contentResolver.update(row!!, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
                 } else {
                     @Suppress("DEPRECATION") val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
                     file = generateSequence(0) { it + 1 }.map { File(folder, if (it == 0) name else "${name.substringBeforeLast('.')} ($it).${name.substringAfterLast('.', "")}") }.first { !it.exists() }
-                    file!!.outputStream().use { out -> body.use { it.copyTo(out, 1 shl 16) } }
+                    file!!.outputStream().use { out -> body.use { transfer.copy(it,out) } }
                 }
             }
             if (done.isFailure) runCatching { row?.let { context.contentResolver.delete(it, null, null) }; file?.delete() }
-            Browser.main.post { Browser.screen?.run { if (done.isSuccess) say("$name is in Downloads.", "Show") { downloads() } else say("$name was not downloaded completely. Try again.") } }
+            Browser.main.post {
+                transfer.result = done.isSuccess
+                TransferProgress.rows.filter { it.result != null }.drop(40).forEach { TransferProgress.rows.remove(it) }
+                if (transfer.space != Browser.space || (transfer.privateTab != null && Browser.tab?.id != transfer.privateTab)) return@post
+                Browser.screen?.run { if (done.isSuccess) say("$name is in Downloads.", "Show") { downloads() } else say("$name was not downloaded completely. Try again.") } }
         }.start()
     }
-    fun downloads() { try { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { say("Open your Files app to see Downloads.") } }
+    fun downloads() = panels.downloadsPanel()
+    fun systemDownloads() { try { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { say("Open your Files app to see Downloads.") } }
 }

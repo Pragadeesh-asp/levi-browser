@@ -46,10 +46,12 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     private val viewport get() = if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
     private fun changed() { Browser.screen?.tabChanged(this) }
 
+    val language = PageLanguage(this)
     private fun make(): GeckoSession {
         val next = GeckoSession(GeckoSessionSettings.Builder().contextId(spaceId).usePrivateMode(private).useTrackingProtection(true)
             .userAgentMode(agent).viewportMode(viewport).suspendMediaWhenInactive(false).build())
         session = next
+        next.translationsSessionDelegate = language
         next.contentBlockingDelegate = this
         next.contentDelegate = this; next.navigationDelegate = this; next.progressDelegate = this; next.mediaSessionDelegate = this
         next.promptDelegate = Asker; next.permissionDelegate = Asker
@@ -100,6 +102,7 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     override fun onLocationChange(session: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
         if (url == null || url == "about:blank" && this.url != null) return
         if (this.url != url) PagePreviews.forget(this)
+        language.reset()
         this.url = url; page = url; failed = null
         selectedText = ""
         Browser.applySiteLook(this)

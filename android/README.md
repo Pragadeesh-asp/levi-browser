@@ -2,9 +2,17 @@
 
 A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are shown by [GeckoView](https://mozilla.github.io/geckoview/), the engine of Firefox, which comes with the app. It needs Android 8 or newer and works without any other LEVI app.
 
-## Local Android 0.3.8 build
+## Local Android 0.3.9 build
 
 Start in the Space list. Tap the pencil to edit a Space or expand Skins to choose a theme. Fresh profiles start with the Windows Frosted Brutal theme and mint accent. Existing Spaces retain their saved colors. The mascot appears on the LEVI AI welcome screen.
+
+Save a bookmark with the star, then tap Add site below search on a regular new tab. Hold a tile or go to Settings → Home shortcuts to change one of the four bookmarks for this Space. Settings → Appearance contains all six skins and motion controls.
+
+Tools → Downloads shows this session’s transfers in the current Space. Private downloads appear only in their originating tab. Downloaded files remain in Android’s system Downloads. LEVI shows the total when the server provides a usable length. The upload rate is unavailable for a download.
+
+Settings → Translation controls offers to translate into English. GeckoView may need to download a language model. The separate Google Translate option sends the page address, including query parameters, only after confirmation. Use it for public pages. Some websites prevent translation.
+
+Tools → Open Tor Browser launches a separate installed app or offers the official download page. LEVI’s own tabs do not use Tor. Developer options can enable Firefox remote debugging for the current process. Enable this only on a trusted device and turn it off after inspection.
 
 New tabs show search and shortcuts for Library, Tabs, Private and Privacy. On a website, tap the address field above the bottom controls to edit the URL or search. The bottom row contains back, forward, new tab, tab count and the three-dot Tools menu. The Space badge, memory and AI stay at the top.
 
