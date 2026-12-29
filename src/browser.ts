@@ -1,3 +1,4 @@
+import { mountTide } from './tide'
 import { invoke, listen } from './runtime'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
 import { installBrowserTools } from './browser-panels'
@@ -176,6 +177,7 @@ root.innerHTML = `
       <code id="navigation-error-url"></code>
       <div class="navigation-error-actions">
         <button class="neo-btn primary lift" id="navigation-error-retry" type="button">Try again</button>
+        <button class="tide-home" type="button">Home</button>
         <button class="neo-btn primary lift" id="scam-back" type="button">Go back to safety</button>
         <button class="neo-btn danger lift" id="scam-open" type="button">Open it anyway</button>
       </div>
@@ -198,6 +200,9 @@ const engines = [
 const searchEngine = { value: defaultSearch }
 const emptyState = root.querySelector<HTMLElement>('#empty-state')!
 const navigationError = root.querySelector<HTMLElement>('#navigation-error')!
+let tideKey = ''
+let clearTide: (() => void) | undefined
+navigationError.querySelector('.tide-home')!.addEventListener('click', () => root.querySelector<HTMLButtonElement>('#home')!.click())
 const navigationErrorMessage = root.querySelector<HTMLParagraphElement>('#navigation-error-message')!
 const navigationErrorUrl = root.querySelector<HTMLElement>('#navigation-error-url')!
 const navigationRetry = root.querySelector<HTMLButtonElement>('#navigation-error-retry')!
@@ -399,8 +404,19 @@ function updateNavigation(state: NavigationState) {
   navigationErrorUrl.textContent = failedUrl ?? ''
   const { scam } = state
   navigationError.classList.toggle('is-scam', Boolean(scam))
-  root.querySelector('#navigation-error-kind')!.textContent = scam?.adult ? 'Blocked' : scam ? 'Scam warning' : 'Navigation problem'
-  root.querySelector('#navigation-error-title')!.textContent = scam?.adult ? 'LEVI blocks adult sites' : scam ? 'This site may be a scam' : 'This page couldn’t load'
+  const issue = state.error ?? ''
+  const water = !navigationError.hidden && !scam && !/certificat|ERR_CERT|blocked|SSL|security|dangerous|unsafe/i.test(issue)
+    && /network error|ERR_|couldn.t find|couldn.t connect|timed out|connection|404 not found/i.test(issue)
+  const word = !water ? '' : /ERR_NAME|DNS|couldn.t find/i.test(issue) ? 'DNS'
+    : /ERR_INTERNET_DISCONNECTED|network error -106/i.test(issue) ? 'OFF'
+    : /timed out|ERR_TIMED_OUT/i.test(issue) ? '408' : /404 not found/i.test(issue) ? '404' : 'SOS'
+  if (word !== tideKey) {
+    clearTide?.()
+    clearTide = word ? mountTide(navigationError,word,motionReduced) : undefined
+    tideKey = word
+  }
+  if (!word) root.querySelector('#navigation-error-kind')!.textContent = scam?.adult ? 'Blocked' : scam ? 'Scam warning' : 'Navigation problem'
+  if (!word) root.querySelector('#navigation-error-title')!.textContent = scam?.adult ? 'LEVI blocks adult sites' : scam ? 'This site may be a scam' : 'This page couldn’t load'
   navigationRetry.hidden = Boolean(scam); scamBack.hidden = !scam; scamOpen.hidden = !scam || scam.adult
   scamBack.textContent = scam?.adult ? 'Go back' : 'Go back to safety'
   const wasEmpty = !emptyState.hidden, hadAi = !aiHost.hidden

@@ -1,0 +1,64 @@
+.navigation-error.tide {
+  padding: 0; display: block; isolation: isolate; background: #081824; color: white;
+  container-type: size; font-family: var(--font-body, "Segoe UI", sans-serif);
+}
+.navigation-error.tide[hidden] { display:none }
+.tide canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+.tide .navigation-error-card {
+  box-sizing:border-box; position:relative; width:min(660px,94%); margin:0 auto;
+  text-align:center; padding:clamp(14px,6cqh,80px) 0 0; border:0; background:none; box-shadow:none;
+  color:#f3fbff; pointer-events:none; text-shadow:0 2px 15px #041420;
+}
+.tide .navigation-error-card .eyebrow {
+  display:inline-flex; align-items:center; gap:10px; font:700 11px/1.3 var(--font-body,"Segoe UI",sans-serif);
+  color:#91eae1; text-transform:uppercase; letter-spacing:.19em;
+}
+.tide .live-dot {display:none}
+.tide .eyebrow::before,.tide .eyebrow::after {content:"";width:26px;height:1px;background:#89e3d578}
+.tide .navigation-error-card h1 {
+  font:italic 400 clamp(36px,min(11cqh,9cqw),112px)/1 Georgia,"Times New Roman",serif;
+  margin:1.5cqh 0; letter-spacing:-.052em; color:#f6fbff;
+}
+.tide .navigation-error-card p {
+  margin:0 auto; max-width:520px; color:#c5dce3; overflow:auto; max-height:9cqh;
+  font:500 clamp(13px,2.3cqh,17px)/1.42 var(--font-body,"Segoe UI",sans-serif);overflow-wrap:anywhere;
+  pointer-events:auto;user-select:text;
+}
+.tide .navigation-error-card code {
+  background:none; border:none; margin:6px auto 0; padding:0; color:#98bcc7; max-width:84%;
+  white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font:12px/1.5 monospace;
+  pointer-events:auto; user-select:text; display:block;
+}
+.tide .navigation-error-actions {display:flex;align-items:center;justify-content:center;gap:10px;margin:2.7cqh auto 0}
+.tide .navigation-error-actions button,.tide-dock {
+  border:1px solid #e0fbff54; border-radius:999px; color:white;
+  background:linear-gradient(160deg,#e8ffff30,#e8ffff08 52%,#c0fff523),#0724336b;
+  box-shadow:inset 0 1px 2px #fff6,inset 0 -2px 5px #99fcf524,0 6px 20px #0015234d;
+  backdrop-filter:blur(15px) saturate(145%);
+}
+.tide .navigation-error-actions button {
+  font:650 14px/1 var(--font-body,"Segoe UI",sans-serif); padding:0 22px; height:clamp(36px,6.6cqh,48px);
+  pointer-events:auto; cursor:pointer; transform:none; text-shadow:none;
+}
+.tide .navigation-error-actions #navigation-error-retry {background:linear-gradient(160deg,#cbfff3,#77dcda);color:#073338}
+.tide .navigation-error-actions button[hidden] {display:none}
+.navigation-error:not(.tide) .tide-home {display:none}
+.tide-dock {position:absolute;bottom:4cqh;left:50%;transform:translateX(-50%);display:flex;gap:3px;padding:5px;background-color:#00202c99}
+.tide-dock button {border:0;border-radius:50%;width:42px;height:42px;display:grid;place-items:center;background:transparent;color:white;cursor:pointer}
+.tide-dock button:hover,.tide-dock button[aria-pressed=true] {background:#b7fff638}
+.tide button:focus-visible {outline:3px solid white;outline-offset:3px}
+.tide .navigation-error-actions button:hover {filter:brightness(1.17)}
+.tide-hint {position:absolute;bottom:calc(4cqh + 17px);left:22px;font:500 12px/1.4 var(--font-body,"Segoe UI",sans-serif);color:#ecfffe;text-shadow:0 1px 4px #001c28,0 0 6px #001c28;pointer-events:none}
+@container (width < 740px) or (height < 480px) { .tide-hint {display:none} }
+@container (height < 440px) {
+  .tide .navigation-error-card {padding-top:8px}
+  .tide .navigation-error-card h1 {font-size:30px;margin:4px 0}
+  .tide .navigation-error-actions {margin-top:5px}
+  .tide .navigation-error-card p {max-height:34px}
+  .tide-dock {bottom:5px;padding:2px}
+  .tide-dock button {width:33px;height:33px}
+}
+@container (height < 285px) {
+  .tide-dock,.tide canvas {display:none}
+  .tide .navigation-error-card {padding-bottom:14px}
+}
