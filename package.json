@@ -1,7 +1,7 @@
 {
   "name": "levi-browser",
   "private": true,
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "LEVI standalone desktop browser",
   "homepage": "https://github.com/Pragadeesh-asp/levi-browser",
   "desktopName": "com.levi.browser",
