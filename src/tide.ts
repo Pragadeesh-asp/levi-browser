@@ -54,12 +54,82 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   function oval(x:number,y:number,rx:number,ry:number,color:string|CanvasGradient){
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fill()
   }
+  // Day sky, night sky, horizon, deep water, highlight, secondary.
+  const themes:Record<string,string[]>={
+    b:['#81e6d8','#143432','#b59cff','#544ca0','#ffd84d','#6dd4c5'],
+    a:['#fff5cf','#322225','#ff806c','#a94249','#ffda53','#85dfbc'],
+    c:['#c2caff','#171522','#a18ceb','#372d69','#ff998c','#c6aaff'],
+    d:['#98caff','#0b1020','#748bd5','#1c315d','#ffc53d','#99caff'],
+    e:['#ffcda0','#271615','#f48855','#823e36','#ffd06b','#ff9467'],
+    f:['#ffb9df','#170b31','#bf76ff','#522389','#61f6ff','#ff8acc']
+  }
+  let skin='',night=false,sky='',horizon='',deep='',accent='',second=''
+  function appearance(){
+    const id=document.documentElement.dataset.theme || 'b'
+    const hour=new Date().getHours()
+    const dark=hour<6||hour>=18
+    const fill=getComputedStyle(host).getPropertyValue('--space-fill').trim()
+    const key=id+dark+fill
+    if(host.dataset.tideKey===key)return
+    host.dataset.tideKey=key
+    skin=id;night=dark
+    const [day,dusk,edge,sea,hot,cool]=themes[id]||themes.b
+    sky=night?dusk:day;horizon=edge;deep=sea;accent=hot
+    second=id==='b'&&/^#[a-f0-9]{6}$/i.test(fill)?fill:cool
+    host.dataset.tideTime=night?'night':'day'
+    host.style.setProperty('--tide-hot',accent)
+    host.style.setProperty('--tide-cool',second)
+    host.style.setProperty('--tide-sky',sky)
+    if(w>1){backdrop();draw()}
+  }
   function backdrop(){
     let seed=81
     const rand=()=> (seed=seed*16807%2147483647)/2147483647
-    c.fillStyle=gradient(0,h,'#050e19','#0a2330','#194653','#063440')
-    c.fillRect(0,0,w,h)
-    for(let i=0;i<190;i++)oval(rand()*w,rand()*h,rand()*1.35,.85,'#c1f8ff45')
+    const skyLight=c.createLinearGradient(0,0,w,h*.25)
+    skyLight.addColorStop(0,sky)
+    skyLight.addColorStop(.5,night?'#171725':skin==='a'?'#fff8e8':'#fffaf7')
+    skyLight.addColorStop(1,night?deep:horizon)
+    c.fillStyle=skyLight;c.fillRect(0,0,w,h)
+    const glow=c.createRadialGradient(w*.54,level,0,w*.54,level,w*.52)
+    glow.addColorStop(0,accent+(night?'35':'ae'));glow.addColorStop(1,accent+'00')
+    c.fillStyle=glow;c.fillRect(0,0,w,h)
+    if(night)for(let i=0;i<120;i++)oval(rand()*w,rand()*level,rand()*1.35,.85,'#ffffff77')
+    const r=Math.min(h*.087,w*.06),x=w*.83,y=h*.21
+    c.save()
+    if(skin==='a'){
+      for(let u=9;u<w;u+=17)for(let v=9;v<level;v+=17)oval(u,v,1,1,night?'#ffffff35':'#23171330')
+    }
+    if(skin==='c'||skin==='b'){
+      for(const [u,v,size,tint] of [[.12,.32,1.6,second],[.86,.39,1.24,accent],[.78,.16,.52,second]] as const){
+        oval(w*u,h*v,r*size,r*size,gradient(h*v-r*size,h*v+r*size,'#ffffff80',tint+'55'))
+        c.strokeStyle='#ffffff99';c.lineWidth=1.6;c.stroke()
+      }
+    }else{
+      oval(x,y,r,r,night?'#fff4cd':accent)
+      if(skin==='a'){c.strokeStyle='#17141a';c.lineWidth=3;c.stroke()}
+      if(skin==='f'||skin==='e'){
+        c.clip();c.fillStyle=horizon
+        for(let k=0;k<7;k++)c.fillRect(x-r,y+r*k/7,2*r,k+1)
+        c.restore();c.save()
+      }
+    }
+    if(skin==='d'||skin==='f'){
+      for(let u=0;u<w;u+=32){
+        const top=level-h*(.035+rand()*.19*Math.abs(2*u/w-1))
+        c.fillStyle=deep+'ce';c.fillRect(u,top,31,level-top+50)
+        for(let v=top+7;v<level;v+=10)for(let k=5;k<30;k+=9)if(rand()<.4){
+          c.fillStyle=skin==='d'?accent:second;c.fillRect(u+k,v,4,5)
+        }
+      }
+    }
+    if(skin==='e')for(let j=0;j<2;j++){
+      c.fillStyle=j?deep+'aa':horizon+'99';c.beginPath();c.moveTo(0,h)
+      for(let i=0;i<=20;i++)c.lineTo(i*w/20,level-h*(.04+rand()*.22*Math.abs(i/10-1)-j*.06))
+      c.lineTo(w,h);c.fill()
+    }
+    c.restore()
+    c.fillStyle=gradient(level-h*.13,h,horizon+'00',night?deep:second,deep)
+    c.fillRect(0,level-h*.13,w,h)
     // Sand ridges and flecks are baked once per resize.
     for(let i=0;i<4;i++){
       c.fillStyle=gradient(h*.87,h,'#bcd8b8','#816f54')
@@ -189,17 +259,17 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
       }
       c.lineWidth=1.5;c.strokeStyle='#ffffffaa';c.beginPath();c.arc(0,0,r*.9,3.3,5.8);c.stroke()
     }else{
-      c.font='1000 '+r*2.48+'px "Arial Black", Arial, sans-serif'
+      c.font='800 '+r*2.48+'px "Bricolage Grotesque Variable", "Arial Black", Arial, sans-serif'
       c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
       const text=(x:number,y:number)=>c.fillText(b.glyph,x,y+r*.095,r*1.93)
       c.shadowColor='#00162299';c.shadowBlur=16;c.shadowOffsetY=10
-      c.fillStyle='#255562';text(r*.1,r*.16);c.shadowColor='transparent'
-      c.fillStyle=gradient(-r,r,'#acd8dc','#458f9d','#9bc8d0','#327986')
+      c.fillStyle='#191527';text(r*.1,r*.16);c.shadowColor='transparent'
+      c.fillStyle=gradient(-r,r,second,deep,horizon,deep)
       for(let j=9;j>=1;j--)text(j*r*.012,j*r*.016)
       const face=c.createLinearGradient(-r,-r,r,r)
-      ;['#92d7df','#faffff','#c7eef2','#ffffff','#afe1ea'].forEach((color,i)=>face.addColorStop(i/4,color))
+      ;[second,'#fffdf4',accent,'#fffdf4',second].forEach((color,i)=>face.addColorStop(i/4,color))
       c.fillStyle=face;text(0,0)
-      c.lineWidth=1.4;c.strokeStyle='#ffffffc9';c.strokeText(b.glyph,0,r*.095,r*1.93)
+      c.lineWidth=Math.max(2,r*.045);c.strokeStyle='#191527';c.strokeText(b.glyph,0,r*.095,r*1.93)
     }
     c.restore()
   }
@@ -220,7 +290,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
       const dx=clamp((wave[i+1]-wave[i])*1.6,-11,11)
       c.drawImage(lens,(x+dx)*k,(y-5)*k,(w/N+1)*k,14*k,x,y,w/N+1,16)
     }
-    c.fillStyle=gradient(level-40,h,'#38e1d548','#06898746','#043d5047','#00192888','#04233336')
+    c.fillStyle=gradient(level-40,h,second+'55',horizon+'44',deep+'44',deep+'66',deep+'33')
     c.fillRect(0,0,w,h)
     c.globalCompositeOperation='screen'
     // Converging shafts follow the slope of the wave. Feather the edges with light falloff.
@@ -344,8 +414,17 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   const ro=new ResizeObserver(resize)
   ro.observe(canvas)
   document.addEventListener('visibilitychange',schedule)
+  appearance()
+  const watch=new MutationObserver(appearance)
+  watch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style']})
+  const clock=window.setInterval(appearance,30000)
+  document.addEventListener('visibilitychange',appearance)
   resize();schedule()
   return ()=>{
+    watch.disconnect();clearInterval(clock)
+    document.removeEventListener('visibilitychange',appearance)
+    delete host.dataset.tideKey;delete host.dataset.tideTime
+    for(const prop of ['--tide-hot','--tide-cool','--tide-sky'])host.style.removeProperty(prop)
     alive=false;cancelAnimationFrame(frame);ro.disconnect()
     document.removeEventListener('visibilitychange',schedule)
     canvas.remove();dock.remove();hint.remove();host.classList.remove('tide')

@@ -403,3 +403,6 @@ Prepared the Windows-only release from 086ca01 with direct Setup and portable li
 
 ### Windows navigation errors — Lost at sea
 Added a local interactive water scene with draggable objects, ice, glass controls and reduced motion. Security warnings and site-provided responses retain their usual behaviour. Production build, lint and 77 tests passed. In an isolated Electron profile verified a refused connection, dragging, pause, Home cleanup and Retry after server recovery. Checked the standalone preview switches from 404 to DNS. No installer changes.
+
+### Skin-aware Windows navigation errors
+Matched all six skins with local daytime (06:00–17:59) and nighttime scenes, skin typography and high-contrast controls. Checked 12 Electron preview captures and simulated hours 05, 06, 17 and 18. Build, lint, 77 unit tests, refused navigation, Home cleanup and Retry passed. Local source only.
