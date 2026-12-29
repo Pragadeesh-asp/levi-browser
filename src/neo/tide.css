@@ -1,5 +1,7 @@
+@font-face {font-family:"Baloo 2";font-weight:400 800;src:url("/fonts/baloo-2.woff2") format("woff2");font-display:swap}
+@font-face {font-family:"Nunito";font-weight:200 1000;src:url("/fonts/nunito.woff2") format("woff2");font-display:swap}
 .navigation-error.tide {
-  padding: 0; display: block; isolation: isolate; --tide-hot:#ffdf88;--tide-cool:#91f6e5;--tide-sky:#9adfff;--tide-ink:#092d40; --tide-paper:#ffffffbc;
+  padding: 0; display: block; isolation: isolate; --tide-hot:#ffdf88;--tide-cool:#91f6e5;--tide-sky:#9adfff;--tide-ink:#103c51; --tide-paper:#ffffffbc;
   background:var(--tide-sky); color:var(--tide-ink);
   container-type: size; font-family: var(--font-body, "Segoe UI", sans-serif);
 }
@@ -11,23 +13,23 @@
   color:var(--tide-ink); pointer-events:none; text-shadow:none;
 }
 .tide .navigation-error-card .eyebrow {
-  display:inline-flex; align-items:center; gap:10px; font:700 11px/1.3 "Instrument Sans Variable","Segoe UI",sans-serif;
-  color:#151320; background:#ffffffa6; border:1px solid #fff9; border-radius:20px; padding:4px 12px; text-transform:uppercase; letter-spacing:.1em;
+  display:inline-flex; align-items:center; gap:10px; font:700 11px/1.3 "Nunito","Segoe UI",sans-serif;
+  color:#084d62; background:#ffffffbd; border:1px solid #fff9; border-radius:20px; padding:4px 12px; text-transform:uppercase; letter-spacing:.1em;
 }
 .tide .live-dot {display:none}
 .tide .eyebrow::before,.tide .eyebrow::after {content:"";width:26px;height:1px;background:#89e3d578}
 .tide .navigation-error-card h1 {
-  font:800 clamp(36px,min(10cqh,9cqw),90px)/1 "Bricolage Grotesque Variable","Segoe UI",sans-serif;
-  margin:1.5cqh 0; letter-spacing:-.052em; color:var(--tide-ink);
+  font:800 clamp(36px,min(11cqh,10cqw),90px)/1 "Baloo 2","Segoe UI",sans-serif;
+  margin:1.5cqh 0; letter-spacing:-.035em; color:#094d66; text-shadow:0 2px 0 #ffffff9c;
 }
 .tide .navigation-error-card p {
   margin:0 auto; max-width:520px; color:var(--tide-ink); overflow:auto; max-height:9cqh;
-  font:600 clamp(13px,2.3cqh,17px)/1.42 "Instrument Sans Variable","Segoe UI",sans-serif;overflow-wrap:anywhere;
+  font:700 clamp(13px,2.3cqh,17px)/1.42 "Nunito","Segoe UI",sans-serif;overflow-wrap:anywhere;
   pointer-events:auto;user-select:text;
 }
 .tide .navigation-error-card code {
   background:none; border:none; margin:6px auto 0; padding:0; color:var(--tide-ink); max-width:84%;
-  white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font:600 12px/1.5 "Instrument Sans Variable","Segoe UI",sans-serif;
+  white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font:750 13px/1.4 "Nunito","Segoe UI",sans-serif;
   pointer-events:auto; user-select:text; display:block;
 }
 .tide .navigation-error-actions {display:flex;align-items:center;justify-content:center;gap:10px;margin:2.7cqh auto 0}
@@ -38,12 +40,12 @@
   backdrop-filter:blur(15px) saturate(145%);
 }
 .tide .navigation-error-actions button {
-  font:650 14px/1 "Instrument Sans Variable","Segoe UI",sans-serif; padding:0 22px; height:clamp(36px,6.6cqh,48px);
+  font:850 15px/1 "Nunito","Segoe UI",sans-serif; padding:0 22px; height:clamp(36px,6.6cqh,48px);
   border:1px solid #ffffffce; background:var(--tide-paper); color:var(--tide-ink);
   box-shadow:inset 0 2px 3px #fff9,0 4px 12px #00345342;
   pointer-events:auto; cursor:pointer; transform:none; text-shadow:none;
 }
-.tide .navigation-error-actions #navigation-error-retry {background:linear-gradient(#fffad9df,#ffcf62db);color:#152a38}
+.tide .navigation-error-actions #navigation-error-retry {background:linear-gradient(#fffad9df,#ffcf62db);color:#653308}
 .tide .navigation-error-actions button[hidden] {display:none}
 .navigation-error:not(.tide) .tide-home {display:none}
 .tide-dock {position:absolute;bottom:4cqh;left:50%;transform:translateX(-50%);display:flex;gap:3px;padding:5px;background-color:#042f48a8;border:1px solid #fff9}
@@ -51,7 +53,7 @@
 .tide-dock button:hover,.tide-dock button[aria-pressed=true] {background:var(--tide-cool);color:#16141f}
 .tide button:focus-visible {outline:3px solid white;outline-offset:3px}
 .tide .navigation-error-actions button:hover {filter:brightness(1.17)}
-.tide-hint {position:absolute;bottom:4px;left:12px;background:#073044aa;padding:3px 10px;border-radius:20px;font:500 12px/1.4 "Instrument Sans Variable","Segoe UI",sans-serif;color:#ecfffe;text-shadow:0 1px 4px #001c28,0 0 6px #001c28;pointer-events:none}
+.tide-hint {position:absolute;bottom:4px;left:12px;background:#073044aa;padding:3px 10px;border-radius:20px;font:500 12px/1.4 "Nunito","Segoe UI",sans-serif;color:#ecfffe;text-shadow:0 1px 4px #001c28,0 0 6px #001c28;pointer-events:none}
 @container (width < 740px) or (height < 480px) { .tide-hint {display:none} }
 @container (height < 440px) {
   .tide .navigation-error-card {padding-top:8px}
@@ -66,6 +68,11 @@
   .tide .navigation-error-card {padding-bottom:14px}
 }
 
-.navigation-error.tide[data-tide-time="night"] {--tide-sky:#06152e;--tide-ink:#fff9ed;--tide-paper:#212032ee}
+.navigation-error.tide[data-tide-time="night"] {--tide-sky:#06152e;--tide-ink:#f5fcff;--tide-paper:#212032ee}
 .tide[data-tide-time="night"] .navigation-error-actions button {border-color:var(--tide-cool)}
-.tide .navigation-error-card h1::after {content:"";display:block;width:1.85em;height:.09em;background:var(--tide-cool);margin:-.05em auto 0;transform:rotate(-2deg);border-radius:.1em}
+.tide .navigation-error-card h1 span {color:#b43920}
+.tide .navigation-error-card code {color:#17586b}
+.tide[data-tide-time="night"] .navigation-error-card h1 {color:#fff2cf;text-shadow:0 3px 6px #0b1e45}
+.tide[data-tide-time="night"] .navigation-error-card h1 span {color:#79ffde}
+.tide[data-tide-time="night"] .navigation-error-card code {color:#bcfaff;text-shadow:0 1px 3px #06152e}
+.tide[data-tide-time="night"] .navigation-error-card p {text-shadow:0 1px 4px #06152e}

@@ -409,3 +409,6 @@ Matched all six skins with local daytime (06:00–17:59) and nighttime scenes, s
 
 ### Unified Windows beach scene
 One beach across skins with draggable clownfish and starfish, palm trees, sand, sun, moon, meteor trails and glass controls. Verified production build, lint, 77 tests and Electron error screenshots with simulated hours, pause, Home cleanup and Retry recovery. Installed version unchanged.
+
+### Beach typography
+Bundled local Baloo 2 and Nunito with licences for offline errors, split the title colour by time and gave the floating letters individual colours. Production build, lint, 77 tests and Electron day/night captures, pause, Home and Retry passed. Installed build unchanged.

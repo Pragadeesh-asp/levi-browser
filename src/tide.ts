@@ -29,7 +29,9 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   host.classList.add('tide')
   canvas.setAttribute('aria-hidden','true')
   const oldTitle=host.querySelector('h1')!
-  oldTitle.textContent=word==='OFF'?'Off the grid':word==='408'?'Adrift in time':'Lost at sea'
+  const ending=document.createElement('span')
+  ending.textContent=word==='OFF'?'grid':word==='408'?'time':'sea'
+  oldTitle.replaceChildren(word==='OFF'?'Off the ':word==='408'?'Adrift in ':'Lost at ',ending)
   const kind=host.querySelector<HTMLElement>('#navigation-error-kind')!
   kind.textContent='LEVI   /   '+({DNS:'Address not found',OFF:'Offline','408':'Timed out','404':'Page not found',SOS:'Connection lost'}[word] || 'Network error')
   const button=(name:keyof typeof icons,label:string,act:()=>void)=>{
@@ -55,7 +57,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fill()
   }
   let night=false,nightStart=0
-  const horizon='#1cbac2',deep='#065780',accent='#ffdf88',second='#7cf3e0'
+  const horizon='#1cbac2',deep='#065780',second='#7cf3e0'
   function appearance(){
     const hour=new Date().getHours()
     night=hour<6||hour>=18
@@ -222,7 +224,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
     }
   }
 
-  function object(b:Body){
+  function object(b:Body,index:number){
     const r=b.r
     c.save();c.translate(b.x,b.y);c.rotate(b.angle)
     if(b.glyph==='fish'){
@@ -265,17 +267,19 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
       }
       c.lineWidth=1.5;c.strokeStyle='#ffffffaa';c.beginPath();c.arc(0,0,r*.9,3.3,5.8);c.stroke()
     }else{
-      c.font='800 '+r*2.48+'px "Bricolage Grotesque Variable", "Arial Black", Arial, sans-serif'
+      // Rounded enamel faces with a darker rim below the waterline.
+      const face=(night?['#9bfff4','#ffdb99','#acddff']:['#ff805b','#ffcf4c','#52ebcc'])[index%3]
+      c.font='800 '+r*2.86+'px "Baloo 2",sans-serif'
       c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
-      const text=(x:number,y:number)=>c.fillText(b.glyph,x,y+r*.095,r*1.93)
-      c.shadowColor='#00162299';c.shadowBlur=16;c.shadowOffsetY=10
-      c.fillStyle='#191527';text(r*.1,r*.16);c.shadowColor='transparent'
-      c.fillStyle=gradient(-r,r,second,deep,horizon,deep)
-      for(let j=9;j>=1;j--)text(j*r*.012,j*r*.016)
-      const face=c.createLinearGradient(-r,-r,r,r)
-      ;[second,'#fffdf4',accent,'#fffdf4',second].forEach((color,i)=>face.addColorStop(i/4,color))
-      c.fillStyle=face;text(0,0)
-      c.lineWidth=Math.max(2,r*.045);c.strokeStyle='#191527';c.strokeText(b.glyph,0,r*.095,r*1.93)
+      const y=r*.09
+      const text=(x:number,dy:number)=>c.fillText(b.glyph,x,y+dy,r*1.92)
+      c.shadowColor='#00324580';c.shadowBlur=12;c.shadowOffsetY=8
+      c.fillStyle='#064d65';text(r*.07,r*.14);c.shadowColor='transparent'
+      c.fillStyle=gradient(-r,r,'#fcfcff','#14758d','#07465f')
+      for(let j=8;j>0;j--)text(j*r*.009,j*r*.016)
+      c.lineWidth=r*.102;c.strokeStyle='#08475b';c.strokeText(b.glyph,0,y,r*1.92)
+      c.lineWidth=r*.064;c.strokeStyle='#ffffef';c.strokeText(b.glyph,0,y,r*1.92)
+      c.fillStyle=gradient(-r,r,'#fffde4',face,face);text(0,0)
     }
     c.restore()
   }
@@ -436,6 +440,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   const clock=window.setInterval(appearance,30000)
   document.addEventListener('visibilitychange',appearance)
   resize();schedule()
+  void document.fonts.load('800 48px "Baloo 2"').then(()=>{if(alive&&paused)draw()}).catch(()=>{})
   return ()=>{
     clearInterval(clock)
     document.removeEventListener('visibilitychange',appearance)
