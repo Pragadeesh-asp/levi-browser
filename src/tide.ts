@@ -149,6 +149,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
     }
     Array.from(word).forEach((letter,i)=>add(letter,w/2+(i-1)*unit*2.48,level+unit*(i===1?.83:.32),unit,[-.16,.12,.18][i],.72))
     for(let i=0;i<5;i++)add('fish',w*[.14,.29,.68,.86,.76][i],h*[.69,.81,.79,.65,.88][i],unit*(.31+i*.012),0,1)
+    add('tang',w*.4,h*.79,unit*.47,0,1)
     add('buoy',w*.16,level,unit*.43,-.14,.43)
     add('buoy',w*.86,level,unit*.33,.18,.45)
     for(const u of [.09,.24,.73,.91])add('star',w*u,h*.9,unit*(.44+u*.13),u,1.55)
@@ -190,7 +191,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
     for(const [i,b] of bodies.entries()){
       if(b===held || (frozen && Math.abs(b.y-surface(b.x))<b.r))continue
       const depth=clamp(.5+(b.y-surface(b.x))/(2*b.r),0,1)
-      const fish=b.glyph==='fish'
+      const fish=b.glyph==='fish'||b.glyph==='tang'
       const drag=depth*(fish?2.6:2.1)
       b.vy+=(h*1.65*(1-depth/b.density)-drag*b.vy)*dt
       if(fish) b.vy+=((h*(.73+.08*Math.sin(time+i))-b.y)*4)*dt
@@ -227,7 +228,25 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   function object(b:Body,index:number){
     const r=b.r
     c.save();c.translate(b.x,b.y);c.rotate(b.angle)
-    if(b.glyph==='fish'){
+    if(b.glyph==='tang'){
+      if(b.vx<0)c.scale(-1,1)
+      c.scale(r,r)
+      c.save();c.translate(-.85,0);c.rotate(.21*Math.sin(time*9))
+      c.beginPath();c.moveTo(.15,0);c.lineTo(-.6,-.5)
+      c.quadraticCurveTo(-.48,0,-.6,.5);c.closePath()
+      c.fillStyle='#ffdf36';c.fill();c.lineWidth=.06;c.strokeStyle='#102b65';c.stroke()
+      c.restore()
+      oval(0,0,1,.68,gradient(-.68,.68,'#42dafa','#134af1','#022ab2','#62dfff'))
+      c.save();c.clip()
+      c.beginPath();c.moveTo(-1,.2);c.quadraticCurveTo(-.45,-.86,.84,-.45)
+      c.quadraticCurveTo(-.2,-.4,-.42,.37);c.lineTo(-1,-.04)
+      c.fillStyle='#091d55';c.fill()
+      for(let j=0;j<3;j++)oval(-.55+j*.21,-.46+j*.065,.057,.057,'#89f8ff')
+      c.restore()
+      oval(.63,-.11,.107,.107,'#061d4a');oval(.66,-.14,.037,.037,'white')
+      c.rotate(.18+.1*Math.sin(time*6))
+      oval(.05,.17,.27,.12,'#ffda30')
+    }else if(b.glyph==='fish'){
       if(b.vx<0)c.scale(-1,1)
       c.scale(r,r)
       c.translate(-.9,0);c.rotate(Math.sin(time*8+b.y*.01)*.23)

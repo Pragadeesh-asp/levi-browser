@@ -412,3 +412,4 @@ One beach across skins with draggable clownfish and starfish, palm trees, sand, 
 
 ### Beach typography
 Bundled local Baloo 2 and Nunito with licences for offline errors, split the title colour by time and gave the floating letters individual colours. Production build, lint, 77 tests and Electron day/night captures, pause, Home and Retry passed. Installed build unchanged.
+Beach scene — Added an original blue tang with animated fins and shared fish physics. Verified Electron rendering, Home and Retry, production build, lint and 77 tests.
