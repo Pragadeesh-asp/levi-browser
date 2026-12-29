@@ -406,3 +406,6 @@ Added a local interactive water scene with draggable objects, ice, glass control
 
 ### Skin-aware Windows navigation errors
 Matched all six skins with local daytime (06:00–17:59) and nighttime scenes, skin typography and high-contrast controls. Checked 12 Electron preview captures and simulated hours 05, 06, 17 and 18. Build, lint, 77 unit tests, refused navigation, Home cleanup and Retry passed. Local source only.
+
+### Unified Windows beach scene
+One beach across skins with draggable clownfish and starfish, palm trees, sand, sun, moon, meteor trails and glass controls. Verified production build, lint, 77 tests and Electron error screenshots with simulated hours, pause, Home cleanup and Retry recovery. Installed version unchanged.

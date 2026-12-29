@@ -54,105 +54,88 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   function oval(x:number,y:number,rx:number,ry:number,color:string|CanvasGradient){
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fill()
   }
-  // Day sky, night sky, horizon, deep water, highlight, secondary.
-  const themes:Record<string,string[]>={
-    b:['#81e6d8','#143432','#b59cff','#544ca0','#ffd84d','#6dd4c5'],
-    a:['#fff5cf','#322225','#ff806c','#a94249','#ffda53','#85dfbc'],
-    c:['#c2caff','#171522','#a18ceb','#372d69','#ff998c','#c6aaff'],
-    d:['#98caff','#0b1020','#748bd5','#1c315d','#ffc53d','#99caff'],
-    e:['#ffcda0','#271615','#f48855','#823e36','#ffd06b','#ff9467'],
-    f:['#ffb9df','#170b31','#bf76ff','#522389','#61f6ff','#ff8acc']
-  }
-  let skin='',night=false,sky='',horizon='',deep='',accent='',second=''
+  let night=false,nightStart=0
+  const horizon='#1cbac2',deep='#065780',accent='#ffdf88',second='#7cf3e0'
   function appearance(){
-    const id=document.documentElement.dataset.theme || 'b'
     const hour=new Date().getHours()
-    const dark=hour<6||hour>=18
-    const fill=getComputedStyle(host).getPropertyValue('--space-fill').trim()
-    const key=id+dark+fill
-    if(host.dataset.tideKey===key)return
-    host.dataset.tideKey=key
-    skin=id;night=dark
-    const [day,dusk,edge,sea,hot,cool]=themes[id]||themes.b
-    sky=night?dusk:day;horizon=edge;deep=sea;accent=hot
-    second=id==='b'&&/^#[a-f0-9]{6}$/i.test(fill)?fill:cool
-    host.dataset.tideTime=night?'night':'day'
-    host.style.setProperty('--tide-hot',accent)
-    host.style.setProperty('--tide-cool',second)
-    host.style.setProperty('--tide-sky',sky)
+    night=hour<6||hour>=18
+    const mode=night?'night':'day'
+    if(host.dataset.tideTime===mode)return
+    host.dataset.tideTime=mode
+    if(night)nightStart=time
     if(w>1){backdrop();draw()}
   }
   function backdrop(){
     let seed=81
     const rand=()=> (seed=seed*16807%2147483647)/2147483647
-    const skyLight=c.createLinearGradient(0,0,w,h*.25)
-    skyLight.addColorStop(0,sky)
-    skyLight.addColorStop(.5,night?'#171725':skin==='a'?'#fff8e8':'#fffaf7')
-    skyLight.addColorStop(1,night?deep:horizon)
-    c.fillStyle=skyLight;c.fillRect(0,0,w,h)
-    const glow=c.createRadialGradient(w*.54,level,0,w*.54,level,w*.52)
-    glow.addColorStop(0,accent+(night?'35':'ae'));glow.addColorStop(1,accent+'00')
-    c.fillStyle=glow;c.fillRect(0,0,w,h)
-    if(night)for(let i=0;i<120;i++)oval(rand()*w,rand()*level,rand()*1.35,.85,'#ffffff77')
-    const r=Math.min(h*.087,w*.06),x=w*.83,y=h*.21
-    c.save()
-    if(skin==='a'){
-      for(let u=9;u<w;u+=17)for(let v=9;v<level;v+=17)oval(u,v,1,1,night?'#ffffff35':'#23171330')
-    }
-    if(skin==='c'||skin==='b'){
-      for(const [u,v,size,tint] of [[.12,.32,1.6,second],[.86,.39,1.24,accent],[.78,.16,.52,second]] as const){
-        oval(w*u,h*v,r*size,r*size,gradient(h*v-r*size,h*v+r*size,'#ffffff80',tint+'55'))
-        c.strokeStyle='#ffffff99';c.lineWidth=1.6;c.stroke()
+    c.fillStyle=night?gradient(0,level,'#06152e','#173464','#705c89','#ffc6a3'):
+      gradient(0,level,'#55c4fa','#a4eaff','#fff4ce')
+    c.fillRect(0,0,w,h)
+    if(night){
+      for(let i=0;i<230;i++){
+        c.globalAlpha=.25+rand()*.7
+        oval(rand()*w,rand()*level,rand()*1.5,.95,'#fffdfa')
       }
+      c.globalAlpha=1
     }else{
-      oval(x,y,r,r,night?'#fff4cd':accent)
-      if(skin==='a'){c.strokeStyle='#17141a';c.lineWidth=3;c.stroke()}
-      if(skin==='f'||skin==='e'){
-        c.clip();c.fillStyle=horizon
-        for(let k=0;k<7;k++)c.fillRect(x-r,y+r*k/7,2*r,k+1)
-        c.restore();c.save()
-      }
-    }
-    if(skin==='d'||skin==='f'){
-      for(let u=0;u<w;u+=32){
-        const top=level-h*(.035+rand()*.19*Math.abs(2*u/w-1))
-        c.fillStyle=deep+'ce';c.fillRect(u,top,31,level-top+50)
-        for(let v=top+7;v<level;v+=10)for(let k=5;k<30;k+=9)if(rand()<.4){
-          c.fillStyle=skin==='d'?accent:second;c.fillRect(u+k,v,4,5)
+      for(const u of [.04,.21,.77,.97]){
+        const y=level*(.48+rand()*.38)
+        for(let i=0;i<16;i++){
+          const d=rand()-.5
+          oval(w*(u+d*.23),y-h*.018*rand(),w*.05,h*(.055-.085*Math.abs(d)),'#ffffff55')
         }
       }
     }
-    if(skin==='e')for(let j=0;j<2;j++){
-      c.fillStyle=j?deep+'aa':horizon+'99';c.beginPath();c.moveTo(0,h)
-      for(let i=0;i<=20;i++)c.lineTo(i*w/20,level-h*(.04+rand()*.22*Math.abs(i/10-1)-j*.06))
-      c.lineTo(w,h);c.fill()
+    const r=Math.min(h*.084,w*.057),x=w*.802,y=h*.204
+    const glow=c.createRadialGradient(x,y,r*.7,x,y,r*3.4)
+    glow.addColorStop(0,night?'#d5f6ff99':'#fff5bcee');glow.addColorStop(1,'#fffac400')
+    oval(x,y,r*3.4,r*3.4,glow)
+    oval(x,y,r,r,night?gradient(y-r,y+r,'#fffff3','#b7d5ed'):gradient(y-r,y+r,'#fffde5','#ffcf55'))
+    if(night)for(let i=0;i<19;i++){
+      const a=rand()*tau,d=r*rand()*.77
+      oval(x+Math.cos(a)*d,y+Math.sin(a)*d,r*(.035+rand()*.125),r*.082,'#6481aa32')
     }
-    c.restore()
-    c.fillStyle=gradient(level-h*.13,h,horizon+'00',night?deep:second,deep)
-    c.fillRect(0,level-h*.13,w,h)
-    // Sand ridges and flecks are baked once per resize.
-    for(let i=0;i<4;i++){
-      c.fillStyle=gradient(h*.87,h,'#bcd8b8','#816f54')
-      c.globalAlpha=.45+i*.17
+    // Palm silhouettes on distant sand spits.
+    for(const side of [1,-1]){
+      c.save();c.translate(side===1?0:w,level)
+      const scale=Math.min(w/1080,h/600)
+      c.scale(side*scale,scale)
+      oval(0,-8,230,37,night?'#524456':'#ffda91')
+      for(const [u,len] of [[44,143],[95,89]]){
+        c.save();c.translate(u,-32);c.scale(len/120,len/120)
+        c.fillStyle=night?'#10243b':'#81513a'
+        c.beginPath();c.moveTo(-6,0);c.quadraticCurveTo(-4,-85,35,-120)
+        c.quadraticCurveTo(6,-74,7,0);c.fill()
+        c.translate(35,-120)
+        for(let i=0;i<9;i++){
+          c.save();c.rotate(-2.95+i*.47)
+          c.fillStyle=night?'#0c293b':i%2?'#13796b':'#269867'
+          c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(45,-31,79,16)
+          for(let j=10;j>0;j--){
+            const t=j/11,dy=16*t*t
+            c.lineTo(79*t,dy);c.lineTo(79*t-7,dy-9)
+          }
+          c.fill();c.restore()
+        }
+        c.restore()
+      }
+      c.restore()
+    }
+    c.fillStyle=night?gradient(level-24,h,'#258fa7','#094373','#062044'):
+      gradient(level-24,h,'#55f0da','#029fc1','#006996')
+    c.fillRect(0,level-24,w,h)
+    for(let i=0;i<380;i++){
+      const u=rand()*w,v=level-24+rand()*24
+      const reflection=Math.abs(u-x)<r*rand()*1.65
+      oval(u,v,rand()*w*.018,.6,reflection?'#fff9c99a':'#edffff44')
+    }
+    for(let i=0;i<3;i++){
+      c.fillStyle=gradient(h*.8,h,night?'#ac956f':'#ffedbb',night?'#755349':'#e6a650')
       c.beginPath();c.moveTo(0,h)
-      for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*(.905+i*.013)+Math.sin(x*.017+i*2)*6+rand()*3)
+      for(let u=0;u<=w+4;u+=4)c.lineTo(u,h*(.82+i*.039)+Math.sin(u*.013+i*2)*h*.023+rand()*2)
       c.lineTo(w,h);c.fill()
     }
-    c.globalAlpha=1
-    for(let i=0;i<w*2;i++)oval(rand()*w,h*(.94+.06*rand()),rand()*2,.8,rand()<.5?'#fff4be66':'#28241655')
-    for(const side of [0,1]){
-      for(let i=0;i<22;i++){
-        const x=(side?1:-1)*rand()*w*.19+(side?0:w),r=5+rand()*unit*.48
-        oval(x,h*.936-r*.2,r,r*.68,gradient(h*.93-r,h*.94,'#819c87','#243c3c','#0c2933'))
-      }
-      for(let i=0;i<32;i++){
-        const x=(side?1:-1)*rand()*w*.145+(side?0:w),y=h*.94-rand()*14
-        const len=(.05+rand()*.27)*h, dx=rand()*50-25
-        c.beginPath();c.moveTo(x-4,y);c.bezierCurveTo(x+20,y-len*.3,x-22,y-len*.6,x+dx,y-len)
-        c.bezierCurveTo(x-10,y-len*.56,x+34,y-len*.25,x+5,y)
-        c.fillStyle=gradient(y-len,y,['#caed83','#67dbab','#78b69a'][i%3],'#13685b','#053b3c');c.fill()
-      }
-    }
+    for(let i=0;i<w*3;i++)oval(rand()*w,h*(.85+.15*rand()),rand()*1.65,.75,rand()<.5?'#fff5c498':'#803d1c50')
     still.width=canvas.width;still.height=canvas.height
     still.getContext('2d')!.drawImage(canvas,0,0)
   }
@@ -163,10 +146,10 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
       bodies.push({glyph,x,y,vx:0,vy:0,r,angle,spin:0,density})
     }
     Array.from(word).forEach((letter,i)=>add(letter,w/2+(i-1)*unit*2.48,level+unit*(i===1?.83:.32),unit,[-.16,.12,.18][i],.72))
-    for(let i=0;i<5;i++)add('fish',w*[.14,.29,.68,.86,.76][i],h*[.69,.81,.79,.65,.88][i],unit*(.23+i*.014),0,1)
+    for(let i=0;i<5;i++)add('fish',w*[.14,.29,.68,.86,.76][i],h*[.69,.81,.79,.65,.88][i],unit*(.31+i*.012),0,1)
     add('buoy',w*.16,level,unit*.43,-.14,.43)
     add('buoy',w*.86,level,unit*.33,.18,.45)
-    for(let i=0;i<6;i++)add('stone',w*(i<3?.09+i*.067:.79+(i-3)*.066),h*.9,unit*(.22+.12*(i%3)),0,1.55)
+    for(const u of [.09,.24,.73,.91])add('star',w*u,h*.9,unit*(.44+u*.13),u,1.55)
   }
   function resize(){
     w=Math.max(1,canvas.clientWidth);h=Math.max(1,canvas.clientHeight)
@@ -244,13 +227,36 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
     c.save();c.translate(b.x,b.y);c.rotate(b.angle)
     if(b.glyph==='fish'){
       if(b.vx<0)c.scale(-1,1)
-      c.fillStyle='#f5a54a'
-      c.beginPath();c.moveTo(-r*.52,0);c.lineTo(-r*1.38,-r*.57);c.lineTo(-r*1.29,r*.51);c.fill()
-      oval(0,0,r,r*.53,gradient(-r*.53,r*.54,'#ffed97','#ff9b4e','#df432e'))
-      oval(r*.47,-r*.11,r*.11,r*.11,'#0b1826')
-      oval(-r*.22,r*.1,r*.32,r*.13,'#ffda7a')
-    }else if(b.glyph==='stone'){
-      oval(0,0,r,r*.81,gradient(-r,r,'#abcabd','#526c65','#112e35'))
+      c.scale(r,r)
+      c.translate(-.9,0);c.rotate(Math.sin(time*8+b.y*.01)*.23)
+      oval(-.22,0,.34,.41,'#25242c');oval(-.21,0,.28,.34,'#ff8627')
+      c.rotate(-Math.sin(time*8+b.y*.01)*.23);c.translate(.9,0)
+      oval(-.16,-.44,.5,.26,'#22212b');oval(-.16,-.44,.46,.21,'#ff8d22')
+      oval(0,0,1,.59,gradient(-.6,.6,'#ffab25','#ff5305','#ff9b34'))
+      c.save();c.clip()
+      for(const u of [-.72,-.16,.46]){
+        c.beginPath();c.moveTo(u,-.67);c.quadraticCurveTo(u-.31,0,u+.03,.66)
+        c.strokeStyle='#292533';c.lineWidth=.31;c.stroke()
+        c.strokeStyle='#fffdf2';c.lineWidth=.21;c.stroke()
+      }
+      c.restore()
+      oval(.68,-.1,.128,.128,'#161623');oval(.72,-.15,.04,.04,'white')
+      oval(-.02,.18,.25,.16,'#292533');oval(0,.18,.21,.12,'#ff8310')
+    }else if(b.glyph==='star'){
+      c.rotate(b.x/w*6)
+      c.shadowColor='#763c2688';c.shadowBlur=6;c.shadowOffsetY=4
+      c.beginPath()
+      for(let i=0;i<10;i++){
+        const a=tau*i/10,d=r*(i%2?.32:1)
+        c.lineTo(d*Math.cos(a),d*Math.sin(a))
+      }
+      c.closePath();c.lineJoin='round';c.lineWidth=r*.15;c.strokeStyle='#df4e24';c.stroke()
+      c.fillStyle=gradient(-r,r,'#ffbd55','#ff5c31','#d53721');c.fill()
+      c.shadowColor='transparent'
+      for(let i=0;i<5;i++){
+        c.rotate(tau/5)
+        for(let j=1;j<6;j++)oval(r*j*.155,0,r*.046,r*.046,'#ffdb89')
+      }
     }else if(b.glyph==='buoy'){
       c.lineWidth=r*.45
       for(let i=0;i<8;i++){
@@ -279,6 +285,18 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   }
   function draw(){
     c.drawImage(still,0,0,w,h)
+    if(night){
+      for(let i=0;i<2;i++){
+        const t=((time-nightStart+6.3*i+.05)%11)/1.25
+        if(t>=1)continue
+        const x=w*(.32+.51*i-.26*t),y=h*(.035+.23*t)
+        const trail=c.createLinearGradient(x,y,x+w*.125,y-h*.11)
+        trail.addColorStop(0,'white');trail.addColorStop(1,'#d6e9ff00')
+        c.globalAlpha=Math.sin(Math.PI*t)
+        c.strokeStyle=trail;c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x+w*.125,y-h*.11);c.stroke()
+        oval(x,y,2.3,2.3,'white');c.globalAlpha=1
+      }
+    }
     bodies.forEach(object)
     c.save();path(0);c.lineTo(w,h);c.lineTo(0,h);c.clip()
     // Refract strips of the scene near the moving interface, including the lettering.
@@ -290,7 +308,7 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
       const dx=clamp((wave[i+1]-wave[i])*1.6,-11,11)
       c.drawImage(lens,(x+dx)*k,(y-5)*k,(w/N+1)*k,14*k,x,y,w/N+1,16)
     }
-    c.fillStyle=gradient(level-40,h,second+'55',horizon+'44',deep+'44',deep+'66',deep+'33')
+    c.fillStyle=gradient(level-40,h,second+'44',horizon+'25',deep+'12','#004e7305','#004e7305')
     c.fillRect(0,0,w,h)
     c.globalCompositeOperation='screen'
     // Converging shafts follow the slope of the wave. Feather the edges with light falloff.
@@ -415,16 +433,13 @@ export function mountTide(host:HTMLElement, word:string, reduced:()=>boolean) {
   ro.observe(canvas)
   document.addEventListener('visibilitychange',schedule)
   appearance()
-  const watch=new MutationObserver(appearance)
-  watch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style']})
   const clock=window.setInterval(appearance,30000)
   document.addEventListener('visibilitychange',appearance)
   resize();schedule()
   return ()=>{
-    watch.disconnect();clearInterval(clock)
+    clearInterval(clock)
     document.removeEventListener('visibilitychange',appearance)
-    delete host.dataset.tideKey;delete host.dataset.tideTime
-    for(const prop of ['--tide-hot','--tide-cool','--tide-sky'])host.style.removeProperty(prop)
+    delete host.dataset.tideTime
     alive=false;cancelAnimationFrame(frame);ro.disconnect()
     document.removeEventListener('visibilitychange',schedule)
     canvas.remove();dock.remove();hint.remove();host.classList.remove('tide')
