@@ -891,10 +891,11 @@ function registerDownloadHandling(ctx) {
       if (!owner.ctx.private) void persistDownload(owner.ctx.profileId, entry)
       emitDownload(owner.ctx, entry)
     })
-    item.once('done', (_event, state) => {
+    item.once('done', async (_event, state) => {
       entry.state = state === 'completed' ? 'completed' : state
       entry.receivedBytes = item.getReceivedBytes(); entry.totalBytes = item.getTotalBytes(); entry.finishedAt = epochSeconds()
-      if (!owner.ctx.private) void persistDownload(owner.ctx.profileId, entry)
+      // Keep the final row visible while its history write is queued.
+      if (!owner.ctx.private) await persistDownload(owner.ctx.profileId, entry)
       activeDownloads.delete(downloadId); emitDownload(owner.ctx, entry)
     })
   })
@@ -1310,6 +1311,26 @@ async function openOutside(wc, url) {
 }
 
 // Right-click menu for pages, tabs and pop-ups alike.
+let ecosystemFolder
+async function queueLink(ctx, wc, address, vault) {
+  if (ctx.private || !ecosystemFolder) return
+  const url = new URL(address)
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.href.length > 8192) return
+  const name = vault ? 'LEVI Vault' : 'Command Center'
+  const accepted = await ask.choose(ctx, wc, {
+    bar: name, title: 'Send this URL to ' + name + '?',
+    detail: url.href + '\nThe full link will stay in your local inbox until imported. Only share links you trust.',
+    buttons: ['Send link', 'Cancel'],
+  })
+  if (accepted !== 0) return
+  const folder = join(ecosystemFolder, vault ? 'vault-inbox' : 'task-inbox')
+  await mkdir(folder, { recursive: true })
+  const file = join(folder, Date.now() + '-' + randomUUID())
+  await writeFile(file + '.pending', url.href, { flag: 'wx' })
+  await rename(file + '.pending', file + '.urltxt')
+  sendEvent(ctx, 'browser:notice', 'Link queued in the ' + name + ' inbox.')
+}
+
 function showContextMenu(wc, params) {
   const owner = contentOwners.get(wc.id)
   if (!owner || owner.ctx.win.isDestroyed()) return
@@ -1319,6 +1340,12 @@ function showContextMenu(wc, params) {
   const group = (...rows) => { const shown = rows.filter(Boolean); if (shown.length) items.push(...(items.length ? [{ type: 'separator' }] : []), ...shown) }
   const link = pageUrl(params.linkURL), media = params.mediaType !== 'none' && params.srcURL ? params.srcURL : null
   const mediaName = { image: 'image', video: 'video', audio: 'audio' }[params.mediaType]
+  const address = link || wc.getURL()
+  if (!ctx.private && process.platform === 'win32' && safeHttpUrl(address)) {
+    const queue = vault => queueLink(ctx, wc, address, vault).catch(() => sendEvent(ctx, 'browser:notice', 'Could not save this link.'))
+    group({ label: 'Save to LEVI Vault', click: () => void queue(true) },
+      { label: 'Send to Command Center', click: () => void queue(false) })
+  }
   if (link) group(
     { label: 'Open link in new tab', click: () => void createTab(ctx, link, null, tab) },
     ...(tab.popup || !safeHttpUrl(link) ? [] : [
@@ -2388,7 +2415,21 @@ async function showLeviPage(ctx, tab, page = 'home', index = null) {
   const navigationId = ++tab.navigationId, wc = tab.view.webContents
   if (ctx.fullscreenTab === tab) leavePageFullscreen(ctx)
   // Unloading the page stops its sound, and lets it ask about unsaved changes.
-  if (!empty) try { await wc.loadURL('about:blank') } catch { /* Checked below. */ }
+  if (!empty) {
+    // After a failed navigation the blank document can commit well before load
+    // completes. Keep the normal unload checks for pages with editable content.
+    let committed
+    try {
+      if (tab.error && tab.failedUrl) {
+        const blank = new Promise(resolve => {
+          committed = (_event, url) => { if (url === 'about:blank') resolve() }
+          wc.on('did-navigate', committed)
+        })
+        await Promise.race([blank, wc.loadURL('about:blank')])
+      } else await wc.loadURL('about:blank')
+    } catch { /* Checked below. */ }
+    finally { if (committed && !wc.isDestroyed()) wc.off('did-navigate', committed) }
+  }
   if (wc.isDestroyed() || ctx.closed || navigationId !== tab.navigationId) return
   if (!empty && wc.getURL() !== 'about:blank') { tab.loading = false; emitTabs(ctx); return }
   if (index === null) {
@@ -3436,6 +3477,7 @@ app.whenReady().then(async () => {
   // Tests use their own folder; only the installed app tells other LEVI apps where it is.
   const shared = process.env.LEVI_ECOSYSTEM_DIR ? resolve(process.env.LEVI_ECOSYSTEM_DIR) : process.env.LEVI_DATA_DIR ? join(dataRoot, 'ecosystem')
     : join(process.platform === 'win32' ? process.env.LOCALAPPDATA || app.getPath('appData') : app.getPath('appData'), 'LEVI', 'ecosystem')
+  ecosystemFolder = shared
   prompts = createPrompts({
     folder: shared, share: app.isPackaged || Boolean(process.env.LEVI_ECOSYSTEM_DIR), version: app.getVersion(), executable: process.execPath,
     contexts, allPages, regularWindows, openProfile, createTab, activeTab, navigateTab, sendEvent, profiles: () => profiles, settings: () => appSettings, saveSettings,

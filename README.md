@@ -1,16 +1,23 @@
 # LEVI Browser
 
-**[Download LEVI 0.3.4 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/SHA256SUMS.txt) · [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2)
+**[Download LEVI 0.4.0 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/SHA256SUMS.txt) · [Android ARM64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm64.apk)
 
 The Windows build is unsigned. Read the [installation and verification guide](docs/INSTALLATION.md) before running it.
 
-## Windows 0.3.4
+## New in 0.4.0 for Windows and Android
+
+When a site stops responding, LEVI shows an interactive beach. Drag a letter, make a wave or freeze the water while you wait. The sun gives way to a moon and shooting stars at 6 PM local time. Choose **Try again** to reconnect. Security warnings stay separate.
+
+- **Windows** adds a bookmark bar, translation prompts and live download progress. Right-click an ordinary page or link to send its URL to the local Vault or Command Center inbox. Receiving links requires a companion build with inbox support. Private tabs omit both commands. The Downloads panel waits for the final history write before reporting completion.
+- **Android** adds a bottom Tools sheet, tab previews, four customizable bookmark shortcuts and translation prompts. The beach uses local assets and needs no connection.
+
+## Windows features
 
 - Find **Space tools** at the top of the Tools menu. Nine sections stay visible while you check memory, manage snapshots or switch on Focus Mode.
 - Restore saved workspaces without creating a Chromium view for every sleeping tab. LEVI pauses decorative animations behind websites and in inactive windows.
 - Look for the lime **L** on the Windows taskbar. Packaged builds now have a separate Windows identity from development builds.
 
-In our [111-page Windows test](docs/ELECTRON-034.md), all 111 pages and 12 revisits loaded. Compared with the preceding optimized build, estimated idle CPU fell from 8.01% to 0.13% and average wake time fell from 973 to 778 ms. Median wake time and peak private memory increased. Results reflect one plugged-in laptop.
+In our earlier [0.3.4 Windows test](docs/ELECTRON-034.md), all 111 pages and 12 revisits loaded. Compared with the preceding optimized build, estimated idle CPU fell from 8.01% to 0.13% and average wake time fell from 973 to 778 ms. Median wake time and peak private memory increased. Results reflect one plugged-in laptop.
 
 ## Using Spaces
 
@@ -48,10 +55,10 @@ Android uses its selected system autofill provider for passwords. The Windows-on
 
 Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
-- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
-- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.3.4/LEVI-0.3.4-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
+- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
+- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
 
-For Android 8 or newer, download LEVI [Android 0.3.2](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2): `LEVI-0.3.2-Android-arm64.apk` fits nearly every phone sold since 2017; choose `arm32` for older phones or `x86_64` for Chromebooks and emulators. See [the Android guide](android/README.md).
+For Android 8 or newer, download LEVI [Android 0.4.0](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.0): `LEVI-0.4.0-Android-arm64.apk` fits nearly every phone sold since 2017; choose [ARM32](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm32.apk) for older devices or [x86_64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-x86_64.apk) for compatible Chromebooks and emulators. See [the Android guide](android/README.md).
 
 See [installation instructions](docs/INSTALLATION.md) for Windows and Linux. Neither Windows package requires Edge WebView2 or another browser installation. The unsigned Windows installer may receive a Microsoft Defender SmartScreen reputation warning; see the installation guide.
 

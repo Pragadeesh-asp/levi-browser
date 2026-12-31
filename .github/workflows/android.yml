@@ -2,7 +2,7 @@ name: Android
 
 on:
   push:
-    paths: ['android/**', 'electron/limits.mjs', 'electron/page/claude.mjs', '.github/workflows/android.yml']
+    paths: ['android/**', 'scripts/android-beach.mjs', 'src/tide.ts', 'src/neo/tide.css', 'public/fonts/**', 'electron/limits.mjs', 'electron/page/claude.mjs', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:

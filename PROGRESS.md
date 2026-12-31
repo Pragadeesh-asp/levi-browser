@@ -413,3 +413,9 @@ One beach across skins with draggable clownfish and starfish, palm trees, sand, 
 ### Beach typography
 Bundled local Baloo 2 and Nunito with licences for offline errors, split the title colour by time and gave the floating letters individual colours. Production build, lint, 77 tests and Electron day/night captures, pause, Home and Retry passed. Installed build unchanged.
 Beach scene — Added an original blue tang with animated fins and shared fish physics. Verified Electron rendering, Home and Retry, production build, lint and 77 tests.
+
+### Windows and Android 0.4.0
+
+The mobile browser uses a private GeckoView session for the bundled beach. On the x86_64 emulator an upgrade retained the test Spaces. A DNS failure showed the night scene, the ice button responded and Try again triggered another request. The first render was slow under host memory pressure. Both ARM packages received signature checks only. Android passed 13 unit tests.
+
+Windows now queues confirmed links for Vault and Command Center from regular tabs. Fixed the completion race in Downloads and the wait for Home on failed navigations. Lint, production build and 77 unit tests passed. Checked both inboxes in isolation, a 4 MiB download and the installed beach in six skins, including DNS, pause, day and night, Home and recovery. Verified the installed EXE, ASAR and icon against the ZIP, updater metadata and package hashes.

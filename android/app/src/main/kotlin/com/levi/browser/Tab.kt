@@ -35,7 +35,9 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
     var playing = false; private set
     var full = false; private set
     var desktop = false
-    var failed: String? = null; private set
+    var beachCode: String? = null; private set
+    var failed: String? = null
+        private set(value) { field = value; beachCode = null }
     /** The waiting prompt this tab was opened for. */
     var prompt: String? = null
     var filled = false
@@ -169,6 +171,13 @@ class Tab(val id: String, val spaceId: String, val private: Boolean) : GeckoSess
             WebRequestError.ERROR_SECURITY_BAD_CERT, WebRequestError.ERROR_SECURITY_SSL -> "The connection is not safe, so LEVI did not open the page."
             WebRequestError.ERROR_SAFEBROWSING_PHISHING_URI, WebRequestError.ERROR_SAFEBROWSING_MALWARE_URI, WebRequestError.ERROR_SAFEBROWSING_HARMFUL_URI, WebRequestError.ERROR_SAFEBROWSING_UNWANTED_URI -> "This website is reported as dangerous, so LEVI did not open it."
             else -> "The page could not be opened."
+        }
+        beachCode = when (error.code) {
+            WebRequestError.ERROR_OFFLINE -> "OFF"
+            WebRequestError.ERROR_UNKNOWN_HOST -> "DNS"
+            WebRequestError.ERROR_NET_TIMEOUT -> "408"
+            WebRequestError.ERROR_CONNECTION_REFUSED, WebRequestError.ERROR_NET_RESET, WebRequestError.ERROR_NET_INTERRUPT -> "SOS"
+            else -> null
         }
         if (uri != null) url = uri
         loading = false; changed(); return null

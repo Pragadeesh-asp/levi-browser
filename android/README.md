@@ -2,7 +2,9 @@
 
 A browser with Spaces: each has its own tabs, bookmarks and sign-ins. Pages are shown by [GeckoView](https://mozilla.github.io/geckoview/), the engine of Firefox, which comes with the app. It needs Android 8 or newer and works without any other LEVI app.
 
-## Local Android 0.3.9 build
+## Android 0.4.0
+
+Network errors now show an interactive beach with waves, fish, a day and night sky, Retry and Home. The animation runs in a separate local GeckoView session. GeckoView remains the website engine. Building the local animation requires Node.js 24 on PATH.
 
 Start in the Space list. Tap the pencil to edit a Space or expand Skins to choose a theme. Fresh profiles start with the Windows Frosted Brutal theme and mint accent. Existing Spaces retain their saved colors. The mascot appears on the LEVI AI welcome screen.
 
@@ -34,10 +36,10 @@ Each output row contains the zero-based step, source index, verification result,
 
 ## Install the public release
 
-1. On the phone, open the [LEVI Android 0.3.2 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.3.2) and download one file:
-   - `LEVI-0.3.2-Android-arm64.apk`: nearly every phone sold since 2017.
-   - `LEVI-0.3.2-Android-arm32.apk`: older phones, when arm64 says the app is not compatible.
-   - `LEVI-0.3.2-Android-x86_64.apk`: Chromebooks and emulators.
+1. On the phone, open the [LEVI Android 0.4.0 release](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.0) and download one file:
+   - [LEVI-0.4.0-Android-arm64.apk](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm64.apk): nearly every phone sold since 2017.
+   - [LEVI-0.4.0-Android-arm32.apk](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm32.apk): older phones, when arm64 says the app is not compatible.
+   - [LEVI-0.4.0-Android-x86_64.apk](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-x86_64.apk): Chromebooks and emulators.
 2. Open the file. Android asks once whether your browser may install apps; allow it for this file.
 
 LEVI is not in the Play Store, so Android may show its normal warning for an app installed from a website. Review the release and SHA-256 checksum, then allow your browser or Files app to install this APK if Android asks. Never turn off Play Protect or other security protections. The app does not update itself: Tools, Settings, "Look for an update" opens the releases page. A newer file installs over the old one and keeps your data.

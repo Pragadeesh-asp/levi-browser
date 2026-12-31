@@ -18,8 +18,8 @@ android {
         applicationId = "com.levi.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 309
-        versionName = "0.3.9"
+        versionCode = 400
+        versionName = "0.4.0"
         buildConfigField("String", "CLAUDE", "\"https://claude.ai\"")
     }
     signingConfigs {
@@ -74,3 +74,18 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
+
+val beachAssets = layout.buildDirectory.dir("generated/beachAssets")
+val generateBeach = tasks.register<Exec>("generateBeach") {
+    val repo = rootProject.projectDir.parentFile
+    workingDir(repo)
+    inputs.files(listOf("src/tide.ts", "src/neo/tide.css", "scripts/android-beach.mjs", "public/fonts").map { repo.resolve(it) })
+    outputs.dir(beachAssets)
+    commandLine("node", "scripts/android-beach.mjs", beachAssets.get().asFile.absolutePath)
+    doLast {
+        repo.resolve("public/fonts").listFiles()?.filter { it.name.endsWith("-LICENSE.txt") }
+            ?.forEach { it.copyTo(beachAssets.get().file(it.name).asFile, overwrite = true) }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(files(beachAssets).builtBy(generateBeach))
+tasks.named("preBuild") { dependsOn(generateBeach) }

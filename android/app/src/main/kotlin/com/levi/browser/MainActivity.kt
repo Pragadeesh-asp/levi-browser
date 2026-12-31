@@ -72,6 +72,11 @@ class MainActivity : Activity() {
     lateinit var panels: Panels private set
     private var note: View? = null
     private var coverFor = ""
+    private var beach: GeckoView? = null
+    private fun clearBeach() {
+        beach?.let { val page = it.session; it.releaseSession(); cover.removeView(it); page?.close() }
+        beach = null
+    }
 
     private val memoryHandler = Handler(Looper.getMainLooper())
     private var memoryInFlight = false
@@ -271,7 +276,7 @@ class MainActivity : Activity() {
     }
     override fun onStart() { super.onStart(); if (shielded && !askingCredential) authenticate(); visible = true; Browser.screen = this; Browser.tab?.session?.setActive(true); Browser.splitTab?.session?.setActive(true); memoryHandler.removeCallbacks(memoryTicker); memoryHandler.post(memoryTicker) }
     override fun onStop() { if (lockEnabled) shield(); super.onStop(); visible = false; memoryHandler.removeCallbacks(memoryTicker); if (!isChangingConfigurations) { Browser.tab?.takeIf { !it.playing }?.session?.setActive(false); Browser.splitTab?.takeIf { !it.playing }?.session?.setActive(false) }; Browser.tab?.session?.flushSessionState(); Browser.splitTab?.session?.flushSessionState(); Browser.saveAtOnce() }
-    override fun onDestroy() { view.removeCallbacks(previewTask); memoryHandler.removeCallbacks(memoryTicker); if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
+    override fun onDestroy() { clearBeach(); view.removeCallbacks(previewTask); memoryHandler.removeCallbacks(memoryTicker); if (view.session != null) view.releaseSession(); if (secondaryView.session != null) secondaryView.releaseSession(); if (Browser.screen === this) Browser.screen = null; super.onDestroy() }
 
     /** Links from other apps, shared text, and a tap on "Claude is ready again". */
     private fun take(intent: Intent) {
@@ -465,9 +470,16 @@ class MainActivity : Activity() {
         Browser.splitTab?.let { paintSplitLabels(tab, it) }
         // A tab that fell asleep while open comes back when it is shown again.
         val want = tab.failed ?: if (tab.url == null) "home" else ""
-        if (want != coverFor || coverFor.isEmpty() && cover.visibility != View.GONE) {
-            coverFor = want; cover.removeAllViews()
-            if (want == "home") cover.addView(scroll(panels.home())) else if (want.isNotEmpty()) cover.addView(scroll(problem(tab, want)))
+        val key = if (tab.failed != null) "error:${tab.id}:$want:${tab.beachCode}" else want
+        if (key != coverFor || coverFor.isEmpty() && cover.visibility != View.GONE) {
+            clearBeach()
+            coverFor = key; cover.removeAllViews()
+            if (want == "home") cover.addView(scroll(panels.home())) else if (want.isNotEmpty()) {
+                beach = tab.beachCode?.let { code ->
+                    runCatching { beachView(tab, code) }.getOrNull()
+                }
+                cover.addView(beach ?: scroll(problem(tab, want)))
+            }
             cover.visibility = if (want.isEmpty()) View.GONE else View.VISIBLE
         }
         progress.progress = tab.progress; progress.visibility = if (tab.loading) View.VISIBLE else View.INVISIBLE
