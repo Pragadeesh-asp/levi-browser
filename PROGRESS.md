@@ -419,3 +419,9 @@ Beach scene — Added an original blue tang with animated fins and shared fish p
 The mobile browser uses a private GeckoView session for the bundled beach. On the x86_64 emulator an upgrade retained the test Spaces. A DNS failure showed the night scene, the ice button responded and Try again triggered another request. The first render was slow under host memory pressure. Both ARM packages received signature checks only. Android passed 13 unit tests.
 
 Windows now queues confirmed links for Vault and Command Center from regular tabs. Fixed the completion race in Downloads and the wait for Home on failed navigations. Lint, production build and 77 unit tests passed. Checked both inboxes in isolation, a 4 MiB download and the installed beach in six skins, including DNS, pause, day and night, Home and recovery. Verified the installed EXE, ASAR and icon against the ZIP, updater metadata and package hashes.
+
+### Vault desktop QA recovery on Windows
+
+Run `node scripts/vault-qa/run-desktop-qa.cjs` from the Browser checkout with the sibling LEVI Vault checkout present. The launcher waits for Electron and holds file handles for both outputs. See `release/v040/desktop-run.log` for checkpoints. To resume after saving the example favourite, set `LEVI_QA_CHECKPOINT` to the matching temporary QA folder name and add `--resume-nav`. Recovery copies just the QA databases into a fresh temporary profile.
+
+Six checks passed with `node --test scripts/vault-qa/qa-output.test.cjs`, including real Windows pipes. Interrupting IPC and exiting the launcher were also tested separately. Both produced failed runs with no remaining QA processes. The resumed run recovered one favourite and passed navigation, note capture and isolated login checks. Verified Vault 1.1.1 separately through its installed Windows application. No change to the released Browser binaries.
