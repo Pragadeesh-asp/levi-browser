@@ -425,3 +425,7 @@ Windows now queues confirmed links for Vault and Command Center from regular tab
 Run `node scripts/vault-qa/run-desktop-qa.cjs` from the Browser checkout with the sibling LEVI Vault checkout present. The launcher waits for Electron and holds file handles for both outputs. See `release/v040/desktop-run.log` for checkpoints. To resume after saving the example favourite, set `LEVI_QA_CHECKPOINT` to the matching temporary QA folder name and add `--resume-nav`. Recovery copies just the QA databases into a fresh temporary profile.
 
 Six checks passed with `node --test scripts/vault-qa/qa-output.test.cjs`, including real Windows pipes. Interrupting IPC and exiting the launcher were also tested separately. Both produced failed runs with no remaining QA processes. The resumed run recovered one favourite and passed navigation, note capture and isolated login checks. Verified Vault 1.1.1 separately through its installed Windows application. No change to the released Browser binaries.
+
+### Windows Browser 0.4.1 and local AI usage
+
+LEVI counts text in new sends and streamed replies for eight supported chat websites in regular Spaces. Only numeric daily aggregates and Space/provider identifiers are shared with Command Center. The counter can be disabled and cleared in Prompts and limits. Tested 79 Browser checks, lint, production build, eight controlled Electron chat layouts and the two inbox actions. Verified the upgraded EXE, application archive and icon against the ZIP. The original 0.4.0 Android packages remain separate.

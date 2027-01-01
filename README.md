@@ -1,8 +1,18 @@
 # LEVI Browser
 
-**[Download LEVI 0.4.0 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/SHA256SUMS.txt) · [Android ARM64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm64.apk)
+**[Download LEVI 0.4.1 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.1/LEVI-0.4.1-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.1/LEVI-0.4.1-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.1/SHA256SUMS.txt) · [Android ARM64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm64.apk)
 
 The Windows build is unsigned. Read the [installation and verification guide](docs/INSTALLATION.md) before running it.
+
+## Windows 0.4.1
+
+[Command Center 0.3.1](https://github.com/Pragadeesh-asp/levi-command-center/releases/tag/v0.3.1) can find your Spaces and show token estimates for Claude, ChatGPT, Gemini, Copilot, Perplexity, Grok, DeepSeek and Mistral. Choose a destination in Command Center’s **Prompts** page.
+
+- The counter estimates new prompts and replies in regular LEVI tabs on supported sites. It runs locally and starts enabled. In **Prompts and limits**, turn off **Estimate AI chat tokens for Command Center** or clear the current Space’s estimates.
+- Only daily counts, provider names and Space IDs go into the usage file. Counts older than 30 days expire on the next write. Private windows are excluded. Site changes can cause missed or inaccurate estimates. These numbers do not establish a bill, quota or reset time.
+- To save a page or link, right-click and confirm **Save to LEVI Vault** or **Send to Command Center**. Review the full URL first, including its query string. Open **Capture → Browser inbox** in Vault 1.1.1 or **Settings → LEVI ecosystem → Import browser tasks** in Command Center.
+
+Android remains on [0.4.0](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.0).
 
 ## New in 0.4.0 for Windows and Android
 
@@ -55,8 +65,8 @@ Android uses its selected system autofill provider for passwords. The Windows-on
 
 Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
-- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
-- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
+- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.1/LEVI-0.4.1-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
+- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.1/LEVI-0.4.1-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
 
 For Android 8 or newer, download LEVI [Android 0.4.0](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.0): `LEVI-0.4.0-Android-arm64.apk` fits nearly every phone sold since 2017; choose [ARM32](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm32.apk) for older devices or [x86_64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-x86_64.apk) for compatible Chromebooks and emulators. See [the Android guide](android/README.md).
 

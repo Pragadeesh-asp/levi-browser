@@ -9,7 +9,7 @@ type Meter = { name: string; used: number; resetAtUnix: number | null }
 type State = {
   prompts: Prompt[]; problem: string; limits: { spaceId: string; spaceName: string; message: string; seenAtUnix: number; resetAtUnix: number | null }[]
   usage: { spaceId: string; seenAtUnix: number; meters: Meter[] }[]; spaces: { id: string; name: string; accent: string }[]
-  auto: boolean; watch: boolean; center: { version: string } | null
+  auto: boolean; watch: boolean; countAI: boolean; center: { version: string } | null
 }
 type Host = { root: HTMLElement; profileId: string; privateMode: boolean; showMessage: (text: string) => void; setOverlay: (name: string, open: boolean) => void; closePanels: () => void }
 
@@ -39,6 +39,9 @@ export function installPrompts({ root, profileId, privateMode, showMessage, setO
         <section class="prompts-options" aria-label="Options">
           <label class="privacy-toggle">Open the next prompt when a limit ends<input type="checkbox" id="prompts-auto" /></label>
           <label class="privacy-toggle">Look for limits on claude.ai<input type="checkbox" id="prompts-watch" /></label>
+          <label class="privacy-toggle">Estimate AI chat tokens for Command Center<input type="checkbox" id="prompts-count-ai" /></label>
+          <p>Daily counts stay on this PC for up to 30 days of use. No chat text is saved by the counter. Private windows are excluded.</p>
+          <button type="button" class="neo-btn lift" id="prompts-count-reset">Clear this Space’s estimates</button>
           <p>LEVI fills in the prompt. You read it and press Send.</p>
           <p id="prompts-center"></p>
         </section>
@@ -46,7 +49,7 @@ export function installPrompts({ root, profileId, privateMode, showMessage, setO
   root.querySelector('.drag-space')!.insertAdjacentHTML('afterend', '<button type="button" class="limit-chip" id="limit-chip" hidden></button>')
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const panel = $('#prompts-panel'), chip = $<HTMLButtonElement>('#limit-chip'), text = $<HTMLTextAreaElement>('#prompt-text'), space = $<HTMLSelectElement>('#prompt-space')
-  let state: State = { prompts: [], problem: '', limits: [], usage: [], spaces: [], auto: false, watch: true, center: null }
+  let state: State = { prompts: [], problem: '', limits: [], usage: [], spaces: [], auto: false, watch: true, countAI: true, center: null }
   let editing: string | null = null, tick = 0
 
   async function run(action: string, values: Record<string, unknown> = {}) {
@@ -135,7 +138,7 @@ export function installPrompts({ root, profileId, privateMode, showMessage, setO
     $('#prompts-sent ol').replaceChildren(...sent.map(row => drawPrompt(row, 0, 1)))
     // A prompt that moved keeps the focus, so it can be moved again.
     if (at) [...panel.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(item => item.getAttribute('aria-label') === at)?.focus()
-    $<HTMLInputElement>('#prompts-auto').checked = state.auto; $<HTMLInputElement>('#prompts-watch').checked = state.watch
+    $<HTMLInputElement>('#prompts-auto').checked = state.auto; $<HTMLInputElement>('#prompts-watch').checked = state.watch; $<HTMLInputElement>('#prompts-count-ai').checked = state.countAI
     $('#prompts-center').replaceChildren(...state.center ? ['LEVI Command Center shows this same list. ', button('Open Command Center', 'Open Command Center', () => void run('center'))]
       : ['This list works with LEVI Browser alone. If you install LEVI Command Center, both show the same list.'])
   }
@@ -163,6 +166,8 @@ export function installPrompts({ root, profileId, privateMode, showMessage, setO
     if (await run(editing ? 'edit' : 'add', { id: editing, text: value, spaceId })) { edit(null); space.value = spaceId ?? ''; text.focus() }
   })
   $<HTMLInputElement>('#prompts-auto').addEventListener('change', event => void run('auto', { value: (event.target as HTMLInputElement).checked }))
+  $<HTMLInputElement>('#prompts-count-ai').addEventListener('change', event => void run('count', { value: (event.target as HTMLInputElement).checked }))
+  $('#prompts-count-reset').addEventListener('click', () => void run('clear-counts'))
   $<HTMLInputElement>('#prompts-watch').addEventListener('change', event => void run('watch', { value: (event.target as HTMLInputElement).checked }))
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) set(false) })
   window.setInterval(drawChip, 20_000)

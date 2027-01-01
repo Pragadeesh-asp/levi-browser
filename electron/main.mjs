@@ -19,6 +19,7 @@ import { createOrganiser, tidyChoices } from './organise.mjs'
 import { createAsk } from './ask.mjs'
 import { createPasswords } from './passwords.mjs'
 import { createUsage } from './usage.mjs'
+import { installCounts } from './ai-counts.mjs'
 import { createPrompts } from './prompts.mjs'
 import { cleanHost, engineEntry, historyMove, outsideLink } from './tabs.mjs'
 import { allPages, createViews, emptyPanel, isShown, shownTabs } from './views.mjs'
@@ -426,6 +427,7 @@ async function initializeSettings() {
   if (typeof appSettings.autoGroup !== 'boolean') appSettings.autoGroup = true
   if (typeof appSettings.verticalTabs !== 'boolean') appSettings.verticalTabs = false
   if (typeof appSettings.showUsage !== 'boolean') appSettings.showUsage = false
+  if (typeof appSettings.countAI !== 'boolean') appSettings.countAI = true
   if (typeof appSettings.watchLimits !== 'boolean') appSettings.watchLimits = true
   if (typeof appSettings.promptsAuto !== 'boolean') appSettings.promptsAuto = false
   if (!tidyChoices.includes(appSettings.tidyHours)) appSettings.tidyHours = 72
@@ -3478,6 +3480,7 @@ app.whenReady().then(async () => {
   const shared = process.env.LEVI_ECOSYSTEM_DIR ? resolve(process.env.LEVI_ECOSYSTEM_DIR) : process.env.LEVI_DATA_DIR ? join(dataRoot, 'ecosystem')
     : join(process.platform === 'win32' ? process.env.LOCALAPPDATA || app.getPath('appData') : app.getPath('appData'), 'LEVI', 'ecosystem')
   ecosystemFolder = shared
+  installCounts(ipcMain,contentOwners,shared,()=>appSettings.countAI)
   prompts = createPrompts({
     folder: shared, share: app.isPackaged || Boolean(process.env.LEVI_ECOSYSTEM_DIR), version: app.getVersion(), executable: process.execPath,
     contexts, allPages, regularWindows, openProfile, createTab, activeTab, navigateTab, sendEvent, profiles: () => profiles, settings: () => appSettings, saveSettings,

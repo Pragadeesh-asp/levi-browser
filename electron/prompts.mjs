@@ -2,6 +2,7 @@
 // stops there: sending it is always the person's own click. It works with this browser alone; with
 // LEVI Command Center on the same computer, both show the same list.
 import { clipboard, Notification } from 'electron'
+import { removeCounts } from './ai-counts.mjs'
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -32,7 +33,7 @@ export function createPrompts(host) {
   /* ---------- What the windows show ---------- */
   const state = () => ({
     prompts, problem, limits: limits.signals, usage: limits.usage, spaces: host.profiles().map(({ id, name: title, accent }) => ({ id, name: title, accent })),
-    auto: host.settings().promptsAuto, watch: host.settings().watchLimits, center: center ? { version: center.version } : null,
+    auto: host.settings().promptsAuto, watch: host.settings().watchLimits, countAI: host.settings().countAI, center: center ? { version: center.version } : null,
   })
   const tell = () => { const now = state(); for (const ctx of host.contexts) if (ctx.profileId && !ctx.private) host.sendEvent(ctx, 'browser:prompts', now) }
   async function look() {
@@ -62,6 +63,7 @@ export function createPrompts(host) {
     }
     limits.signals = migrate(limits.signals); limits.usage = migrate(limits.usage)
     await writeLimits(folder, limits)
+    await removeCounts(folder, sourceId)
     tell()
   }
   const written = () => stat(join(folder, promptsName)).then(info => info.mtimeMs, () => 0)
@@ -208,6 +210,12 @@ export function createPrompts(host) {
       case 'next': await openPrompt(spaceId); break
       case 'check': await host.createTab(ctx, usagePage); setTimeout(() => void run(), 4000); break
       case 'limit-over': { const signal = limits.signals.find(row => row.spaceId === args.spaceId); if (signal) { await endLimit(signal, false); await saveLimits() } break }
+      case 'count': {
+        if (typeof args.value !== 'boolean') throw new Error('Unknown setting.')
+        host.settings().countAI = args.value
+        await host.saveSettings(); tell(); break
+      }
+      case 'clear-counts': await removeCounts(folder, spaceId); notice(ctx, 'Cleared AI estimates for this Space.'); break
       case 'auto': case 'watch': {
         if (typeof args.value !== 'boolean') throw new Error('Unknown setting.')
         host.settings()[args.action === 'auto' ? 'promptsAuto' : 'watchLimits'] = args.value

@@ -11,6 +11,12 @@ import AutoConsent from '@duckduckgo/autoconsent'
 import './ads.mjs'
 import './logins.mjs'
 import './gestures.mjs'
+import { chatSite, watchChat } from './ai-counts.mjs'
+
+if (window === window.top) {
+  const site = chatSite(location.href)
+  if (site) watchChat(ipcRenderer, site)
+}
 
 // A site can prefill controls on load. Only a real edit should prevent automatic sleep.
 // Send no field contents, and at most one signal per document.
