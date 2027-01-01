@@ -429,3 +429,7 @@ Six checks passed with `node --test scripts/vault-qa/qa-output.test.cjs`, includ
 ### Windows Browser 0.4.1 and local AI usage
 
 LEVI counts text in new sends and streamed replies for eight supported chat websites in regular Spaces. Only numeric daily aggregates and Space/provider identifiers are shared with Command Center. The counter can be disabled and cleared in Prompts and limits. Tested 79 Browser checks, lint, production build, eight controlled Electron chat layouts and the two inbox actions. Verified the upgraded EXE, application archive and icon against the ZIP. The original 0.4.0 Android packages remain separate.
+
+### Windows Browser 0.4.2 and Copilot
+
+The signed-out Copilot check redirected to copilot.com. Recognize that exact host and alternate reply elements, and reject lookalike origins. All 79 Browser tests, lint and the production build passed. Packaged Electron tests passed on nine controlled host layouts across eight services, including counter opt-out, per-Space clearing, streaming and the Vault and Command Center actions. No signed-in chat was submitted.

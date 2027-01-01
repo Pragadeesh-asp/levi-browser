@@ -3,12 +3,13 @@ const sites = new Map([
   ['claude.ai', ['Claude', '[data-is-streaming],.font-claude-response,[data-testid="assistant-message"]']],
   ['chatgpt.com', ['ChatGPT', '[data-message-author-role="assistant"]']],
   ['gemini.google.com', ['Gemini', 'model-response,.model-response-text']],
-  ['copilot.microsoft.com', ['Copilot', '[data-content="ai-message"],[data-testid="ai-message"]']],
+  ['copilot.microsoft.com', ['Copilot', '[data-content="ai-message"],[data-testid="ai-message"],[data-testid="copilot-message"],[data-author="copilot"]']],
   ['www.perplexity.ai', ['Perplexity', '.prose,[data-testid="answer"]']],
   ['grok.com', ['Grok', '.response-content-markdown,[data-testid="assistant-message"]']],
   ['chat.deepseek.com', ['DeepSeek', '.ds-markdown']],
   ['chat.mistral.ai', ['Mistral', '[data-message-author-role="assistant"],[data-message-role="assistant"],.prose']],
 ])
+sites.set('copilot.com', sites.get('copilot.microsoft.com'))
 sites.set('perplexity.ai', sites.get('www.perplexity.ai'))
 
 export function chatSite(raw) {

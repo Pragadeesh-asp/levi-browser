@@ -13,6 +13,9 @@ test('only approved AI sites in regular enabled Spaces get a count source',()=>{
   const names=['Claude','ChatGPT','Gemini','Copilot','Perplexity','Grok','DeepSeek','Mistral']
   const hosts=['claude.ai','chatgpt.com','gemini.google.com','copilot.microsoft.com','www.perplexity.ai','grok.com','chat.deepseek.com','chat.mistral.ai']
   assert.deepEqual(hosts.map(h=>chatSite('https://'+h)[0]),names)
+  assert.equal(chatSite('https://copilot.com/')[0], 'Copilot')
+  assert.equal(chatSite('https://www.perplexity.ai/')[0], chatSite('https://perplexity.ai/')[0])
+  assert.equal(chatSite('https://copilot.com.invalid/'), undefined)
   for(const url of ['http://chatgpt.com','https://chatgpt.com.example.com','https://user@chatgpt.com','https://chatgpt.com:8080','file:///private'])
     assert.equal(countSource(owner,url,true),null)
   assert.equal(countSource({ctx:{...owner.ctx,private:true}},page,true),null)
