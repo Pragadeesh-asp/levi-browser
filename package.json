@@ -1,7 +1,7 @@
 {
   "name": "levi-browser",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "LEVI standalone desktop browser",
   "homepage": "https://github.com/Pragadeesh-asp/levi-browser",
   "desktopName": "com.levi.browser",
@@ -35,6 +35,7 @@
     "electron-builder": "26.18.1",
     "oxlint": "^1.94.0",
     "qrcode": "^1.5.4",
+    "simple-icons": "^16.42.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.8"
   },

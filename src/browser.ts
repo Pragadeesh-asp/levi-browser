@@ -1,3 +1,4 @@
+import { bookmarkIcon } from './bookmark-icons'
 import { mountTide } from './tide'
 import { invoke, listen } from './runtime'
 import { createProfileDialog, type BrowserProfile } from './profile-management'
@@ -81,7 +82,6 @@ root.innerHTML = `
       <span class="site-pill" id="site-pill" aria-hidden="true">⌕ Search</span>
       <input id="address" type="text" autocomplete="off" spellcheck="false" placeholder="Search or enter a website address" aria-label="Search or enter a website address" />
       <button class="engine-button" id="engine-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="engine-menu" title="Search engine for typed searches"><span class="engine-mark" id="engine-mark" aria-hidden="true"></span><span id="engine-name"></span>${icon('chevron')}</button>
-      <button class="bookmark-button" type="button" id="marks-toggle" title="Bookmarks bar" aria-label="Bookmarks bar" aria-expanded="false" aria-controls="marks-bar">▾</button>
       <button class="bookmark-button" id="bookmark" type="button" aria-label="Bookmark this page" aria-pressed="false" title="Bookmark this page" disabled>☆</button>
       <button class="go-button lift" type="button" aria-label="Go" title="Go (Enter)">Go →</button>
       <div class="suggest-panel" id="suggest-panel" hidden>
@@ -99,7 +99,12 @@ root.innerHTML = `
       <button class="icon-button lift theme-button" id="theme-button" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-panel" title="Theme and motion">${icon('theme')}</button>
     </div>
   </header>
-  <nav id="marks-bar" aria-label="Bookmarks bar" hidden></nav>
+  <nav id="marks-bar" aria-label="Bookmarks bar">
+    <button id="marks-toggle" type="button" aria-expanded="false" aria-controls="marks-list" aria-label="Expand bookmarks" title="Expand bookmarks">▾</button>
+    <div id="marks-list"></div>
+    <button id="marks-mode" type="button"></button>
+    <button id="marks-library" type="button">All bookmarks</button>
+  </nav>
   <form class="find-bar" id="find-bar" role="search" aria-label="Find on this page" hidden>
     <input id="find-input" type="text" autocomplete="off" spellcheck="false" placeholder="Find on this page" aria-label="Find on this page" />
     <span id="find-count" aria-live="polite"></span>
@@ -451,32 +456,107 @@ for (const [choice, open] of [[scamBack, false], [scamOpen, true]] as const) cho
 const bookmarkButton = root.querySelector<HTMLButtonElement>('#bookmark')!
 const marksBar = root.querySelector<HTMLElement>('#marks-bar')!
 const marksToggle = root.querySelector<HTMLButtonElement>('#marks-toggle')!
+const marksList = root.querySelector<HTMLElement>('#marks-list')!
+const marksMode = root.querySelector<HTMLButtonElement>('#marks-mode')!
+const marksKey = 'levi.marks.icons.' + profileId
+let iconsOnly = localStorage.getItem(marksKey) === '1'
+let expanded = false
+let lastBarHeight = 0
+function updateMarkHeight() {
+  const height = marksBar.offsetHeight
+  if (height === lastBarHeight || !height) return
+  lastBarHeight = height
+  document.documentElement.style.setProperty('--marks-height', height+'px')
+  void invoke('browser_bookmark_bar',{profileId,height}).catch(error=>showMessage(String(error)))
+}
+function setMarksExpanded(open:boolean) {
+  expanded=open
+  marksBar.classList.toggle('expanded',open)
+  marksToggle.setAttribute('aria-expanded',String(open))
+  marksToggle.title=open?'Collapse bookmarks':'Expand bookmarks'
+  marksToggle.setAttribute('aria-label',marksToggle.title)
+  marksToggle.textContent=open?'▴':'▾'
+  if(!open) marksList.scrollTop=0
+  updateMarkHeight()
+}
+function updateMarkMode() {
+  marksBar.classList.toggle('icons-only', iconsOnly)
+  marksMode.setAttribute('aria-pressed',String(iconsOnly))
+  marksMode.title=iconsOnly?'Show icons and names':'Show icons only'
+  marksMode.setAttribute('aria-label',marksMode.title)
+  marksMode.innerHTML=iconsOnly?'Aa':icon('tools')
+  updateMarkHeight()
+}
+function markIcon(el:HTMLElement, mark:Bookmark) {
+  const src = bookmarkIcon(mark.url,mark.favicon)
+  if(!src) return
+  const image = document.createElement('img')
+  image.alt=''
+  image.addEventListener('error',()=>{el.textContent=initial(mark.title || hostOf(mark.url))})
+  image.src=src
+  el.replaceChildren(image)
+}
 async function renderMarks() {
   try {
     const marks = await invoke<Bookmark[]>('browser_bookmarks', { profileId })
-    marksBar.replaceChildren()
+    const row = document.createDocumentFragment()
     for (const mark of marks) {
       const button = document.createElement('button')
-      button.textContent = mark.title || hostOf(mark.url)
-      button.title = button.textContent + ' · ' + mark.url
-      button.onclick = () => void navigate(mark.url)
-      button.oncontextmenu = event => { event.preventDefault(); editBookmark(mark) }
-      marksBar.append(button)
+      const label = mark.title || hostOf(mark.url)
+      button.className='mark-link'
+      button.type='button'
+      button.title = label + ' · ' + mark.url
+      button.setAttribute('aria-label',label)
+      const picture=document.createElement('span')
+      picture.className='mark-icon'
+      picture.textContent=initial(label)
+      picture.setAttribute('aria-hidden','true')
+      markIcon(picture,mark)
+      const name=document.createElement('span')
+      name.className='mark-name'
+      name.textContent=label
+      button.append(picture,name)
+      button.onclick=()=>{setMarksExpanded(false);void navigate(mark.url)}
+      button.oncontextmenu=event=>{ event.preventDefault(); setMarksExpanded(false); editBookmark(mark) }
+      row.append(button)
     }
-    const all = document.createElement('button')
-    all.textContent = marks.length ? 'All bookmarks' : 'No bookmarks yet · Open Library'
-    all.onclick = () => setLibrary(true, 'bookmarks')
-    marksBar.append(all)
+    if(!marks.length) {
+      const hint=document.createElement('span')
+      hint.textContent='Bookmarks   ·   Use the star to save a page'
+      row.append(hint)
+    }
+    marksList.replaceChildren(row)
+    updateMarkHeight()
   } catch (error) { showMessage(String(error)) }
 }
-marksToggle.onclick = async () => {
-  const open = Boolean(marksBar.hidden)
-  await invoke('browser_bookmark_bar', { profileId, open })
-  marksBar.hidden = !open
-  marksToggle.setAttribute('aria-expanded', String(open))
-  document.documentElement.classList.toggle('show-marks', open)
-  if (open) void renderMarks()
+marksBar.onclick = event=>{
+  if (!(event.target as Element).closest('button')) setMarksExpanded(!expanded)
 }
+marksToggle.onclick=()=>setMarksExpanded(!expanded)
+marksMode.onclick=()=>{
+  iconsOnly=!iconsOnly
+  localStorage.setItem(marksKey,iconsOnly?'1':'0')
+  updateMarkMode()
+}
+root.querySelector<HTMLButtonElement>('#marks-library')!.onclick=()=>{
+  setMarksExpanded(false)
+  setLibrary(true,'bookmarks')
+}
+document.addEventListener('pointerdown',event=>{
+  if(expanded && !marksBar.contains(event.target as Node))setMarksExpanded(false)
+})
+document.addEventListener('keydown',event=>{
+  if(expanded && event.key==='Escape'){ setMarksExpanded(false);marksToggle.focus() }
+})
+marksList.addEventListener('wheel',event=>{
+  if(!expanded && event.deltaY && marksList.scrollWidth>marksList.clientWidth) {
+    event.preventDefault()
+    marksList.scrollLeft+=event.deltaY
+  }
+},{passive:false})
+new ResizeObserver(updateMarkHeight).observe(marksBar)
+updateMarkMode()
+void renderMarks()
 function offerTranslation(url: string, lang = '') {
   if (!/^https?:/.test(url) || document.querySelector('dialog[open]')) return
   const page = new URL(url)
@@ -1075,6 +1155,7 @@ function paintTiles(marks: Bookmark[]) {
     const picture = document.createElement('span'); picture.className = 'ic'; picture.style.background = tileColours[i % tileColours.length]
     const label = document.createElement('span'); label.textContent = mark.title || hostOf(mark.url)
     picture.textContent = initial(label.textContent)
+    markIcon(picture,mark)
     tile.append(picture, label)
     tile.addEventListener('click', () => void navigate(mark.url))
     const edit = document.createElement('button')
@@ -1152,7 +1233,7 @@ void refreshProfiles()
 
 /* ---------- Library: history and bookmarks for this Space ---------- */
 type HistoryEntry = { url: string; title: string; visitedAt: number }
-type Bookmark = { url: string; title: string; addedAt: number }
+type Bookmark = { favicon?:string; url: string; title: string; addedAt: number }
 const libraryPanel = root.querySelector<HTMLElement>('#library-panel')!
 const libraryList = root.querySelector<HTMLUListElement>('#library-list')!
 const libraryFilter = root.querySelector<HTMLInputElement>('#library-filter')!

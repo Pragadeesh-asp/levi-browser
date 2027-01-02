@@ -215,7 +215,7 @@ export function createPrompts(host) {
         host.settings().countAI = args.value
         await host.saveSettings(); tell(); break
       }
-      case 'clear-counts': await removeCounts(folder, spaceId); notice(ctx, 'Cleared AI estimates for this Space.'); break
+      case 'clear-counts': await removeCounts(folder, spaceId); notice(ctx, 'Cleared AI estimates and credits for this Space.'); break
       case 'auto': case 'watch': {
         if (typeof args.value !== 'boolean') throw new Error('Unknown setting.')
         host.settings()[args.action === 'auto' ? 'promptsAuto' : 'watchLimits'] = args.value

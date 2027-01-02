@@ -433,3 +433,9 @@ LEVI counts text in new sends and streamed replies for eight supported chat webs
 ### Windows Browser 0.4.2 and Copilot
 
 The signed-out Copilot check redirected to copilot.com. Recognize that exact host and alternate reply elements, and reject lookalike origins. All 79 Browser tests, lint and the production build passed. Packaged Electron tests passed on nine controlled host layouts across eight services, including counter opt-out, per-Space clearing, streaming and the Vault and Command Center actions. No signed-in chat was submitted.
+
+### Windows 0.4.3 • bookmarks, mini chat and AI credits
+
+The separate bookmarks strip expands under the address bar, with per-Space icons-only mode. The floating AI chat reads the visible tab using Windows OCR, previews the text and waits for the user to attach it. Eight supported chat sites can share explicit credit readings with Command Center 0.3.2. Chat estimates and credit values remain separate.
+
+82 tests passed, along with lint and the production build. Electron QA using the packaged archive passed all 17 checks, including controlled chat and credit fixtures on nine hosts, opt-out, per-Space clearing, local canvas text recognition, seven bookmark logos, expansion, icons-only mode and both handoffs. Command Center opened Example Domain in the selected Space. Verified the installer update metadata and matched the portable ZIP’s EXE, application archive and icon to the packaged build. Actual signed-in credit layouts remain provider-dependent.

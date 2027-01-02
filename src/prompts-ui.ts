@@ -39,9 +39,9 @@ export function installPrompts({ root, profileId, privateMode, showMessage, setO
         <section class="prompts-options" aria-label="Options">
           <label class="privacy-toggle">Open the next prompt when a limit ends<input type="checkbox" id="prompts-auto" /></label>
           <label class="privacy-toggle">Look for limits on claude.ai<input type="checkbox" id="prompts-watch" /></label>
-          <label class="privacy-toggle">Estimate AI chat tokens for Command Center<input type="checkbox" id="prompts-count-ai" /></label>
-          <p>Daily counts stay on this PC for up to 30 days of use. No chat text is saved by the counter. Private windows are excluded.</p>
-          <button type="button" class="neo-btn lift" id="prompts-count-reset">Clear this Space’s estimates</button>
+          <label class="privacy-toggle">Share token estimates and visible AI credits with Command Center<input type="checkbox" id="prompts-count-ai" /></label>
+          <p>Daily estimates expire after 30 days of use. Open the provider’s usage menu to share a labelled credit reading locally. No chat text is saved by the counter. Private windows are excluded.</p>
+          <button type="button" class="neo-btn lift" id="prompts-count-reset">Clear this Space’s estimates and credits</button>
           <p>LEVI fills in the prompt. You read it and press Send.</p>
           <p id="prompts-center"></p>
         </section>

@@ -244,11 +244,29 @@ button.space-line:hover .n { background: var(--space-fill); color: #121212; }
 .choice-row [aria-pressed="true"] { background: var(--space-fill); color: #121212; }
 #clear-site { margin-top: 8px; }
 
-#marks-bar:not([hidden]) { position:absolute; inset:102px 0 auto; z-index:3; display:flex; align-items:center; gap:6px; overflow-x:auto; height:38px; padding:0 12px; background:var(--solid); border-bottom:2px solid var(--edge); scrollbar-width:thin; }
-#marks-bar button { flex:none; white-space:nowrap; text-overflow:ellipsis; max-width:165px; overflow:hidden; border:0; color:var(--ink); background:transparent; font:inherit; font-size:13px; font-weight:650; border-radius:10px; padding:4px 9px; cursor:pointer; }
-#marks-bar button:is(:hover,:focus-visible), #marks-toggle[aria-expanded=true] { background:var(--space);color:#121212 }
-.show-marks .find-bar { top:140px }
-.show-marks .browser-empty { padding-top:48px }
+#bookmark { width:35px; height:32px; font: 800 25px/1 var(--font-body); -webkit-text-stroke:.8px currentColor; }
+#bookmark.is-on { color:var(--c4); -webkit-text-stroke:1.4px var(--edge); }
+#marks-bar { position:absolute; inset:102px 0 auto; z-index:3; display:flex; gap:8px; align-items:center; min-height:40px; padding:4px 12px 5px; background:color-mix(in srgb,var(--solid) 87%,var(--space-fill)); color:var(--ink); border-bottom:2px solid var(--edge); cursor:pointer; font:650 13px/1.2 var(--font-body); }
+#marks-list { display:flex; flex:1; min-width:0; align-items:center; gap:7px; overflow:auto hidden; scrollbar-width:none; padding:1px 3px 3px 0; min-height:31px; }
+#marks-bar button { display:inline-flex; flex:none; justify-content:center; align-items:center; gap:6px; white-space:nowrap; max-width:168px; height:27px; padding:0 9px; background:var(--solid); color:inherit; font:inherit; border:1.6px solid var(--edge); border-radius:9px; box-shadow:2px 2px var(--edge); cursor:pointer; }
+#marks-bar button:is(:hover,:focus-visible), #marks-bar [aria-pressed=true], #marks-bar [aria-expanded=true] { background:var(--space-fill); color:#121212; }
+#marks-bar button:active { transform:translate(1px,1px); box-shadow:1px 1px var(--edge); }
+#marks-bar :is(#marks-mode,#marks-toggle) { width:29px; padding:0; font-size:15px }
+#marks-bar #marks-library { gap:5px; margin-left:2px }
+#marks-mode svg,#marks-library svg { width:15px; height:15px }
+.mark-name { text-overflow:ellipsis; overflow:hidden; }
+.mark-icon { display:grid; place-items:center; width:17px; height:17px; flex:none; background:var(--space-fill); color:#111; font:800 12px/1 var(--font-body); border-radius:5px; }
+.mark-icon:has(img), .tile .ic:has(img) { background:#fff !important; }
+.mark-icon img,.tile .ic img { width:16px; height:16px; object-fit:contain; }
+#marks-bar.icons-only .mark-name { display:none }
+#marks-bar.icons-only .mark-link { width:32px; padding:0 }
+#marks-bar.expanded #marks-list { flex-wrap:wrap; padding-block:6px 9px; gap:9px; align-content:center; overflow-y:auto; max-height:147px; scrollbar-width:thin; }
+#marks-bar.expanded .mark-link { height:37px; max-width:265px; }
+#marks-bar.expanded .mark-link .mark-icon { width:21px; height:21px }
+#marks-bar.expanded .mark-link img { width:19px; height:19px }
+#marks-bar.expanded.icons-only .mark-link { width:40px; }
+.find-bar, .page-slot, .space-frame { top:calc(102px + var(--marks-height,42px)) !important }
+
 .nt-hero .tiles { position:relative; z-index:1; margin-top:20px }
 #bookmark { anchor-name:--save-mark }
 dialog:is(.bookmark-scope,.bookmark-anchor)[open] { position:fixed; position-anchor:--save-mark; inset:108px 18px auto auto; right:max(14px,anchor(right,18px)); margin:0; transform:none; max-height:calc(100dvh - 125px); overflow:auto; width:min(420px,94vw); }

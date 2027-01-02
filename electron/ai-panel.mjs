@@ -1,5 +1,6 @@
 // LEVI AI inside the browser window: the floating button and its mini chat (one small native
 // view above the page), the chats of each Space, and the connection settings.
+import { readVisibleTab } from './screen-text.mjs'
 import { WebContentsView, clipboard, safeStorage, screen } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -259,6 +260,7 @@ export function createAiPanel(host) {
         if (at >= 0) chats.splice(at, 1)
         await saveChats(ctx); return null
       }
+      case 'ai_screen': return await readVisibleTab(ctx, activeTab, args.tabId)
       case 'ai_tabs': {
         const front = activeTab(ctx)
         return ctx.tabs.filter(tab => tab.currentUrl && !tab.error).map(tab => ({ id: tab.id, title: tab.title || tab.currentUrl, host: hostnameOf(tab.currentUrl), front: tab === front, sleeping: Boolean(tab.sleeping) }))

@@ -660,7 +660,7 @@ const hasPage = tab => !tab.error && !tab.reader && !calm.covered(tab) && Boolea
 function areaOf(ctx) {
   const { width, height } = ctx.win.getContentBounds()
   return pageLayout({
-    width, height, top: chromeHeight + (ctx.bookmarkBar ? 38 : 0) + (ctx.findOpen ? findBarHeight : 0), edge: ctx.win.isMaximized() || ctx.win.isFullScreen() ? 0 : frame,
+    width, height, top: chromeHeight + (ctx.bookmarkHeight ?? 42) + (ctx.findOpen ? findBarHeight : 0), edge: ctx.win.isMaximized() || ctx.win.isFullScreen() ? 0 : frame,
     tabs: ctx.profileId && appSettings.verticalTabs ? tabColumn : 0,
     panel: ctx.panel.open ? ctx.panel.width : null, ratio: activeTab(ctx)?.pair?.ratio ?? null,
   })
@@ -1718,6 +1718,17 @@ async function loadFavicon(ctx, tab, icons) {
   } catch { /* The tab keeps its letter. */ }
   if (ctx.closed || tab.currentUrl !== page) return
   tab.favicon = data; views.noteIcon(ctx, tab); emitTabs(ctx)
+  if (data && data.length<32000 && !ctx.private && ctx.profileId && !deletingProfiles.has(ctx.profileId)) {
+    let changed=false
+    await updateJson(bookmarksFile(ctx.profileId), [], list=>{
+      if (ctx.closed || deletingProfiles.has(ctx.profileId) || !Array.isArray(list)) return
+      const mark=list.find(row=>row.url===page)
+      if (!mark || mark.favicon===data) return
+      mark.favicon=data
+      changed=true
+      return list
+    }).then(()=>{ if(changed)bookmarksChanged(ctx) }).catch(error=>console.warn('Bookmark icon update failed',error.message))
+  }
 }
 
 /** A page record with its own native view. It shows once it is in ctx.tabs, the side panel or a preview. */
@@ -1952,7 +1963,7 @@ async function addBookmarks(id, incoming) {
       const url = safeHttpUrl(mark.url)
       if (!url || known.has(url)) continue
       known.add(url)
-      next.push({ url, title: String(mark.title ?? '').slice(0, 300), addedAt: epochSeconds() })
+      next.push({ url, favicon: mark.favicon?.length<32000 ? mark.favicon : undefined, title: String(mark.title ?? '').slice(0, 300), addedAt: epochSeconds() })
       added++
     }
     if (added) return next
@@ -1982,7 +1993,7 @@ async function spaceTools(ctx, args) {
     for (const target of targets) if (target !== profile) await verifySpace(target.id)
     if (owner.closed || targets.some(p => profileById(p.id) !== p || deletingProfiles.has(p.id))) throw new Error('Spaces changed. Try again.')
     let added = 0
-    for (const target of targets) added += await addBookmarks(target.id, [{ url, title: args.title }])
+    for (const target of targets) added += await addBookmarks(target.id, [{ url, favicon: owner.tabs.find(tab=>tab.currentUrl===url)?.favicon, title: args.title }])
     return added
   }
   if (args.action === 'import-space') {
@@ -2584,6 +2595,7 @@ async function editBookmark(ctx, args) {
   const list = await readBookmarks(ctx), mark = list.find(row => row.url === from)
   if (!mark) throw new Error('That bookmark no longer exists.')
   if (url !== from && list.some(row => row.url === url)) throw new Error('That address is already bookmarked.')
+  if (url !== from) delete mark.favicon
   mark.url = url; mark.title = inputString(args.title, 'Bookmark name', 2000).trim().slice(0, 300)
   if (!ctx.private) await writeJsonAtomic(bookmarksFile(ctx.profileId), list)
   bookmarksChanged(ctx)
@@ -3038,7 +3050,7 @@ function registerIpc() {
       case 'browser_forward': return await moveHistory(ctx, args.profileId, args.tabId, 1)
       case 'browser_bookmark_bar': {
         const owner = needProfile(ctx, args.profileId)
-        owner.bookmarkBar = args.open === true
+        owner.bookmarkHeight = Number.isInteger(args.height) ? Math.max(40, Math.min(160, args.height)) : 42
         updatePageBounds(owner)
         return null
       }
@@ -3095,7 +3107,7 @@ function registerIpc() {
       }
       case 'privacy_update_scams': await refreshScamSites(true); return { scamUpdatedAt: appSettings.scamUpdatedAt, scamSites: scamHosts.size }
       case 'ai_status': case 'ai_save': case 'ai_models': case 'ai_chats': case 'ai_chat': case 'ai_ask': case 'ai_ask_mini': case 'ai_stop': case 'ai_retry':
-      case 'ai_delete': case 'ai_tabs': case 'ai_mini': case 'ai_drag': case 'ai_page': case 'ai_link': case 'ai_copy': case 'ai_button':
+      case 'ai_delete': case 'ai_screen': case 'ai_tabs': case 'ai_mini': case 'ai_drag': case 'ai_page': case 'ai_link': case 'ai_copy': case 'ai_button':
         return await ai.command(needProfile(ctx, args.profileId), command, args)
       case 'browser_find': {
         const owner = needProfile(ctx, args.profileId), tab = activeTab(owner), text = inputString(args.text, 'Search text', 500)
@@ -3461,7 +3473,7 @@ app.whenReady().then(async () => {
     dataRoot, preloadPath, chromeContexts, pageKey, activeTab, broadcast, focusPage, settings: () => appSettings,
     saveSettings,
     send: sendEvent, pageUrlFor: appPageUrl, chatsFile: aiChatsFile, openTab: createTab, showPage: openAiPage,
-    chromeTop: ctx => chromeHeight + (ctx.bookmarkBar ? 38 : 0) + (ctx.findOpen ? findBarHeight : 0),
+    chromeTop: ctx => chromeHeight + (ctx.bookmarkHeight ?? 42) + (ctx.findOpen ? findBarHeight : 0),
     contexts: () => [...contexts].filter(ctx => ctx.ai && !ctx.closed),
   })
   await Promise.all([
@@ -3488,7 +3500,7 @@ app.whenReady().then(async () => {
   await prompts.start()
   passwords = createPasswords({
     ask: ask.ask, choose: ask.choose, chromeContexts, contentOwners, createTab, isChromeUrl, isShown, pageUrlFor: appPageUrl, preloadPath, sendEvent, fileFor: passwordsFile,
-    chromeTop: ctx => chromeHeight + (ctx.bookmarkBar ? 38 : 0) + (ctx.findOpen ? findBarHeight : 0), cursor: () => screen.getCursorScreenPoint(),
+    chromeTop: ctx => chromeHeight + (ctx.bookmarkHeight ?? 42) + (ctx.findOpen ? findBarHeight : 0), cursor: () => screen.getCursorScreenPoint(),
   })
   passwords.start(ipcMain)
   usage.settle()

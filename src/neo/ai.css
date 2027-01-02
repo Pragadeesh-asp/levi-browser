@@ -119,3 +119,9 @@ body.ai-float { height: 100vh; overflow: hidden; background: transparent; }
   .ai-host .ai-side { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ai-dots i, #ai-panel { animation: none; } }
+
+.ai-chip.ai-screen-button { background:var(--space-fill); color:#121212; box-shadow:2px 2px var(--edge); }
+.ai-screen-preview:not([hidden]) { display:grid; gap:5px; padding:9px 10px 2px; margin-bottom:8px; border:2px solid var(--edge); border-radius:14px; background:var(--solid); color:var(--ink); }
+.ai-screen-preview small { font-size:12px; line-height:1.25; }
+.ai-screen-preview textarea { width:100%; height:74px; padding:6px; font:13px/1.4 var(--font-body); color:var(--ink); background:var(--solid); border:1px solid var(--edge); border-radius:8px; resize:none; }
+.ai-screen-preview .ai-chip { padding-inline:7px; font-size:12px; }

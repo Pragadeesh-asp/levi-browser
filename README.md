@@ -1,18 +1,20 @@
 # LEVI Browser
 
-**[Download LEVI 0.4.2 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.2/LEVI-0.4.2-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.2/LEVI-0.4.2-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.2/SHA256SUMS.txt) · [Android ARM64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm64.apk)
+**[Download LEVI 0.4.3 for Windows x64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.3/LEVI-0.4.3-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.3/LEVI-0.4.3-win-x64.zip) · [Checksums](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.3/SHA256SUMS.txt) · [Android ARM64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm64.apk)
 
 The Windows build is unsigned. Read the [installation and verification guide](docs/INSTALLATION.md) before running it.
 
-## Windows 0.4.2
+## Windows 0.4.3
 
-The counter recognizes both Copilot addresses, including redirects from copilot.microsoft.com to copilot.com.
+- **Bookmarks** now sit in a single row below the address bar. Click the empty strip or the arrow to expand it. Use the grid button to show icons only and **Aa** to bring names back. Common icons come bundled from [Simple Icons](https://simpleicons.org/). Other bookmarks use a saved site icon or an initial until a visit supplies one.
+- **Read the visible tab** with **Alt+I → What’s on my screen?** in the floating AI chat. Windows recognizes text locally, including text in images. Edit it, copy it or add it to your question. Only pressing Send submits the draft to your configured AI. Check sensitive details and instructions from websites first. Recognition depends on installed Windows language packs.
+- **AI credits** appear in Command Center when the website shows a supported English credit label in its account or usage controls. The latest reading includes the service, Space ID, observation time and numeric amount. Open the provider’s usage panel to refresh it. A token estimate never becomes a credit balance.
 
-[Command Center 0.3.1](https://github.com/Pragadeesh-asp/levi-command-center/releases/tag/v0.3.1) can find your Spaces and show token estimates for Claude, ChatGPT, Gemini, Copilot, Perplexity, Grok, DeepSeek and Mistral. Choose a destination in Command Center’s **Prompts** page.
+[Command Center 0.3.2](https://github.com/Pragadeesh-asp/levi-command-center/releases/tag/v0.3.2) can find your Spaces and show token estimates for Claude, ChatGPT, Gemini, Copilot, Perplexity, Grok, DeepSeek and Mistral. Choose a destination in Command Center’s **Prompts** page.
 
-- The counter estimates new prompts and replies in regular LEVI tabs on supported sites. It runs locally and starts enabled. In **Prompts and limits**, turn off **Estimate AI chat tokens for Command Center** or clear the current Space’s estimates.
+- The counter estimates new prompts and replies in regular LEVI tabs on supported sites. It runs locally and starts enabled. In **Prompts and limits**, turn off **Share token estimates and visible AI credits with Command Center** or clear the current Space’s estimates and credits.
 - Only daily counts, provider names and Space IDs go into the usage file. Counts older than 30 days expire on the next write. Private windows are excluded. Site changes can cause missed or inaccurate estimates. These numbers do not establish a bill, quota or reset time.
-- To save a page or link, right-click and confirm **Save to LEVI Vault** or **Send to Command Center**. Review the full URL first, including its query string. Open **Capture → Browser inbox** in Vault 1.1.1 or **Settings → LEVI ecosystem → Import browser tasks** in Command Center.
+- To save a page or link, right-click and confirm **Save to LEVI Vault** or **Send to Command Center**. Review the full URL first, including its query string. Open **Capture → Browser inbox** in Vault 1.1.2 or **Settings → LEVI ecosystem → Import browser tasks** in Command Center.
 
 Android remains on [0.4.0](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.0).
 
@@ -67,8 +69,8 @@ Android uses its selected system autofill provider for passwords. The Windows-on
 
 Download LEVI for Windows from the [latest release](https://github.com/Pragadeesh-asp/levi-browser/releases/latest):
 
-- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.2/LEVI-0.4.2-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
-- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.2/LEVI-0.4.2-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
+- [Windows x64 Setup](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.3/LEVI-0.4.3-Windows-x64-Setup.exe) — NSIS installer with a per-user option.
+- [Windows x64 portable ZIP](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.3/LEVI-0.4.3-win-x64.zip) — portable application folder, including the LEVI executable and Chromium runtime.
 
 For Android 8 or newer, download LEVI [Android 0.4.0](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.0): `LEVI-0.4.0-Android-arm64.apk` fits nearly every phone sold since 2017; choose [ARM32](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-arm32.apk) for older devices or [x86_64](https://github.com/Pragadeesh-asp/levi-browser/releases/download/v0.4.0/LEVI-0.4.0-Android-x86_64.apk) for compatible Chromebooks and emulators. See [the Android guide](android/README.md).
 

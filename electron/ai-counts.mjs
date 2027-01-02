@@ -34,14 +34,41 @@ export function recordCounts(folder, source, delta, now = new Date()) {
   })
 }
 
+export const creditFile = folder => join(folder, 'ai-credits.json')
+export function recordCredit(folder, source, reading, now = Date.now()) {
+  if (!source || !reading) return
+  const {kind,value,total} = reading
+  if (!['used','remaining'].includes(kind) || !Number.isFinite(value) || value<0 || value>1e9 ||
+      total !== null && (!Number.isFinite(total) || total <= 0 || total < value || total > 1e9)) return
+  return updateJson(creditFile(folder), [], rows => {
+    if (!Array.isArray(rows)) throw new Error('Invalid AI credit report')
+    const others = rows.filter(row => row.seenAt > now-86400000 && row.seenAt <= now &&
+      (row.provider !== source.provider || row.spaceId !== source.spaceId))
+    return [...others,{provider:source.provider, spaceId:source.spaceId, kind, value, total, seenAt:now}]
+  })
+}
+
 export function removeCounts(folder, spaceId) {
-  return updateJson(countFile(folder), [], rows => Array.isArray(rows) ? rows.filter(row=>row.spaceId!==spaceId) : undefined)
+  return Promise.all([countFile(folder),creditFile(folder)].map(file =>
+    updateJson(file, [], rows => Array.isArray(rows) ? rows.filter(row=>row.spaceId!==spaceId) : undefined)))
 }
 
 export function installCounts(ipc, owners, folder, enabled) {
   const source = event => event.senderFrame && event.senderFrame===event.sender.mainFrame
     ? countSource(owners.get(event.sender.id),event.senderFrame.url,enabled()) : null
   ipc.on('levi:count-enabled',event=>{ event.returnValue=Boolean(source(event)) })
+  const previous = new WeakMap()
+  ipc.on('levi:credit',(event,reading)=>{
+    const site=source(event)
+    if (!site || !reading || event.sender.isDestroyed()) return
+    const last = previous.get(event.sender)
+    const now=Date.now()
+    if (last && last.provider===site.provider && last.kind===reading.kind && last.value===reading.value && last.total===reading.total && now-last.time<60000) return
+    const saved = recordCredit(folder,site,reading,now)
+    if (!saved) return
+    previous.set(event.sender,{provider:site.provider,kind:reading.kind,value:reading.value,total:reading.total,time:now})
+    saved.catch(error=>{ previous.delete(event.sender); console.error('[LEVI] AI credits:',error.message) })
+  })
   ipc.on('levi:count-delta',(event,delta)=>{
     recordCounts(folder,source(event),delta)?.catch(error=>console.error('[LEVI] AI usage:',error.message))
   })

@@ -49,5 +49,6 @@ void listen('browser:profiles-changed', () => void colour())
 void listen<{ open: boolean; chatId: string | null }>('ai:mini', event => {
   button.hidden = event.payload.open; panel.hidden = !event.payload.open
   if (event.payload.open) void chat.start(event.payload.chatId)
+  else chat.resetScreen()
 })
 void colour()
